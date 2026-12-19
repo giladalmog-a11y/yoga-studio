@@ -1,0 +1,21 @@
+{
+  "name": "yoga-studio",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "emulators": "firebase emulators:start --project demo-yoga --only auth,firestore,functions",
+    "seed": "node scripts/seed.mjs --emulator --admin 0500000000",
+    "build": "vite build",
+    "deploy": "vite build && firebase deploy",
+    "test": "node scripts/e2e.mjs"
+  },
+  "devDependencies": {
+    "firebase-admin": "^14.7.0",
+    "firebase-tools": "^16.0.1",
+    "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "firebase": "^13.5.1"
+  }
+}

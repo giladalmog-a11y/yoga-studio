@@ -1,0 +1,419 @@
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { collection, doc, getDoc, onSnapshot, query, where, orderBy, limit, updateDoc, addDoc, setDoc } from 'firebase/firestore';
+import { auth, db, call } from './fb.js';
+import { mountLogin } from './login.js';
+import { $, esc, DAYS, today, addDays, dow, fmt, fmtFull, endT, rng, money, studioEpoch, dateOfTs, timeOfTs, toLocal, toast, openDialog, closeDialog, busy } from './util.js';
+
+const A = {
+  settings: { name: 'סטודיו יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1, teachers: [], rooms: [] },
+  classes: new Map(), sessions: new Map(), members: new Map(), products: [], orders: [],
+  wk: 0, filt: 'all', dlg: null, dlgBookings: [],
+};
+let subs = [], weekUnsub = null, dlgUnsub = null;
+const stop = () => { subs.forEach((u) => u()); subs = []; weekUnsub?.(); weekUnsub = null; };
+const VIEWS = ['schedule', 'members', 'products', 'orders', 'settings'];
+
+/* ------------------------------------------------------------------ auth -- */
+function showApp(on) {
+  $('gate').hidden = on;
+  for (const id of ['stats', 'tabs', 'addCls', 'logout']) $(id).hidden = !on;
+  if (!on) VIEWS.forEach((v) => { $('v-' + v).hidden = true; });
+  else route();
+}
+
+onAuthStateChanged(auth, async (user) => {
+  stop();
+  if (!user) { showApp(false); mountLogin($('gate'), { title: 'כניסת מנהלות', text: 'נשלח קוד ב-SMS למספר המורשה.' }); return; }
+  $('gate').innerHTML = '<p>בודקת הרשאות…</p>';
+  let ok = false;
+  try { ok = (await getDoc(doc(db, `admins/${user.phoneNumber}`))).exists(); } catch { ok = false; }
+  if (!ok) {
+    showApp(false);
+    $('gate').innerHTML = `<p>למספר <bdi dir="ltr">${esc(toLocal(user.phoneNumber))}</bdi> אין הרשאת ניהול.</p><button class="ghost" id="logout2">יציאה</button>`;
+    return;
+  }
+  $('who').textContent = `מחוברת: ${toLocal(user.phoneNumber)}`;
+  showApp(true);
+  subs.push(onSnapshot(doc(db, 'settings/studio'), (s) => { A.settings = { ...A.settings, ...(s.data() || {}) }; renderSettings(); renderAll(); }));
+  subs.push(onSnapshot(collection(db, 'classes'), (q) => { A.classes = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); }));
+  subs.push(onSnapshot(collection(db, 'members'), (q) => { A.members = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); }));
+  subs.push(onSnapshot(collection(db, 'products'), (q) => { A.products = q.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 99) - (b.order ?? 99)); renderAll(); }));
+  subs.push(onSnapshot(query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(300)), (q) => { A.orders = q.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); }));
+  watchWeek();
+});
+
+/* --------------------------------------------------------------- routing -- */
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'schedule';
+  VIEWS.forEach((x) => { $('v-' + x).hidden = x !== v; });
+  document.querySelectorAll('nav.tabs a').forEach((a) => a.removeAttribute('aria-current'));
+  document.querySelector(`nav.tabs a[href="#${v}"]`)?.setAttribute('aria-current', 'page');
+}
+addEventListener('hashchange', () => { if (!$('tabs').hidden) route(); });
+
+/* ----------------------------------------------------------------- dates -- */
+function weekStart() {
+  const t = today(), d = dow(t);
+  return addDays(t, (d === 6 ? 1 : -d) + A.wk * 7);
+}
+const activeClasses = () => [...A.classes.values()].filter((c) => c.active !== false);
+function weekDates() {
+  const ws = weekStart(), hasSat = activeClasses().some((c) => c.day === 6);
+  return Array.from({ length: hasSat ? 7 : 6 }, (_, i) => addDays(ws, i));
+}
+function watchWeek() {
+  weekUnsub?.();
+  const ws = weekStart();
+  weekUnsub = onSnapshot(query(collection(db, 'sessions'), where('date', '>=', ws), where('date', '<=', addDays(ws, 6))), (q) => {
+    A.sessions = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
+    renderAll();
+  });
+}
+
+/* --------------------------------------------------------------- helpers -- */
+function balance(m) {
+  const t = today();
+  const mon = m.unlimitedUntil && m.unlimitedUntil >= t;
+  const credits = m.creditsExpire && m.creditsExpire < t ? 0 : (m.credits || 0);
+  return { mon, credits };
+}
+function needs(m) {
+  const t = today(), { mon, credits } = balance(m);
+  if (mon) return m.unlimitedUntil <= addDays(t, 7) ? `המנוי מסתיים ב-${fmt(m.unlimitedUntil)}` : '';
+  if (credits === 0) return m.creditsExpire && m.creditsExpire < t && m.credits > 0 ? 'הכרטיסייה פגה' : 'אין כניסות';
+  if (credits === 1) return 'נשארה כניסה אחת';
+  if (m.creditsExpire && m.creditsExpire <= addDays(t, 10)) return `הכרטיסייה פגה ב-${fmt(m.creditsExpire)}`;
+  return '';
+}
+const balText = (m) => { const { mon, credits } = balance(m); return mon ? `מנוי${credits ? ` + ${credits} כניסות` : ''}` : `${credits} כניסות`; };
+const teacherOpts = (cur) => [...new Set([...(A.settings.teachers || []), cur].filter(Boolean))].map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('');
+const roomOpts = (cur) => [...new Set([...(A.settings.rooms || []), cur].filter(Boolean))].map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('');
+function occ(date, c) {
+  const s = A.sessions.get(`${date}_${c.id}`);
+  return { s, cap: s?.cap ?? c.cap, count: s?.count ?? 0, wait: s?.waitCount ?? 0, cancelled: !!s?.cancelled, teacher: s?.teacher ?? c.teacher };
+}
+
+/* ---------------------------------------------------------------- render -- */
+function renderAll() { renderStats(); renderWeek(); renderMembers(); renderProducts(); if (A.dlg) renderSessionLists(); }
+
+function renderStats() {
+  let n = 0, booked = 0, cap = 0;
+  for (const d of weekDates()) for (const c of activeClasses().filter((c) => c.day === dow(d))) {
+    const o = occ(d, c);
+    if (o.cancelled) continue;
+    n++; booked += o.count; cap += o.cap;
+  }
+  const warn = [...A.members.values()].filter(needs).length;
+  const items = [[n, 'שיעורים בשבוע'], [booked, 'הרשמות'], [cap ? Math.round((booked / cap) * 100) + '%' : '–', 'תפוסה'], [warn, 'דורשות טיפול']];
+  $('stats').innerHTML = items.map((x, i) => `<button class="stat${i === 3 && warn ? ' alert' : ''}" ${i === 3 ? 'id="goWarn"' : 'tabindex="-1"'}><b>${x[0]}</b><span>${x[1]}</span></button>`).join('');
+}
+
+function renderWeek() {
+  const ds = weekDates(), t = today();
+  $('wkTitle').innerHTML = (A.wk === 0 ? 'השבוע · ' : 'שבוע ') + rng(fmt(ds[0]), fmt(ds[ds.length - 1]));
+  $('week').innerHTML = ds.map((date) => {
+    const list = activeClasses().filter((c) => c.day === dow(date)).sort((a, b) => a.time.localeCompare(b.time));
+    return `<div class="day${date === t ? ' today' : ''}${date < t ? ' past' : ''}"><h3>${DAYS[dow(date)]}<small>${fmt(date)}${date === t ? ' · היום' : ''}</small></h3>${
+      list.map((c) => {
+        const o = occ(date, c), full = o.count >= o.cap;
+        return `<button class="cls${o.cancelled ? ' x' : ''}" data-open="${date}|${esc(c.id)}"><span class="t">${rng(c.time, endT(c.time, c.dur))}</span><span class="n">${esc(c.name)}</span>
+          <span class="who">${esc(o.teacher)}${c.room ? ' · ' + esc(c.room) : ''}</span>${o.cancelled ? '<span class="occ"><em>בוטל</em></span>'
+          : `<span class="meter${full ? ' full' : ''}"><i style="width:${Math.min(100, (o.count / o.cap) * 100)}%"></i></span><span class="occ"><span>${o.count}/${o.cap}</span>${full ? `<em>מלא${o.wait ? ` · ${o.wait} בהמתנה` : ''}</em>` : `<span>${o.cap - o.count} מקומות</span>`}</span>`}</button>`;
+      }).join('') || '<div class="empty">אין שיעורים</div>'}</div>`;
+  }).join('');
+}
+
+function renderMembers() {
+  const q = $('q').value.trim();
+  const rows = [...A.members.values()]
+    .filter((m) => (!q || (m.name || '').includes(q) || (m.phone || '').includes(q.replace(/\D/g, '').replace(/^0/, '')) || toLocal(m.phone).includes(q)) && (A.filt === 'all' || needs(m)))
+    .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'he'));
+  $('memBody').innerHTML = rows.map((m) => {
+    const nd = needs(m), { mon } = balance(m);
+    return `<tr><td><b>${esc(m.name || 'ללא שם')}</b>${nd ? `<br><span class="warn">${esc(nd)}</span>` : ''}</td><td dir="ltr" style="text-align:end">${esc(toLocal(m.phone))}</td>
+      <td>${esc(balText(m))}</td><td>${mon ? fmtFull(m.unlimitedUntil) : fmtFull(m.creditsExpire)}</td>
+      <td><div class="row"><button data-sell="${esc(m.id)}">מכירה</button><button class="ghost" data-edit="${esc(m.id)}">עריכה</button></div></td></tr>`;
+  }).join('') || `<tr><td colspan="5" class="empty">${A.members.size ? 'לא נמצאו מתאמנות' : 'עוד אין מתאמנות. הן נוספות כשהן נרשמות באתר, או בכפתור "+ מתאמנת".'}</td></tr>`;
+}
+
+function renderProducts() {
+  $('prodBody').innerHTML = A.products.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${p.type === 'monthly' ? 'מנוי' : 'כרטיסייה'}</td><td>${money(p.price)}</td>
+    <td>${p.type === 'monthly' ? 'ללא הגבלה' : esc(p.credits)}</td><td>${esc(p.validDays)} יום</td><td><span class="tag ${p.active ? 'ok' : 'bad'}">${p.active ? 'מוצג' : 'מוסתר'}</span></td>
+    <td><button class="ghost" data-prod="${esc(p.id)}">עריכה</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">אין מוצרים עדיין</td></tr>';
+}
+
+function renderOrders() {
+  const t = today(), month = t.slice(0, 7);
+  const paid = A.orders.filter((o) => o.status === 'paid');
+  const thisMonth = paid.filter((o) => dateOfTs(o.paidAt || o.createdAt).startsWith(month));
+  const online = thisMonth.filter((o) => o.provider !== 'manual');
+  const sum = (l) => l.reduce((a, o) => a + (o.sum || 0), 0);
+  $('kpis').innerHTML = `<div><b>${money(sum(thisMonth))}</b><span>הכנסות החודש</span></div><div><b>${thisMonth.length}</b><span>מכירות החודש</span></div>
+    <div><b>${money(sum(online))}</b><span>מתוכן באתר</span></div><div><b>${money(sum(thisMonth) - sum(online))}</b><span>בקופה</span></div>`;
+  const label = (o) => o.status === 'paid' ? '<span class="tag ok">שולם</span>' : o.status === 'failed' ? '<span class="tag bad">נכשל</span>'
+    : Date.now() - o.createdAt > 3600e3 ? '<span class="tag">לא הושלם</span>' : '<span class="tag">ממתין</span>';
+  $('ordBody').innerHTML = A.orders.map((o) => `<tr><td>${fmtFull(dateOfTs(o.createdAt))} ${timeOfTs(o.createdAt)}</td><td>${esc(o.memberName)}</td><td>${esc(o.product?.name)}</td>
+    <td>${money(o.sum)}</td><td>${o.provider === 'manual' ? esc(o.method || 'בקופה') : 'אונליין'}</td><td>${label(o)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">עוד אין תשלומים</td></tr>';
+}
+
+function renderSettings() {
+  if (document.activeElement?.closest('#setF')) return;
+  const s = A.settings;
+  $('sName').value = s.name || ''; $('sCancelH').value = s.cancelHours; $('sBookD').value = s.bookDays; $('sTrial').value = s.trialCredits;
+  $('sTeach').value = (s.teachers || []).join(', '); $('sRooms').value = (s.rooms || []).join(', ');
+  $('custLink').innerHTML = `דף ההרשמה ללקוחות: <bdi dir="ltr">${esc(location.origin)}/</bdi>`;
+}
+
+/* ------------------------------------------------------- session dialog -- */
+function openSession(date, classId) {
+  const c = A.classes.get(classId);
+  if (!c) return;
+  A.dlg = { date, classId, sid: `${date}_${classId}` };
+  A.dlgBookings = [];
+  const o = occ(date, c);
+  openDialog(c.name, `יום ${DAYS[dow(date)]} ${fmt(date)} · ${rng(c.time, endT(c.time, c.dur))} · ${esc(o.teacher)}${c.room ? ' · ' + esc(c.room) : ''}`, `
+    <div id="dTop"></div>
+    <div class="add"><select id="addSel" aria-label="בחירת מתאמנת"></select><button class="pri" id="addBtn">רישום</button></div>
+    <label class="chk"><input type="checkbox" id="addFree">בלי לחייב כניסה (אורחת, פיצוי)</label>
+    <p class="msg" id="dMsg"></p>
+    <div id="dLists"></div>
+    <details><summary style="cursor:pointer;font-weight:700;min-height:32px">עריכה וביטול</summary>
+      <div class="db" style="padding:12px 0 0">
+        <h3>רק בתאריך הזה</h3>
+        <div class="grid2"><label>מקומות<input id="sCap" type="number" min="1" max="60" value="${esc(o.cap)}"></label><label>מורה<select id="sTeacher">${teacherOpts(o.teacher)}</select></label></div>
+        <div class="acts"><button id="sSave">שמירה לתאריך הזה</button><button class="danger" id="sCancel">ביטול השיעור בתאריך הזה</button></div>
+        <h3>השיעור הקבוע (כל השבועות)</h3>
+        <label>שם<input id="cName" value="${esc(c.name)}"></label>
+        <div class="grid2"><label>שעה<input id="cTime" type="time" value="${esc(c.time)}"></label><label>משך (דקות)<input id="cDur" type="number" min="15" max="240" step="5" value="${esc(c.dur)}"></label>
+        <label>מקומות<input id="cCap" type="number" min="1" max="60" value="${esc(c.cap)}"></label><label>מורה<select id="cTeacher">${teacherOpts(c.teacher)}</select></label>
+        <label>אולם<select id="cRoom">${roomOpts(c.room)}</select></label></div>
+        <div class="acts"><button class="pri" id="cSave">שמירת השיעור הקבוע</button><button class="danger" id="cRemove">הסרה ממערכת השעות</button></div>
+        <p class="msg" id="eMsg"></p>
+      </div>
+    </details>`, () => { dlgUnsub?.(); dlgUnsub = null; A.dlg = null; });
+  dlgUnsub = onSnapshot(query(collection(db, 'bookings'), where('sessionId', '==', A.dlg.sid)), (q) => {
+    A.dlgBookings = q.docs.map((d) => ({ id: d.id, ...d.data() }));
+    renderSessionLists();
+  });
+  renderSessionLists();
+}
+
+function renderSessionLists() {
+  if (!A.dlg || !$('dTop')) return;
+  const { date, classId } = A.dlg, c = A.classes.get(classId);
+  if (!c) return;
+  const o = occ(date, c);
+  const byTime = (a, b) => a.createdAt - b.createdAt;
+  const booked = A.dlgBookings.filter((b) => b.status === 'booked').sort(byTime);
+  const wait = A.dlgBookings.filter((b) => b.status === 'wait').sort(byTime);
+  const att = booked.filter((b) => b.attended).length;
+  $('dTop').innerHTML = o.cancelled ? '<p class="banner">השיעור בתאריך הזה בוטל, והכניסות הוחזרו.</p>'
+    : `<div class="occ" style="font-size:15px"><span>${booked.length} רשומות מתוך ${o.cap}</span><span>${att} הגיעו</span></div><div class="meter${booked.length >= o.cap ? ' full' : ''}" style="margin-top:6px"><i style="width:${Math.min(100, (booked.length / o.cap) * 100)}%"></i></div>`;
+  const taken = new Set([...booked, ...wait].map((b) => b.uid));
+  const sel = $('addSel'), keep = sel.value;
+  sel.innerHTML = '<option value="">בחירת מתאמנת…</option>' + [...A.members.values()].filter((m) => !taken.has(m.id) && m.name)
+    .sort((a, b) => a.name.localeCompare(b.name, 'he')).map((m) => `<option value="${esc(m.id)}">${esc(m.name)} · ${esc(balText(m))}</option>`).join('');
+  sel.value = keep;
+  $('addBtn').textContent = booked.length >= o.cap ? 'לרשימת המתנה' : 'רישום';
+  const paid = (b) => b.paidWith === 'monthly' ? 'מנוי' : b.paidWith === 'free' ? 'ללא חיוב' : 'כרטיסייה';
+  $('dLists').innerHTML = `<h3>רשומות</h3><ul class="list" style="margin-top:8px">${booked.map((b) => `<li><span class="nm">${esc(b.memberName)}<br><small>${paid(b)}${b.bookedBy === 'admin' ? ' · נרשמה בסטודיו' : ''}</small></span>
+      <label class="chk"><input type="checkbox" data-att="${esc(b.id)}" ${b.attended ? 'checked' : ''}>הגיעה</label><button class="danger" data-acancel="${esc(b.id)}">ביטול</button></li>`).join('') || '<li class="empty">עוד אין רשומות</li>'}</ul>
+    ${booked.some((b) => b.paidWith === 'credit') ? '<label class="chk" style="margin-top:8px"><input type="checkbox" id="refund" checked>להחזיר כניסה כשמבטלים</label>' : ''}
+    ${wait.length ? `<h3 style="margin-top:14px">רשימת המתנה</h3><ul class="list" style="margin-top:8px">${wait.map((b, i) => `<li><span class="nm">${i + 1}. ${esc(b.memberName)}</span><button class="danger" data-acancel="${esc(b.id)}">הסרה</button></li>`).join('')}</ul>` : ''}`;
+}
+
+/** Second click confirms: avoids stacking dialogs. */
+function confirmClick(btn, text) {
+  if (btn.dataset.armed) return true;
+  const orig = btn.textContent;
+  btn.dataset.armed = '1'; btn.textContent = text;
+  setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = orig; } }, 4000);
+  return false;
+}
+
+/* ---------------------------------------------------------------- forms -- */
+function classForm() {
+  const days = DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join('');
+  openDialog('שיעור חדש', '', `<form id="ncF" class="db" style="padding:0" novalidate>
+    <label>שם השיעור<input id="nName" required placeholder="למשל ויניאסה ערב"></label>
+    <div class="grid2"><label>יום<select id="nDay">${days}</select></label><label>שעה<input id="nTime" type="time" value="18:00"></label>
+    <label>משך (דקות)<input id="nDur" type="number" min="15" max="240" step="5" value="60"></label><label>מקומות<input id="nCap" type="number" min="1" max="60" value="14"></label>
+    <label>מורה<select id="nTeacher">${teacherOpts('')}</select></label><label>אולם<select id="nRoom">${roomOpts('')}</select></label></div>
+    <button class="pri" id="nOk" type="submit">הוספה למערכת השעות</button><p class="msg" id="nMsg"></p></form>`);
+  $('ncF').addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy($('nOk'), async () => {
+      const c = { name: $('nName').value.trim(), day: +$('nDay').value, time: $('nTime').value, dur: +$('nDur').value || 60, cap: +$('nCap').value || 14, teacher: $('nTeacher').value, room: $('nRoom').value, active: true };
+      if (!c.name) throw new Error('צריך שם לשיעור');
+      if (!/^\d{2}:\d{2}$/.test(c.time)) throw new Error('שעה לא תקינה');
+      const clash = activeClasses().find((x) => x.day === c.day && x.room && x.room === c.room && x.time < endT(c.time, c.dur) && c.time < endT(x.time, x.dur));
+      if (clash) throw new Error(`ה${c.room} תפוס בזמן הזה (${clash.name} ${clash.time})`);
+      await addDoc(collection(db, 'classes'), c);
+      closeDialog(); toast(`${c.name} נוסף ליום ${DAYS[c.day]}`);
+    }, $('nMsg')).catch(() => {});
+  });
+}
+
+function memberForm() {
+  openDialog('מתאמנת חדשה', 'היא תוכל להיכנס לאתר עם המספר הזה', `<form id="nmF" class="db" style="padding:0" novalidate>
+    <div class="grid2"><label>שם מלא<input id="mName" required></label><label>נייד<input id="mPhone" type="tel" dir="ltr" placeholder="050-0000000"></label></div>
+    <button class="pri" id="mOk" type="submit">הוספה</button><p class="msg" id="mMsg"></p></form>`);
+  $('nmF').addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy($('mOk'), async () => {
+      const r = await call('adminAddMember', { name: $('mName').value, phone: $('mPhone').value });
+      closeDialog(); toast(r.existed ? 'המתאמנת כבר קיימת במערכת' : 'המתאמנת נוספה');
+    }, $('mMsg')).catch(() => {});
+  });
+}
+
+function sellForm(uid) {
+  const m = A.members.get(uid);
+  const prods = A.products.filter((p) => p.active !== false);
+  openDialog(`מכירה ל${m.name}`, `יתרה נוכחית: ${esc(balText(m))}`, `<form id="slF" class="db" style="padding:0" novalidate>
+    <label>מוצר<select id="slProd">${prods.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} · ${money(p.price)}</option>`).join('')}</select></label>
+    <label>אמצעי תשלום<select id="slMethod"><option>מזומן</option><option>ביט</option><option>העברה בנקאית</option><option>אשראי בקופה</option></select></label>
+    <button class="pri" id="slOk" type="submit">רישום המכירה</button><p class="msg" id="slMsg"></p>
+    <p class="note">התשלום עצמו מתקבל בסטודיו. כאן רק נרשמת המכירה והכניסות נטענות.</p></form>`);
+  $('slF').addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy($('slOk'), async () => {
+      await call('adminGrant', { uid, productId: $('slProd').value, method: $('slMethod').value });
+      closeDialog(); toast('המכירה נרשמה והיתרה עודכנה');
+    }, $('slMsg')).catch(() => {});
+  });
+}
+
+function editForm(uid) {
+  const m = A.members.get(uid);
+  const hist = A.orders.filter((o) => o.uid === uid && o.status === 'paid').slice(0, 5);
+  openDialog(m.name, `<bdi dir="ltr">${esc(toLocal(m.phone))}</bdi>`, `<form id="edF" class="db" style="padding:0" novalidate>
+    <label>שם<input id="eName" value="${esc(m.name)}"></label>
+    <div class="grid2"><label>כניסות בכרטיסייה<input id="eCred" type="number" min="0" max="200" value="${esc(m.credits || 0)}"></label><label>כרטיסייה בתוקף עד<input id="eExp" type="date" value="${esc(m.creditsExpire || '')}"></label>
+    <label>מנוי בתוקף עד<input id="eUnl" type="date" value="${esc(m.unlimitedUntil || '')}"></label><label>הערה<input id="eNote" value="${esc(m.note || '')}"></label></div>
+    <button class="pri" id="eOk" type="submit">שמירה</button><p class="msg" id="eMsg2"></p>
+    ${hist.length ? `<h3>רכישות אחרונות</h3><ul class="list">${hist.map((o) => `<li><span class="nm">${esc(o.product?.name)}<br><small>${fmtFull(dateOfTs(o.paidAt || o.createdAt))} · ${o.provider === 'manual' ? esc(o.method) : 'אונליין'}</small></span><b>${money(o.sum)}</b></li>`).join('')}</ul>` : ''}</form>`);
+  $('edF').addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy($('eOk'), async () => {
+      const name = $('eName').value.trim();
+      if (name.split(/\s+/).length < 2) throw new Error('צריך שם פרטי ושם משפחה');
+      await updateDoc(doc(db, `members/${uid}`), { name, credits: Math.max(0, parseInt($('eCred').value, 10) || 0), creditsExpire: $('eExp').value || null, unlimitedUntil: $('eUnl').value || null, note: $('eNote').value.trim() });
+      closeDialog(); toast('הפרטים נשמרו');
+    }, $('eMsg2')).catch(() => {});
+  });
+}
+
+function productForm(id) {
+  const p = id ? A.products.find((x) => x.id === id) : { name: '', price: 0, credits: 10, validDays: 120, type: 'card', active: true };
+  openDialog(id ? 'עריכת מוצר' : 'מוצר חדש', '', `<form id="pdF" class="db" style="padding:0" novalidate>
+    <label>שם<input id="pName" value="${esc(p.name)}" placeholder="למשל כרטיסיית 10"></label>
+    <div class="grid2"><label>סוג<select id="pType"><option value="card" ${p.type !== 'monthly' ? 'selected' : ''}>כרטיסייה</option><option value="monthly" ${p.type === 'monthly' ? 'selected' : ''}>מנוי ללא הגבלה</option></select></label>
+    <label>מחיר (₪)<input id="pPrice" type="number" min="0" step="1" value="${esc(p.price)}"></label>
+    <label>כניסות<input id="pCred" type="number" min="0" max="200" value="${esc(p.credits)}"></label><label>תוקף (ימים)<input id="pDays" type="number" min="1" max="730" value="${esc(p.validDays)}"></label></div>
+    <label class="chk"><input type="checkbox" id="pActive" ${p.active ? 'checked' : ''}>מוצג לרכישה באתר</label>
+    <button class="pri" id="pOk" type="submit">שמירה</button><p class="msg" id="pMsg"></p></form>`);
+  $('pdF').addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy($('pOk'), async () => {
+      const type = $('pType').value;
+      const d = { name: $('pName').value.trim(), type, price: +$('pPrice').value || 0, credits: type === 'monthly' ? 0 : +$('pCred').value || 0, validDays: +$('pDays').value || 30, active: $('pActive').checked };
+      if (!d.name) throw new Error('צריך שם למוצר');
+      if (type === 'card' && d.credits < 1) throw new Error('לכרטיסייה צריכה להיות לפחות כניסה אחת');
+      if (id) await updateDoc(doc(db, `products/${id}`), d); else await addDoc(collection(db, 'products'), { ...d, order: A.products.length + 1 });
+      closeDialog(); toast('המוצר נשמר');
+    }, $('pMsg')).catch(() => {});
+  });
+}
+
+/* --------------------------------------------------------------- events -- */
+$('setF').addEventListener('submit', (e) => {
+  e.preventDefault();
+  busy($('sSaveSet'), async () => {
+    const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean);
+    await setDoc(doc(db, 'settings/studio'), {
+      name: $('sName').value.trim() || 'סטודיו יוגה', cancelHours: Math.max(0, +$('sCancelH').value || 0), bookDays: Math.max(1, +$('sBookD').value || 14),
+      trialCredits: Math.max(0, +$('sTrial').value || 0), teachers: list($('sTeach').value), rooms: list($('sRooms').value),
+    }, { merge: true });
+    document.activeElement?.blur();
+    toast('ההגדרות נשמרו');
+  }, $('setMsg')).catch(() => {});
+});
+$('q').addEventListener('input', renderMembers);
+
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (t.dataset?.att) updateDoc(doc(db, `bookings/${t.dataset.att}`), { attended: t.checked }).catch((err) => { toast(err.message); t.checked = !t.checked; });
+});
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.id === 'logout' || t.id === 'logout2') { signOut(auth); return; }
+  if (t.dataset.open) { const [date, cid] = t.dataset.open.split('|'); openSession(date, cid); return; }
+  if (t.id === 'prev' || t.id === 'next' || t.id === 'thisWk') { A.wk = t.id === 'thisWk' ? 0 : A.wk + (t.id === 'next' ? 1 : -1); watchWeek(); renderAll(); return; }
+  if (t.id === 'goWarn' || t.id === 'fWarn' || t.id === 'fAll') {
+    A.filt = t.id === 'fAll' ? 'all' : 'warn';
+    $('fAll').setAttribute('aria-pressed', A.filt === 'all'); $('fWarn').setAttribute('aria-pressed', A.filt === 'warn');
+    if (t.id === 'goWarn') location.hash = 'members';
+    renderMembers(); return;
+  }
+  if (t.id === 'addCls') { classForm(); return; }
+  if (t.id === 'addMem') { memberForm(); return; }
+  if (t.id === 'addProd') { productForm(null); return; }
+  if (t.dataset.sell) { sellForm(t.dataset.sell); return; }
+  if (t.dataset.edit) { editForm(t.dataset.edit); return; }
+  if (t.dataset.prod) { productForm(t.dataset.prod); return; }
+
+  if (!A.dlg) return;
+  const { date, classId, sid } = A.dlg;
+  if (t.id === 'addBtn') {
+    const uid = $('addSel').value;
+    if (!uid) { $('dMsg').textContent = 'בחרי מתאמנת מהרשימה'; return; }
+    busy(t, async () => {
+      const r = await call('adminBook', { uid, classId, date, free: $('addFree').checked });
+      toast(r.status === 'wait' ? 'נוספה לרשימת ההמתנה' : 'נרשמה לשיעור');
+      $('addSel').value = '';
+    }, $('dMsg')).catch(() => {});
+    return;
+  }
+  if (t.dataset.acancel) {
+    busy(t, async () => {
+      const r = await call('adminCancel', { bookingId: t.dataset.acancel, refund: $('refund')?.checked !== false });
+      toast(`ההרשמה בוטלה${r.refunded ? ' והכניסה הוחזרה' : ''}${r.promoted ? ` · ${r.promoted} עברה מההמתנה` : ''}`);
+    }, $('dMsg')).catch(() => {});
+    return;
+  }
+  if (t.id === 'sSave') {
+    busy(t, async () => {
+      if (!A.sessions.get(sid)) throw new Error('אפשר לשנות תאריך מסוים אחרי ההרשמה הראשונה אליו. לשינוי כללי ערכי את השיעור הקבוע.');
+      await updateDoc(doc(db, `sessions/${sid}`), { cap: Math.max(1, +$('sCap').value || 1), teacher: $('sTeacher').value });
+      toast('השינוי נשמר לתאריך הזה');
+    }, $('eMsg')).catch(() => {});
+    return;
+  }
+  if (t.id === 'sCancel') {
+    if (!confirmClick(t, 'לחצי שוב לאישור הביטול')) return;
+    busy(t, async () => {
+      const r = await call('adminCancelSession', { classId, date });
+      toast(`השיעור בוטל${r.refunded ? `, ${r.refunded} כניסות הוחזרו` : ''}`);
+    }, $('eMsg')).catch(() => {});
+    return;
+  }
+  if (t.id === 'cSave') {
+    busy(t, async () => {
+      const d = { name: $('cName').value.trim(), time: $('cTime').value, dur: +$('cDur').value || 60, cap: Math.max(1, +$('cCap').value || 1), teacher: $('cTeacher').value, room: $('cRoom').value };
+      if (!d.name || !/^\d{2}:\d{2}$/.test(d.time)) throw new Error('צריך שם ושעה תקינה');
+      await updateDoc(doc(db, `classes/${classId}`), d);
+      toast('השיעור הקבוע עודכן. תאריכים שכבר יש בהם הרשמות שומרים את ההגדרות שלהם.');
+    }, $('eMsg')).catch(() => {});
+    return;
+  }
+  if (t.id === 'cRemove') {
+    if (!confirmClick(t, 'לחצי שוב להסרה')) return;
+    busy(t, async () => {
+      await updateDoc(doc(db, `classes/${classId}`), { active: false });
+      closeDialog(); toast('השיעור הוסר ממערכת השעות. הרשמות קיימות לא בוטלו.');
+    }, $('eMsg')).catch(() => {});
+  }
+});

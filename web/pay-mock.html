@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>תשלום בדיקה</title>
+<link rel="stylesheet" href="/src/styles.css">
+</head>
+<body>
+<header class="band ch"><div class="wrap cw"><h1>דף תשלום לבדיקה</h1><p class="sub">מחליף את דף הסליקה של Grow בפיתוח מקומי בלבד. אין כאן חיוב אמיתי.</p></div></header>
+<main class="wrap cw">
+  <div class="me" style="margin-top:20px">
+    <div class="hi"><b id="desc"></b><b id="sum"></b></div>
+    <div class="acts" style="justify-content:start">
+      <button class="pri" data-pay="1">אשראי (בדיקה)</button>
+      <button data-pay="13">Apple Pay (בדיקה)</button>
+      <button data-pay="14">Google Pay (בדיקה)</button>
+    </div>
+    <div class="acts"><button class="ghost" id="decline">סירוב עסקה</button><button class="danger" id="cancel">ביטול וחזרה</button></div>
+    <p class="msg" id="msg"></p>
+  </div>
+</main>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const order = q.get('order'), key = q.get('key'), sum = q.get('sum'), pid = q.get('pid');
+document.getElementById('desc').textContent = q.get('desc') || '';
+document.getElementById('sum').textContent = '₪' + sum;
+const notify = (status, type) => fetch(`/api/paymentNotify?order=${encodeURIComponent(order)}&key=${encodeURIComponent(key)}`, {
+  method: 'POST', headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ status, processId: pid, sum: Number(sum), transactionTypeId: type }),
+});
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  const msg = document.getElementById('msg');
+  if (b.dataset.pay) {
+    b.disabled = true;
+    const r = await notify('1', b.dataset.pay);
+    if (r.ok) location.href = `/?paid=${encodeURIComponent(order)}`;
+    else { msg.textContent = 'השרת דחה את התשלום: ' + await r.text(); b.disabled = false; }
+  }
+  if (b.id === 'decline') { await notify('0'); msg.textContent = 'העסקה סורבה (בדיקה). אפשר לנסות שוב או לבטל.'; }
+  if (b.id === 'cancel') location.href = `/?cancelled=${encodeURIComponent(order)}`;
+});
+</script>
+</body>
+</html>

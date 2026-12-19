@@ -1,0 +1,66 @@
+import { RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth';
+import { auth } from './fb.js';
+import { esc, toE164, toLocal } from './util.js';
+
+const ERRORS = {
+  'auth/invalid-verification-code': 'הקוד שגוי. בדקי ונסי שוב.',
+  'auth/code-expired': 'הקוד פג תוקף. שלחי קוד חדש.',
+  'auth/too-many-requests': 'יותר מדי ניסיונות. נסי שוב מאוחר יותר.',
+  'auth/invalid-phone-number': 'מספר הטלפון לא תקין.',
+  'auth/quota-exceeded': 'לא ניתן לשלוח SMS כרגע. נסי שוב מאוחר יותר.',
+  'auth/network-request-failed': 'אין חיבור לאינטרנט.',
+};
+const msgOf = (e) => ERRORS[e.code] || 'לא הצלחנו להתחבר. נסי שוב.';
+
+/** Phone + SMS code sign-in form. onAuthStateChanged in the page takes over after success. */
+export function mountLogin(el, { title = 'כניסה עם מספר נייד', text = 'נשלח לך קוד חד-פעמי ב-SMS.' } = {}) {
+  let verifier = null, confirmation = null, phone = '';
+
+  const resetVerifier = () => { try { verifier?.clear(); } catch { /* already gone */ } verifier = null; };
+
+  function stepPhone() {
+    el.innerHTML = `<form class="login" id="lgF" novalidate>
+      <h2>${esc(title)}</h2><p>${esc(text)}</p>
+      <label>מספר נייד<input id="lgPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="050-0000000" value="${esc(toLocal(phone))}"></label>
+      <button class="pri" id="lgSend" type="submit">שלחו לי קוד</button>
+      <p class="msg" id="lgMsg"></p></form>`;
+    const f = el.querySelector('#lgF'), msg = el.querySelector('#lgMsg'), btn = el.querySelector('#lgSend');
+    f.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      phone = toE164(el.querySelector('#lgPhone').value);
+      if (!phone) { msg.textContent = 'צריך מספר נייד ישראלי, למשל 050-1234567'; return; }
+      btn.disabled = true; msg.textContent = '';
+      try {
+        verifier ||= new RecaptchaVerifier(auth, btn, { size: 'invisible' });
+        confirmation = await signInWithPhoneNumber(auth, phone, verifier);
+        stepCode();
+      } catch (err) {
+        console.error(err);
+        msg.textContent = msgOf(err);
+        resetVerifier();
+        btn.disabled = false;
+      }
+    });
+  }
+
+  function stepCode() {
+    el.innerHTML = `<form class="login" id="lgF" novalidate>
+      <h2>הקלידי את הקוד</h2><p>שלחנו SMS למספר <bdi dir="ltr">${esc(toLocal(phone))}</bdi></p>
+      <label>קוד אימות<input id="lgCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr"></label>
+      <button class="pri" id="lgOk" type="submit">כניסה</button>
+      <p class="msg" id="lgMsg"></p>
+      <button class="link" type="button" id="lgBack">שינוי מספר או שליחה מחדש</button></form>`;
+    const code = el.querySelector('#lgCode'), msg = el.querySelector('#lgMsg'), btn = el.querySelector('#lgOk');
+    code.focus();
+    el.querySelector('#lgBack').onclick = () => { resetVerifier(); stepPhone(); };
+    el.querySelector('#lgF').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const v = code.value.replace(/\D/g, '');
+      if (v.length !== 6) { msg.textContent = 'הקוד הוא 6 ספרות'; return; }
+      btn.disabled = true; msg.textContent = '';
+      try { await confirmation.confirm(v); } catch (err) { msg.textContent = msgOf(err); btn.disabled = false; }
+    });
+  }
+
+  stepPhone();
+}

@@ -1,0 +1,361 @@
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { getAuth } from 'firebase-admin/auth';
+import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
+import { setGlobalOptions } from 'firebase-functions/v2';
+import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
+import { provider } from './payments.js';
+import { toE164 } from './phone.js';
+import * as T from './time.js';
+
+initializeApp();
+const db = getFirestore();
+export const REGION = 'europe-west1';
+setGlobalOptions({ region: REGION, maxInstances: 10 });
+
+const DEFAULTS = { name: 'סטודיו יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1 };
+const fail = (code, msg, details) => { throw new HttpsError(code, msg, details); };
+const str = (v, max = 80) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
+
+/* ---------------------------------------------------------------- helpers -- */
+
+function requireUser(req) {
+  if (!req.auth) fail('unauthenticated', 'צריך להתחבר');
+  return req.auth.uid;
+}
+
+async function requireAdmin(req) {
+  requireUser(req);
+  const phone = req.auth.token.phone_number;
+  if (!phone || !(await db.doc(`admins/${phone}`).get()).exists) fail('permission-denied', 'אין הרשאת ניהול');
+}
+
+async function settings(tx) {
+  const ref = db.doc('settings/studio');
+  const s = tx ? await tx.get(ref) : await ref.get();
+  return { ...DEFAULTS, ...(s.exists ? s.data() : {}) };
+}
+
+/** 'monthly' | 'credit' | null: what a member can pay for a class on this date with. */
+export function entitlement(m, date) {
+  if (!m) return null;
+  if (m.unlimitedUntil && m.unlimitedUntil >= date) return 'monthly';
+  if ((m.credits || 0) > 0 && (!m.creditsExpire || m.creditsExpire >= date)) return 'credit';
+  return null;
+}
+
+function newSession(c, classId, date) {
+  return {
+    date, classId, name: c.name, time: c.time, dur: c.dur, teacher: c.teacher, room: c.room || '',
+    cap: c.cap, startAt: T.studioEpoch(date, c.time), count: 0, waitCount: 0, cancelled: false,
+  };
+}
+
+const sessionId = (date, classId) => `${date}_${classId}`;
+
+/* ---------------------------------------------------------------- booking -- */
+
+async function bookFor(uid, { classId, date }, { admin = false, free = false } = {}) {
+  if (!T.isDate(date) || typeof classId !== 'string' || !/^[\w-]{1,60}$/.test(classId)) fail('invalid-argument', 'פרטי שיעור לא תקינים');
+  const sid = sessionId(date, classId);
+  const sesRef = db.doc(`sessions/${sid}`), memRef = db.doc(`members/${uid}`), bkRef = db.doc(`bookings/${sid}_${uid}`);
+
+  return db.runTransaction(async (tx) => {
+    const [cls, ses, mem, bk, st] = await Promise.all([
+      tx.get(db.doc(`classes/${classId}`)), tx.get(sesRef), tx.get(memRef), tx.get(bkRef), settings(tx),
+    ]);
+    if (!cls.exists || cls.data().active === false) fail('not-found', 'השיעור לא נמצא');
+    const c = cls.data();
+    if (T.dayOfWeek(date) !== c.day) fail('invalid-argument', 'השיעור לא מתקיים ביום הזה');
+    const s = ses.exists ? { ...ses.data() } : newSession(c, classId, date);
+    if (s.cancelled) fail('failed-precondition', 'השיעור הזה בוטל');
+    const now = Date.now();
+    if (!admin) {
+      if (s.startAt <= now) fail('failed-precondition', 'השיעור כבר התחיל');
+      if (date > T.addDays(T.studioToday(now), st.bookDays)) fail('failed-precondition', `אפשר להירשם עד ${st.bookDays} ימים מראש`);
+    }
+    if (bk.exists && ['booked', 'wait'].includes(bk.data().status)) fail('already-exists', 'כבר רשומה לשיעור הזה');
+    if (!mem.exists || !mem.data().name) fail('failed-precondition', 'צריך להשלים שם לפני הרשמה');
+    const m = mem.data();
+    const ent = free ? 'free' : entitlement(m, date);
+    if (!ent) fail('failed-precondition', 'אין כניסות בתוקף. אפשר לקנות כרטיסייה או מנוי.', { needsPlan: true });
+
+    const base = {
+      uid, sessionId: sid, classId, date, time: c.time, className: c.name, memberName: m.name,
+      attended: false, createdAt: now, bookedBy: admin ? 'admin' : 'member',
+    };
+    if (s.count >= s.cap) {
+      s.waitCount += 1;
+      tx.set(sesRef, s);
+      tx.set(bkRef, { ...base, status: 'wait', paidWith: null });
+      return { status: 'wait', position: s.waitCount };
+    }
+    s.count += 1;
+    if (ent === 'credit') tx.update(memRef, { credits: FieldValue.increment(-1) });
+    tx.set(sesRef, s);
+    tx.set(bkRef, { ...base, status: 'booked', paidWith: ent });
+    return { status: 'booked' };
+  });
+}
+
+async function cancelBooking(bookingId, { actor, admin = false, acceptLate = false, refund } = {}) {
+  if (typeof bookingId !== 'string' || !/^[\w-]{1,200}$/.test(bookingId)) fail('invalid-argument', 'הזמנה לא תקינה');
+  const bkRef = db.doc(`bookings/${bookingId}`);
+
+  return db.runTransaction(async (tx) => {
+    const bk = await tx.get(bkRef);
+    if (!bk.exists) fail('not-found', 'ההרשמה לא נמצאה');
+    const b = bk.data();
+    if (!admin && b.uid !== actor) fail('permission-denied', 'זו לא ההרשמה שלך');
+    if (!['booked', 'wait'].includes(b.status)) fail('failed-precondition', 'ההרשמה כבר בוטלה');
+    const sesRef = db.doc(`sessions/${b.sessionId}`);
+    const [ses, st] = await Promise.all([tx.get(sesRef), settings(tx)]);
+    const s = ses.data();
+    const now = Date.now();
+
+    if (b.status === 'wait') {
+      tx.update(sesRef, { waitCount: FieldValue.increment(-1) });
+      tx.update(bkRef, { status: 'cancelled', cancelledAt: now, wasWaiting: true });
+      return { refunded: false, late: false, promoted: null };
+    }
+
+    if (!admin && s.startAt <= now) fail('failed-precondition', 'השיעור כבר התחיל, אי אפשר לבטל');
+    const late = !admin && s.startAt - now < st.cancelHours * 3600e3;
+    if (late && b.paidWith === 'credit' && !acceptLate) {
+      fail('failed-precondition', `ביטול פחות מ-${st.cancelHours} שעות לפני השיעור לא מחזיר את הכניסה`, { late: true, cancelHours: st.cancelHours });
+    }
+    const giveBack = b.paidWith === 'credit' && (admin ? refund !== false : !late);
+
+    // Waitlist promotion: first in line who can still pay for the class.
+    const waitQ = await tx.get(db.collection('bookings').where('sessionId', '==', b.sessionId)
+      .where('status', '==', 'wait').orderBy('createdAt').limit(10));
+    const mems = await Promise.all(waitQ.docs.map((d) => tx.get(db.doc(`members/${d.data().uid}`))));
+
+    tx.update(bkRef, { status: 'cancelled', cancelledAt: now, late, refunded: giveBack, cancelledBy: admin ? 'admin' : 'member' });
+    if (giveBack) tx.update(db.doc(`members/${b.uid}`), { credits: FieldValue.increment(1) });
+
+    let promoted = null;
+    if (s.startAt > now) {
+      for (let i = 0; i < waitQ.docs.length; i++) {
+        const ent = entitlement(mems[i].exists ? mems[i].data() : null, s.date);
+        if (!ent) continue;
+        const w = waitQ.docs[i];
+        tx.update(w.ref, { status: 'booked', paidWith: ent, promotedAt: now });
+        if (ent === 'credit') tx.update(mems[i].ref, { credits: FieldValue.increment(-1) });
+        promoted = w.data().memberName;
+        break;
+      }
+    }
+    tx.update(sesRef, promoted ? { waitCount: FieldValue.increment(-1) } : { count: FieldValue.increment(-1) });
+    return { refunded: giveBack, late, promoted };
+  });
+}
+
+/* ------------------------------------------------------- member callables -- */
+
+export const saveProfile = onCall(async (req) => {
+  const uid = requireUser(req);
+  const name = str(req.data?.name, 60);
+  const email = str(req.data?.email, 120);
+  if (name.split(/\s+/).length < 2) fail('invalid-argument', 'צריך שם פרטי ושם משפחה');
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('invalid-argument', 'כתובת המייל לא תקינה');
+  const phone = req.auth.token.phone_number || '';
+  const ref = db.doc(`members/${uid}`);
+  const st = await settings();
+  return db.runTransaction(async (tx) => {
+    const m = await tx.get(ref);
+    if (m.exists) {
+      tx.update(ref, { name, email });
+      return { created: false };
+    }
+    const trial = Math.max(0, Number(st.trialCredits) || 0);
+    tx.set(ref, {
+      name, email, phone, credits: trial, creditsExpire: trial ? T.addDays(T.studioToday(), 30) : null,
+      unlimitedUntil: null, trialGiven: trial > 0, createdAt: Date.now(),
+    });
+    return { created: true, trialCredits: trial };
+  });
+});
+
+export const book = onCall(async (req) => bookFor(requireUser(req), req.data || {}));
+
+export const cancel = onCall(async (req) => {
+  const uid = requireUser(req);
+  return cancelBooking(req.data?.bookingId, { actor: uid, acceptLate: req.data?.acceptLate === true });
+});
+
+/* -------------------------------------------------------- admin callables -- */
+
+export const adminBook = onCall(async (req) => {
+  await requireAdmin(req);
+  const { uid, classId, date, free } = req.data || {};
+  if (typeof uid !== 'string') fail('invalid-argument', 'חסרה מתאמנת');
+  return bookFor(uid, { classId, date }, { admin: true, free: free === true });
+});
+
+export const adminCancel = onCall(async (req) => {
+  await requireAdmin(req);
+  return cancelBooking(req.data?.bookingId, { admin: true, refund: req.data?.refund !== false });
+});
+
+/** Cancel one occurrence (holiday, sick teacher): everyone booked gets their entry back. */
+export const adminCancelSession = onCall(async (req) => {
+  await requireAdmin(req);
+  const { classId, date } = req.data || {};
+  if (!T.isDate(date) || typeof classId !== 'string') fail('invalid-argument', 'פרטי שיעור לא תקינים');
+  const sid = sessionId(date, classId);
+  const cls = await db.doc(`classes/${classId}`).get();
+  if (!cls.exists) fail('not-found', 'השיעור לא נמצא');
+  return db.runTransaction(async (tx) => {
+    const sesRef = db.doc(`sessions/${sid}`);
+    const ses = await tx.get(sesRef);
+    const list = await tx.get(db.collection('bookings').where('sessionId', '==', sid).where('status', 'in', ['booked', 'wait']));
+    const now = Date.now();
+    let refunded = 0;
+    for (const d of list.docs) {
+      const b = d.data();
+      const back = b.status === 'booked' && b.paidWith === 'credit';
+      if (back) { tx.update(db.doc(`members/${b.uid}`), { credits: FieldValue.increment(1) }); refunded++; }
+      tx.update(d.ref, { status: 'cancelled', cancelledAt: now, refunded: back, cancelledBy: 'session' });
+    }
+    const s = ses.exists ? ses.data() : newSession(cls.data(), classId, date);
+    tx.set(sesRef, { ...s, cancelled: true, count: 0, waitCount: 0 });
+    return { affected: list.size, refunded };
+  });
+});
+
+export const adminAddMember = onCall(async (req) => {
+  await requireAdmin(req);
+  const name = str(req.data?.name, 60);
+  const phone = toE164(req.data?.phone);
+  if (name.split(/\s+/).length < 2) fail('invalid-argument', 'צריך שם פרטי ושם משפחה');
+  if (!phone) fail('invalid-argument', 'מספר נייד לא תקין');
+  const auth = getAuth();
+  let user;
+  try { user = await auth.getUserByPhoneNumber(phone); } catch { user = await auth.createUser({ phoneNumber: phone, displayName: name }); }
+  const ref = db.doc(`members/${user.uid}`);
+  const m = await ref.get();
+  if (m.exists) return { uid: user.uid, existed: true };
+  await ref.set({ name, email: '', phone, credits: 0, creditsExpire: null, unlimitedUntil: null, trialGiven: true, createdAt: Date.now() });
+  return { uid: user.uid, existed: false };
+});
+
+/* --------------------------------------------------------------- payments -- */
+
+/** Adds a product's entries or membership days to a member document (inside a transaction). */
+function applyProduct(tx, memRef, m, product) {
+  const today = T.studioToday();
+  if (product.type === 'monthly') {
+    const from = m.unlimitedUntil && m.unlimitedUntil >= today ? T.addDays(m.unlimitedUntil, 1) : today;
+    tx.update(memRef, { unlimitedUntil: T.addDays(from, product.validDays - 1) });
+  } else {
+    const exp = T.addDays(today, product.validDays);
+    tx.update(memRef, {
+      credits: FieldValue.increment(product.credits),
+      creditsExpire: m.creditsExpire && m.creditsExpire > exp ? m.creditsExpire : exp,
+    });
+  }
+}
+
+function productSnapshot(p) {
+  return { name: p.name, price: p.price, credits: p.credits || 0, validDays: p.validDays, type: p.type };
+}
+
+/** Studio desk sale (cash, Bit to the owner, etc.): records a paid order and applies it. */
+export const adminGrant = onCall(async (req) => {
+  await requireAdmin(req);
+  const { uid, productId, method } = req.data || {};
+  if (typeof uid !== 'string' || typeof productId !== 'string') fail('invalid-argument', 'חסרים פרטים');
+  const pSnap = await db.doc(`products/${productId}`).get();
+  if (!pSnap.exists) fail('not-found', 'המוצר לא נמצא');
+  const p = pSnap.data();
+  const memRef = db.doc(`members/${uid}`);
+  const orderRef = db.collection('orders').doc();
+  await db.runTransaction(async (tx) => {
+    const m = await tx.get(memRef);
+    if (!m.exists) fail('not-found', 'המתאמנת לא נמצאה');
+    applyProduct(tx, memRef, m.data(), p);
+    tx.set(orderRef, {
+      uid, memberName: m.data().name, productId, product: productSnapshot(p), sum: p.price, status: 'paid',
+      provider: 'manual', method: str(method, 30) || 'בקופה', createdAt: Date.now(), paidAt: Date.now(), by: req.auth.token.phone_number,
+    });
+  });
+  return { orderId: orderRef.id };
+});
+
+const sha = (s) => createHash('sha256').update(s).digest('hex');
+
+export const createCheckout = onCall(async (req) => {
+  const uid = requireUser(req);
+  const productId = req.data?.productId;
+  if (typeof productId !== 'string' || !/^[\w-]{1,60}$/.test(productId)) fail('invalid-argument', 'מוצר לא תקין');
+  const [pSnap, mSnap] = await Promise.all([db.doc(`products/${productId}`).get(), db.doc(`members/${uid}`).get()]);
+  if (!pSnap.exists || pSnap.data().active === false) fail('not-found', 'המוצר לא זמין');
+  if (!mSnap.exists || !mSnap.data().name) fail('failed-precondition', 'צריך להשלים שם לפני רכישה');
+  const p = pSnap.data(), m = mSnap.data();
+  if (!(p.price > 0)) fail('failed-precondition', 'למוצר אין מחיר');
+
+  const key = randomBytes(24).toString('hex');
+  const orderRef = db.collection('orders').doc();
+  const order = {
+    uid, memberName: m.name, productId, product: productSnapshot(p), sum: p.price, status: 'pending',
+    provider: provider().name, keyHash: sha(key), createdAt: Date.now(),
+  };
+  await orderRef.set(order);
+
+  const site = process.env.PUBLIC_URL || 'http://localhost:5173';
+  const notifyBase = process.env.NOTIFY_URL || `${site}/api/paymentNotify`;
+  try {
+    const res = await provider().create({
+      order: { id: orderRef.id, key, sum: p.price, productName: p.name },
+      product: p, member: m,
+      notifyUrl: `${notifyBase}?order=${orderRef.id}&key=${key}`,
+      successUrl: `${site}/?paid=${orderRef.id}`,
+      cancelUrl: `${site}/?cancelled=${orderRef.id}`,
+    });
+    await orderRef.update({ processId: res.processId, processToken: res.processToken || '' });
+    return { url: res.url, orderId: orderRef.id };
+  } catch (e) {
+    console.error('createCheckout', e);
+    await orderRef.update({ status: 'failed', error: String(e.message).slice(0, 300) });
+    fail('unavailable', 'לא הצלחנו לפתוח את דף התשלום. נסי שוב בעוד רגע.');
+  }
+});
+
+/** Server-to-server notification from the payment provider. Idempotent. */
+export const paymentNotify = onRequest(async (req, res) => {
+  if (req.method !== 'POST') { res.status(405).send('method'); return; }
+  const orderId = String(req.query.order || ''), key = String(req.query.key || '');
+  if (!/^[\w-]{1,60}$/.test(orderId) || !/^[a-f0-9]{48}$/.test(key)) { res.status(400).send('bad'); return; }
+  const orderRef = db.doc(`orders/${orderId}`);
+  const snap = await orderRef.get();
+  if (!snap.exists) { res.status(404).send('order'); return; }
+  const o = snap.data();
+  const a = Buffer.from(sha(key)), b = Buffer.from(o.keyHash || '');
+  if (a.length !== b.length || !timingSafeEqual(a, b)) { res.status(403).send('key'); return; }
+
+  const pv = provider();
+  const n = await pv.parseNotify(req);
+  if (!n.paid) {
+    await orderRef.update({ lastNotify: Date.now(), notifyStatus: 'not-paid' });
+    res.status(200).send('ok'); return;
+  }
+  if (o.processId && n.processId && o.processId !== n.processId) { console.error('processId mismatch', orderId); res.status(409).send('process'); return; }
+  if (Math.round(n.sum * 100) !== Math.round(o.sum * 100)) { console.error('sum mismatch', orderId, n.sum, o.sum); res.status(409).send('sum'); return; }
+
+  let applied = false;
+  await db.runTransaction(async (tx) => {
+    const cur = await tx.get(orderRef);
+    if (cur.data().status === 'paid') return;
+    const memRef = db.doc(`members/${o.uid}`);
+    const m = await tx.get(memRef);
+    if (!m.exists) throw new Error('member missing for paid order ' + orderId);
+    applyProduct(tx, memRef, m.data(), o.product);
+    tx.update(orderRef, { status: 'paid', paidAt: Date.now(), transactionId: n.transactionId || '' });
+    applied = true;
+  });
+  if (applied) {
+    try { await pv.approve(n.raw); } catch (e) { console.warn('approve failed', e); }
+  }
+  res.status(200).send('ok');
+});

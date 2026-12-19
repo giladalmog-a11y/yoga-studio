@@ -1,0 +1,132 @@
+// End-to-end checks against the local emulators (npm run emulators, then npm run seed).
+//   node scripts/e2e.mjs
+// Covers booking, waitlist promotion, late cancellation, payment notification
+// security (wrong key, wrong sum, replay) and Firestore rules.
+import { initializeApp } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+
+process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
+const P = 'demo-yoga', AUTH = 'http://127.0.0.1:9099', FN = `http://127.0.0.1:5001/${P}/europe-west1`, FS = `http://127.0.0.1:8080/v1/projects/${P}/databases/(default)/documents`;
+initializeApp({ projectId: P });
+const db = getFirestore();
+
+let pass = 0, failN = 0;
+const ok = (cond, name, extra = '') => { if (cond) { pass++; console.log('  ✓', name); } else { failN++; console.log('  ✗', name, extra); } };
+
+async function signIn(phone) {
+  const r1 = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:sendVerificationCode?key=demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ phoneNumber: phone, recaptchaToken: 'x' }) }).then((r) => r.json());
+  const codes = await fetch(`${AUTH}/emulator/v1/projects/${P}/verificationCodes`).then((r) => r.json());
+  const code = codes.verificationCodes.filter((c) => c.phoneNumber === phone).at(-1).code;
+  const r2 = await fetch(`${AUTH}/identitytoolkit.googleapis.com/v1/accounts:signInWithPhoneNumber?key=demo`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ sessionInfo: r1.sessionInfo, code }) }).then((r) => r.json());
+  return { token: r2.idToken, uid: r2.localId };
+}
+async function call(user, name, data) {
+  const r = await fetch(`${FN}/${name}`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${user.token}` }, body: JSON.stringify({ data }) });
+  const j = await r.json();
+  if (j.error) { const e = new Error(j.error.message); e.status = j.error.status; e.details = j.error.details; throw e; }
+  return j.result;
+}
+const rejects = async (p) => { try { await p; return null; } catch (e) { return e; } };
+const member = async (uid) => (await db.doc(`members/${uid}`).get()).data();
+const session = async (id) => (await db.doc(`sessions/${id}`).get()).data();
+
+// Studio-local date/time helpers (same logic as the app).
+const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date());
+const addDays = (d, n) => { const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd + n)).toISOString().slice(0, 10); };
+const dow = (d) => { const [y, m, dd] = d.split('-').map(Number); return new Date(Date.UTC(y, m - 1, dd)).getUTCDay(); };
+
+const run = Date.now().toString(36);
+const phones = { admin: '+972500000000', a: '+972541110001', b: '+972541110002', c: '+972541110003' };
+
+console.log('Sign-in and profiles');
+const admin = await signIn(phones.admin), A = await signIn(phones.a), B = await signIn(phones.b), C = await signIn(phones.c);
+for (const [u, n] of [[A, 'אביב אלף'], [B, 'בת בית'], [C, 'גל גימל']]) await call(u, 'saveProfile', { name: n });
+ok((await member(A.uid)).name === 'אביב אלף', 'profile saved');
+ok((await rejects(call(A, 'saveProfile', { name: 'אחת' })))?.status === 'INVALID_ARGUMENT', 'single-word name rejected');
+
+console.log('Admin desk sale');
+for (const u of [A, B, C]) await db.doc(`members/${u.uid}`).update({ credits: 0, creditsExpire: null, unlimitedUntil: null });
+await call(admin, 'adminGrant', { uid: A.uid, productId: 'card5', method: 'מזומן' });
+await call(admin, 'adminGrant', { uid: B.uid, productId: 'card5', method: 'ביט' });
+await call(admin, 'adminGrant', { uid: C.uid, productId: 'monthly', method: 'מזומן' });
+ok((await member(A.uid)).credits === 5, 'card of 5 loaded');
+ok((await member(C.uid)).unlimitedUntil >= addDays(today, 29), 'monthly membership set');
+ok((await rejects(call(A, 'adminGrant', { uid: A.uid, productId: 'card10' })))?.status === 'PERMISSION_DENIED', 'member cannot call admin functions');
+
+console.log('Booking and waitlist (class with 1 seat, in 3 days)');
+const date = addDays(today, 3), cid = 'e2e' + run;
+await db.doc(`classes/${cid}`).set({ day: dow(date), time: '10:00', dur: 60, name: 'בדיקה', teacher: 'נועה', room: 'אולם קטן', cap: 1, active: true });
+const sid = `${date}_${cid}`;
+ok((await call(A, 'book', { classId: cid, date })).status === 'booked', 'A booked');
+ok((await call(B, 'book', { classId: cid, date })).status === 'wait', 'B on waitlist (class full)');
+ok((await call(C, 'book', { classId: cid, date })).status === 'wait', 'C on waitlist');
+ok((await rejects(call(A, 'book', { classId: cid, date })))?.status === 'ALREADY_EXISTS', 'double booking rejected');
+ok((await member(A.uid)).credits === 4 && (await member(B.uid)).credits === 5, 'only booked seat used a credit');
+let s = await session(sid);
+ok(s.count === 1 && s.waitCount === 2, 'session counts 1 booked / 2 waiting', JSON.stringify(s));
+ok((await rejects(call(B, 'cancel', { bookingId: `${sid}_${A.uid}` })))?.status === 'PERMISSION_DENIED', "cannot cancel someone else's booking");
+
+const r = await call(A, 'cancel', { bookingId: `${sid}_${A.uid}` });
+ok(r.refunded && r.promoted === 'בת בית', 'A cancels early: refunded, B promoted', JSON.stringify(r));
+ok((await member(A.uid)).credits === 5 && (await member(B.uid)).credits === 4, 'credits: A refunded, B charged on promotion');
+s = await session(sid);
+ok(s.count === 1 && s.waitCount === 1, 'session counts after promotion', JSON.stringify(s));
+const rc = await call(C, 'cancel', { bookingId: `${sid}_${C.uid}` });
+ok(!rc.refunded && (await session(sid)).waitCount === 0, 'leaving the waitlist');
+
+console.log('Late cancellation');
+{
+  // Widen the window to 100 hours instead of depending on the time of day.
+  const st = db.doc('settings/studio'), prev = (await st.get()).data().cancelHours;
+  await st.update({ cancelHours: 100 });
+  try {
+    const ld = addDays(today, 2), lid = 'late' + run;
+    await db.doc(`classes/${lid}`).set({ day: dow(ld), time: '10:00', dur: 60, name: 'בדיקה מאוחרת', teacher: 'נועה', room: 'אולם קטן', cap: 5, active: true });
+    await call(A, 'book', { classId: lid, date: ld });
+    const bid = `${ld}_${lid}_${A.uid}`;
+    const e = await rejects(call(A, 'cancel', { bookingId: bid }));
+    ok(e?.details?.late === true, 'late cancel asks for confirmation');
+    const before = (await member(A.uid)).credits;
+    const lr = await call(A, 'cancel', { bookingId: bid, acceptLate: true });
+    ok(lr.late && !lr.refunded && (await member(A.uid)).credits === before, 'confirmed late cancel: no refund');
+    await call(C, 'book', { classId: lid, date: ld });
+    const lc = await call(C, 'cancel', { bookingId: `${ld}_${lid}_${C.uid}` });
+    ok(lc.late && !lc.refunded, 'monthly member: late cancel needs no confirmation');
+  } finally { await st.update({ cancelHours: prev }); }
+}
+
+console.log('Admin cancels an occurrence');
+const d2 = addDays(today, 4), cid2 = 'cx' + run;
+await db.doc(`classes/${cid2}`).set({ day: dow(d2), time: '09:00', dur: 60, name: 'יבוטל', teacher: 'יעל', room: 'אולם גדול', cap: 5, active: true });
+await call(B, 'book', { classId: cid2, date: d2 });
+const bBefore = (await member(B.uid)).credits;
+const cs = await call(admin, 'adminCancelSession', { classId: cid2, date: d2 });
+ok(cs.refunded === 1 && (await member(B.uid)).credits === bBefore + 1, 'cancelled occurrence refunds entries');
+ok((await rejects(call(A, 'book', { classId: cid2, date: d2 })))?.status === 'FAILED_PRECONDITION', 'cannot book a cancelled occurrence');
+
+console.log('Payment notification security');
+const co = await call(A, 'createCheckout', { productId: 'card5' });
+const u = new URL(co.url), order = u.searchParams.get('order'), key = u.searchParams.get('key'), pid = u.searchParams.get('pid');
+const notify = (k, body) => fetch(`${FN}/paymentNotify?order=${order}&key=${k}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+const credits0 = (await member(A.uid)).credits;
+ok((await notify('a'.repeat(48), { status: '1', processId: pid, sum: 320 })).status === 403, 'forged key rejected');
+ok((await notify(key, { status: '1', processId: pid, sum: 1 })).status === 409, 'wrong amount rejected');
+ok((await notify(key, { status: '1', processId: 'other', sum: 320 })).status === 409, 'wrong process id rejected');
+ok((await member(A.uid)).credits === credits0, 'no credits after rejected notifications');
+ok((await notify(key, { status: '1', processId: pid, sum: 320 })).status === 200, 'genuine notification accepted');
+ok((await notify(key, { status: '1', processId: pid, sum: 320 })).status === 200, 'replay accepted (idempotent)');
+ok((await member(A.uid)).credits === credits0 + 5, 'credited exactly once', `${credits0} -> ${(await member(A.uid)).credits}`);
+ok((await db.doc(`orders/${order}`).get()).data().status === 'paid', 'order marked paid');
+
+console.log('Firestore rules');
+const rest = (user, method, path, body) => fetch(`${FS}/${path}`, { method, headers: { authorization: `Bearer ${user.token}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+ok((await rest(A, 'PATCH', `classes/hack${run}`, { fields: { name: { stringValue: 'x' } } })).status === 403, 'member cannot write the timetable');
+ok((await rest(A, 'GET', `members/${B.uid}`)).status === 403, "member cannot read another member's balance");
+ok((await rest(A, 'GET', `members/${A.uid}`)).status === 200, 'member can read own balance');
+ok((await rest(A, 'PATCH', `members/${A.uid}?updateMask.fieldPaths=credits`, { fields: { credits: { integerValue: '999' } } })).status === 403, 'member cannot change own credits');
+ok((await rest(A, 'GET', `orders/${order}`)).status === 200, 'member can read own order');
+ok((await rest(B, 'GET', `orders/${order}`)).status === 403, "member cannot read another member's order");
+ok((await rest(admin, 'PATCH', `members/${A.uid}?updateMask.fieldPaths=credits`, { fields: { credits: { integerValue: '7' } } })).status === 200, 'admin can correct a balance');
+
+console.log(`\n${pass} passed, ${failN} failed`);
+process.exit(failN ? 1 : 0);
