@@ -294,6 +294,8 @@ export const createCheckout = onCall(async (req) => {
   if (!mSnap.exists || !mSnap.data().name) fail('failed-precondition', 'צריך להשלים שם לפני רכישה');
   const p = pSnap.data(), m = mSnap.data();
   if (!(p.price > 0)) fail('failed-precondition', 'למוצר אין מחיר');
+  const st = await settings();
+  if (!provider() || st.onlinePayments !== true) fail('failed-precondition', 'רכישה באתר עוד לא פעילה. אפשר לרכוש בסטודיו.');
 
   const key = randomBytes(24).toString('hex');
   const orderRef = db.collection('orders').doc();
@@ -335,6 +337,7 @@ export const paymentNotify = onRequest(async (req, res) => {
   if (a.length !== b.length || !timingSafeEqual(a, b)) { res.status(403).send('key'); return; }
 
   const pv = provider();
+  if (!pv) { res.status(503).send('payments off'); return; }
   const n = await pv.parseNotify(req);
   if (!n.paid) {
     await orderRef.update({ lastNotify: Date.now(), notifyStatus: 'not-paid' });

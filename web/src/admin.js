@@ -160,7 +160,7 @@ function renderSettings() {
   if (document.activeElement?.closest('#setF')) return;
   const s = A.settings;
   $('sName').value = s.name || ''; $('sCancelH').value = s.cancelHours; $('sBookD').value = s.bookDays; $('sTrial').value = s.trialCredits;
-  $('sTeach').value = (s.teachers || []).join(', '); $('sRooms').value = (s.rooms || []).join(', ');
+  $('sOnline').checked = s.onlinePayments === true; $('sTeach').value = (s.teachers || []).join(', '); $('sRooms').value = (s.rooms || []).join(', ');
   $('custLink').innerHTML = `דף ההרשמה ללקוחות: <bdi dir="ltr">${esc(location.origin)}/</bdi>`;
 }
 
@@ -333,7 +333,7 @@ $('setF').addEventListener('submit', (e) => {
     const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean);
     await setDoc(doc(db, 'settings/studio'), {
       name: $('sName').value.trim() || 'סטודיו יוגה', cancelHours: Math.max(0, +$('sCancelH').value || 0), bookDays: Math.max(1, +$('sBookD').value || 14),
-      trialCredits: Math.max(0, +$('sTrial').value || 0), teachers: list($('sTeach').value), rooms: list($('sRooms').value),
+      trialCredits: Math.max(0, +$('sTrial').value || 0), onlinePayments: $('sOnline').checked, teachers: list($('sTeach').value), rooms: list($('sRooms').value),
     }, { merge: true });
     document.activeElement?.blur();
     toast('ההגדרות נשמרו');

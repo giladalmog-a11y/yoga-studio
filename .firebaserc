@@ -1,5 +1,6 @@
 {
   "projects": {
-    "default": "demo-yoga"
+    "default": "demo-yoga",
+    "prod": "yoga-d9bd8"
   }
 }

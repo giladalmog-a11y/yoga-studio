@@ -135,7 +135,7 @@ function renderClasses() {
     else if (started) act = '<button class="ghost" disabled>התחיל</button>';
     else if (b?.status === 'booked') { st = '<span class="st">✓ את רשומה</span>'; act = `<button class="danger" data-cancel="${esc(b.id)}">ביטול</button>`; }
     else if (b?.status === 'wait') { st = '<span class="st">ברשימת ההמתנה</span>'; act = `<button class="ghost" data-cancel="${esc(b.id)}">יציאה</button>`; }
-    else if (!entitlement(m, d)) { why = 'אין לך כניסות בתוקף לתאריך הזה. אפשר לרכוש כרטיסייה למטה.'; act = '<button class="pri" data-shop>לרכישה</button>'; }
+    else if (!entitlement(m, d)) { why = S.settings.onlinePayments === true ? 'אין לך כניסות בתוקף לתאריך הזה. אפשר לרכוש כרטיסייה למטה.' : 'אין לך כניסות בתוקף לתאריך הזה. אפשר לרכוש כרטיסייה בסטודיו.'; act = '<button class="ghost" data-shop>מחירון</button>'; }
     else act = `<button class="${left > 0 ? 'pri' : ''}" data-book="${esc(c.id)}">${left > 0 ? 'הרשמה' : 'להמתנה'}</button>`;
     const sp = o.cancelled || started ? '' : left > 0
       ? `<span class="sp${left <= 3 ? ' few' : ''}">${left <= 3 ? `נשארו ${left} מקומות` : `${left} מקומות פנויים`}</span>`
@@ -157,10 +157,12 @@ function renderMine() {
 }
 
 function renderShop() {
+  const online = S.settings.onlinePayments === true;
+  $('payNote').textContent = online ? 'התשלום מתבצע בדף המאובטח של חברת הסליקה: אשראי, Apple Pay או Google Pay. פרטי האשראי לא נשמרים אצלנו.' : 'רכישה באתר תיפתח בקרוב. בינתיים אפשר לרכוש בסטודיו, והכניסות ייטענו לחשבון שלך.';
   $('shop').innerHTML = S.products.map((p) => {
     const detail = p.type === 'monthly' ? `ללא הגבלת שיעורים · ${p.validDays} יום` : `${p.credits} ${p.credits === 1 ? 'כניסה' : 'כניסות'} · בתוקף ${p.validDays} יום`;
     const per = p.type !== 'monthly' && p.credits > 1 ? `<small>${money(Math.round(p.price / p.credits))} לשיעור</small>` : '';
-    return `<div class="prod"><b>${esc(p.name)}</b><span class="pr">${money(p.price)}</span><small>${esc(detail)}</small>${per}<button class="pri" data-buy="${esc(p.id)}">לרכישה</button></div>`;
+    return `<div class="prod"><b>${esc(p.name)}</b><span class="pr">${money(p.price)}</span><small>${esc(detail)}</small>${per}${online ? `<button class="pri" data-buy="${esc(p.id)}">לרכישה</button>` : ''}</div>`;
   }).join('') || '<div class="empty">אין כרגע מוצרים לרכישה באתר. אפשר לרכוש בסטודיו.</div>';
 }
 

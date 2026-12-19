@@ -113,8 +113,11 @@ const grow = {
 
 const providers = { mock, grow };
 
+/** null when online payments are not configured (PAYMENT_PROVIDER unset or 'none'). */
 export function provider() {
-  const p = providers[env('PAYMENT_PROVIDER', 'mock')];
+  const name = env('PAYMENT_PROVIDER', 'none');
+  if (name === 'none') return null;
+  const p = providers[name];
   if (!p) throw new Error('Unknown PAYMENT_PROVIDER');
   return p;
 }
