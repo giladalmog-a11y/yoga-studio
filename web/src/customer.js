@@ -39,13 +39,14 @@ setInterval(() => { watchSessions(); render(); }, 60_000); // roll over at midni
 /* ------------------------------------------------------------------ auth -- */
 onAuthStateChanged(auth, (user) => {
   stop();
-  S.authReady = true; S.user = user; S.member = undefined; S.mine = new Map();
+  S.authReady = true; S.loadErr = false; S.user = user; S.member = undefined; S.mine = new Map();
   // Admins sign in here like everyone else and get a button to the admin site.
   $('toAdmin').hidden = true;
   if (user?.phoneNumber) getDoc(doc(db, `admins/${user.phoneNumber}`)).then((s) => { if (auth.currentUser?.uid === user.uid) $('toAdmin').hidden = !s.exists(); }).catch(() => {});
   if (user) S.showLogin = false;
-  if (!user) { render(); return; }
-  subs.push(onSnapshot(doc(db, `members/${user.uid}`), (s) => { S.member = s.exists() ? s.data() : null; render(); }));
+  render();
+  if (!user) return;
+  subs.push(onSnapshot(doc(db, `members/${user.uid}`), (s) => { S.member = s.exists() ? s.data() : null; render(); }, (err) => { console.error(err); S.loadErr = true; render(); }));
   subs.push(onSnapshot(query(collection(db, 'bookings'), where('uid', '==', user.uid), where('date', '>=', addDays(today(), -1))), (q) => {
     S.mine = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
     render();
@@ -88,6 +89,7 @@ function render() {
   renderDays(); renderClasses(); renderShop(); renderPolicy();
   if (!S.authReady) $('meBox').innerHTML = '<p>טוען…</p>';
   else if (!signedIn) renderGuest();
+  else if (S.loadErr) $('meBox').innerHTML = `<div class="hi"><span>לא הצלחנו לטעון את החשבון. בדקי את החיבור ונסי שוב.</span><button class="pri" id="reload">רענון</button></div><button class="link" id="logout">יציאה</button>`;
   else if (S.member === undefined) $('meBox').innerHTML = '<p>טוען…</p>';
   else if (!ready) renderProfile();
   else { renderMe(); renderMine(); runPending(); }
@@ -231,6 +233,7 @@ document.addEventListener('click', (e) => {
   if (!t) return;
   if (t.id === 'logout') { S.pending = null; S.showLogin = false; signOut(auth); return; }
   if (t.id === 'loginBtn') { needLogin(null); return; }
+  if (t.id === 'reload') { location.reload(); return; }
   if (t.id === 'loginCancel') { S.pending = null; S.showLogin = false; $('meBox').innerHTML = ''; render(); return; }
   if (t.dataset.day) { S.day = t.dataset.day; render(); return; }
   if (t.dataset.shop !== undefined) { $('shopH').scrollIntoView({ behavior: 'smooth' }); return; }

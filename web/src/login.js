@@ -62,7 +62,11 @@ export function mountLogin(el, { title = 'כניסה עם מספר נייד', te
       const v = code.value.replace(/\D/g, '');
       if (v.length !== 6) { msg.textContent = 'הקוד הוא 6 ספרות'; return; }
       btn.disabled = true; msg.textContent = '';
-      try { await confirmation.confirm(v); } catch (err) { msg.textContent = msgOf(err); btn.disabled = false; }
+      try {
+        await confirmation.confirm(v);
+        // Close the form right away; the page fills this box once the account loads.
+        el.innerHTML = '<p class="loading">מתחברת…</p>';
+      } catch (err) { msg.textContent = msgOf(err); btn.disabled = false; }
     });
   }
 
