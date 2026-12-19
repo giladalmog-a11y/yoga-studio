@@ -11,7 +11,7 @@ const stop = () => { subs.forEach((u) => u()); subs = []; };
 /* ---------------------------------------------------------- public data -- */
 onSnapshot(doc(db, 'settings/studio'), (s) => {
   if (s.exists()) S.settings = { ...S.settings, ...s.data() };
-  $('studioName').textContent = S.settings.name || 'סטודיו יוגה';
+  $('studioName').textContent = S.settings.name || 'לילנבלום 8 יוגה';
   render();
 });
 onSnapshot(query(collection(db, 'classes'), where('active', '==', true)), (q) => {
@@ -132,7 +132,7 @@ async function runPending() {
       if (!c || (mine && ['booked', 'wait'].includes(mine.status))) return;
       S.day = p.date;
       const r = await call('book', { classId: c.id, date: p.date });
-      toast(r.status === 'wait' ? `נכנסת לרשימת ההמתנה ל${c.name}. אם יתפנה מקום תירשמי אוטומטית` : `נרשמת ל${c.name}, יום ${DAYS[c.day]} ב-${c.time}`);
+      toast(r.status === 'wait' ? `נכנסת לרשימת ההמתנה ל${c.name}. אם יתפנה מקום תירשמי אוטומטית ותקבלי SMS` : `נרשמת ל${c.name}, יום ${DAYS[c.day]} ב-${c.time}`);
     } else if (p.buy) {
       const r = await call('createCheckout', { productId: p.buy });
       location.href = r.url;
@@ -193,9 +193,8 @@ function renderClasses() {
     else if (!S.user) act = `<button class="${left > 0 ? 'pri' : ''}" data-book="${esc(c.id)}">${left > 0 ? 'הרשמה' : 'להמתנה'}</button>`;
     else if (m && !entitlement(m, d)) { why = S.settings.onlinePayments === true ? 'אין לך כניסות בתוקף לתאריך הזה. אפשר לרכוש כרטיסייה למטה.' : 'אין לך כניסות בתוקף לתאריך הזה. אפשר לרכוש כרטיסייה בסטודיו.'; act = '<button class="ghost" data-shop>מחירון</button>'; }
     else act = `<button class="${left > 0 ? 'pri' : ''}" data-book="${esc(c.id)}">${left > 0 ? 'הרשמה' : 'להמתנה'}</button>`;
-    const sp = o.cancelled || started ? '' : left > 0
-      ? `<span class="sp${left <= 3 ? ' few' : ''}">${left <= 3 ? `נשארו ${left} מקומות` : `${left} מקומות פנויים`}</span>`
-      : `<span class="sp few">מלא${o.wait ? ` · ${o.wait} ממתינות` : ''}</span>`;
+    // Seat counts are not shown to customers; only a full class is marked.
+    const sp = o.cancelled || started || left > 0 ? '' : `<span class="sp few">מלא · אפשר להיכנס לרשימת המתנה</span>`;
     return `<div class="cc${b?.status === 'booked' ? ' on' : ''}${o.cancelled ? ' off' : ''}"><div class="tm">${esc(c.time)}<small>${esc(c.dur)} דק׳</small></div>
       <div><div class="n">${esc(c.name)}</div><div class="who">${esc(o.teacher)}${c.room ? ' · ' + esc(c.room) : ''}</div>${st || sp}</div>
       <div class="act">${act}</div>${why ? `<p class="why">${esc(why)}</p>` : ''}</div>`;
@@ -224,7 +223,7 @@ function renderShop() {
 
 function renderPolicy() {
   const h = S.settings.cancelHours;
-  $('policy').innerHTML = `<b>מדיניות ביטולים</b>ביטול עד ${esc(h)} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, הראשונה ברשימת ההמתנה נרשמת אוטומטית.`;
+  $('policy').innerHTML = `<b>מדיניות ביטולים</b>ביטול עד ${esc(h)} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, הראשונה ברשימת ההמתנה נרשמת אוטומטית ומקבלת SMS. מי שנכנסה מרשימת ההמתנה פחות מ-${esc(h)} שעות לפני השיעור יכולה לבטל בלי לאבד כניסה.`;
 }
 
 /* --------------------------------------------------------------- actions -- */
@@ -243,7 +242,7 @@ document.addEventListener('click', (e) => {
     const c = S.classes.get(t.dataset.book);
     busy(t, async () => {
       const r = await call('book', { classId: c.id, date: S.day });
-      toast(r.status === 'wait' ? `נכנסת לרשימת ההמתנה ל${c.name}. אם יתפנה מקום תירשמי אוטומטית` : `נרשמת ל${c.name}, יום ${DAYS[c.day]} ב-${c.time}`);
+      toast(r.status === 'wait' ? `נכנסת לרשימת ההמתנה ל${c.name}. אם יתפנה מקום תירשמי אוטומטית ותקבלי SMS` : `נרשמת ל${c.name}, יום ${DAYS[c.day]} ב-${c.time}`);
     }).catch((err) => { if (err.details?.needsPlan) $('shopH').scrollIntoView({ behavior: 'smooth' }); });
     return;
   }

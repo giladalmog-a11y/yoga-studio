@@ -2,10 +2,12 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
+import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { provider } from './payments.js';
 import { toE164 } from './phone.js';
+import { send as sendSms } from './sms.js';
 import * as T from './time.js';
 
 initializeApp();
@@ -13,7 +15,7 @@ const db = getFirestore();
 export const REGION = 'europe-west1';
 setGlobalOptions({ region: REGION, maxInstances: 10 });
 
-const DEFAULTS = { name: 'סטודיו יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1 };
+const DEFAULTS = { name: 'לילנבלום 8 יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1 };
 const fail = (code, msg, details) => { throw new HttpsError(code, msg, details); };
 const str = (v, max = 80) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 
@@ -120,7 +122,10 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
     }
 
     if (!admin && s.startAt <= now) fail('failed-precondition', 'השיעור כבר התחיל, אי אפשר לבטל');
-    const late = !admin && s.startAt - now < st.cancelHours * 3600e3;
+    // Someone moved in from the waitlist after the late window opened didn't pick that timing,
+    // so her cancellation is never treated as late.
+    const lateStart = s.startAt - st.cancelHours * 3600e3;
+    const late = !admin && now > lateStart && !(b.promotedAt && b.promotedAt >= lateStart);
     if (late && b.paidWith === 'credit' && !acceptLate) {
       fail('failed-precondition', `ביטול פחות מ-${st.cancelHours} שעות לפני השיעור לא מחזיר את הכניסה`, { late: true, cancelHours: st.cancelHours });
     }
@@ -143,6 +148,14 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
         tx.update(w.ref, { status: 'booked', paidWith: ent, promotedAt: now });
         if (ent === 'credit') tx.update(mems[i].ref, { credits: FieldValue.increment(-1) });
         promoted = w.data().memberName;
+        const phone = mems[i].data().phone;
+        if (phone) {
+          const when = `יום ${DAYS_HE[T.dayOfWeek(s.date)]} ${+s.date.slice(8, 10)}.${+s.date.slice(5, 7)} ב-${s.time}`;
+          tx.set(db.collection('notifications').doc(), {
+            type: 'waitlist-promoted', uid: w.data().uid, phone, bookingId: w.id, createdAt: now, status: 'pending',
+            text: `${st.name}: התפנה מקום! נרשמת מרשימת ההמתנה ל${s.name}, ${when}. אם לא תוכלי להגיע אפשר לבטל באתר: ${PUBLIC_HOST()}`,
+          });
+        }
         break;
       }
     }
@@ -150,6 +163,19 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
     return { refunded: giveBack, late, promoted };
   });
 }
+
+const DAYS_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
+const PUBLIC_HOST = () => (process.env.PUBLIC_URL || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+
+/** Sends the SMS for each notification doc and records the outcome on it. */
+export const sendNotification = onDocumentCreated('notifications/{id}', async (event) => {
+  const n = event.data?.data();
+  if (!n || n.status !== 'pending') return;
+  const r = await sendSms(n.phone, n.text);
+  await event.data.ref.update(r.ok ? { status: 'sent', sentAt: Date.now(), providerId: r.id || null }
+    : r.skipped ? { status: 'skipped' } : { status: 'failed', error: r.error || 'unknown' });
+  if (!r.ok && !r.skipped) console.error('SMS failed', event.params.id, r.error);
+});
 
 /* ------------------------------------------------------- member callables -- */
 

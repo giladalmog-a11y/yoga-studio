@@ -69,6 +69,14 @@ ok((await rejects(call(B, 'cancel', { bookingId: `${sid}_${A.uid}` })))?.status 
 const r = await call(A, 'cancel', { bookingId: `${sid}_${A.uid}` });
 ok(r.refunded && r.promoted === 'בת בית', 'A cancels early: refunded, B promoted', JSON.stringify(r));
 ok((await member(A.uid)).credits === 5 && (await member(B.uid)).credits === 4, 'credits: A refunded, B charged on promotion');
+{
+  const nq = await db.collection('notifications').where('uid', '==', B.uid).get();
+  const n = nq.docs.map((d) => d.data()).find((x) => x.bookingId === `${sid}_${B.uid}`);
+  ok(n && n.type === 'waitlist-promoted' && n.phone === phones.b && n.text.includes('התפנה מקום'), 'promotion queues an SMS', JSON.stringify(n));
+  await new Promise((r) => setTimeout(r, 1500));
+  const st = (await db.collection('notifications').doc(nq.docs.find((d) => d.data().bookingId === `${sid}_${B.uid}`).id).get()).data().status;
+  ok(st === 'skipped', 'SMS trigger ran (no provider locally → skipped)', st);
+}
 s = await session(sid);
 ok(s.count === 1 && s.waitCount === 1, 'session counts after promotion', JSON.stringify(s));
 const rc = await call(C, 'cancel', { bookingId: `${sid}_${C.uid}` });
@@ -92,6 +100,16 @@ console.log('Late cancellation');
     await call(C, 'book', { classId: lid, date: ld });
     const lc = await call(C, 'cancel', { bookingId: `${ld}_${lid}_${C.uid}` });
     ok(lc.late && !lc.refunded, 'monthly member: late cancel needs no confirmation');
+    // Promoted from the waitlist inside the late window: cancelling is free.
+    const pid = 'promo' + run;
+    await db.doc(`classes/${pid}`).set({ day: dow(ld), time: '11:00', dur: 60, name: 'קידום מאוחר', teacher: 'נועה', room: 'אולם קטן', cap: 1, active: true });
+    await call(C, 'book', { classId: pid, date: ld });
+    ok((await call(B, 'book', { classId: pid, date: ld })).status === 'wait', 'B waits for a 1-seat class');
+    const pr = await call(C, 'cancel', { bookingId: `${ld}_${pid}_${C.uid}` });
+    ok(pr.promoted === 'בת בית', 'B promoted inside the late window');
+    const bc = (await member(B.uid)).credits;
+    const br = await call(B, 'cancel', { bookingId: `${ld}_${pid}_${B.uid}` });
+    ok(!br.late && br.refunded && (await member(B.uid)).credits === bc + 1, 'promoted-late member cancels free', JSON.stringify(br));
   } finally { await st.update({ cancelHours: prev }); }
 }
 
