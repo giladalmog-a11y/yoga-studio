@@ -4,7 +4,7 @@ import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { $, esc, DAYS, today, addDays, dow, fmt, money, studioEpoch, toast, openDialog, closeDialog, busy } from './util.js';
 
-const S = { user: null, member: undefined, settings: { cancelHours: 4, bookDays: 14 }, classes: new Map(), sessions: new Map(), mine: new Map(), products: [], day: null };
+const S = { authReady: false, pending: null, showLogin: false, running: false, user: null, member: undefined, settings: { cancelHours: 4, bookDays: 14 }, classes: new Map(), sessions: new Map(), mine: new Map(), products: [], day: null };
 let subs = [];
 const stop = () => { subs.forEach((u) => u()); subs = []; };
 
@@ -39,7 +39,8 @@ setInterval(() => { watchSessions(); render(); }, 60_000); // roll over at midni
 /* ------------------------------------------------------------------ auth -- */
 onAuthStateChanged(auth, (user) => {
   stop();
-  S.user = user; S.member = undefined; S.mine = new Map();
+  S.authReady = true; S.user = user; S.member = undefined; S.mine = new Map();
+  if (user) S.showLogin = false;
   if (!user) { render(); return; }
   subs.push(onSnapshot(doc(db, `members/${user.uid}`), (s) => { S.member = s.exists() ? s.data() : null; render(); }));
   subs.push(onSnapshot(query(collection(db, 'bookings'), where('uid', '==', user.uid), where('date', '>=', addDays(today(), -1))), (q) => {
@@ -59,7 +60,7 @@ function entitlement(m, date) {
 const sid = (date, c) => `${date}_${c.id}`;
 function occurrence(date, c) {
   const s = S.sessions.get(sid(date, c));
-  const b = S.mine.get(`${sid(date, c)}_${S.user.uid}`);
+  const b = S.user ? S.mine.get(`${sid(date, c)}_${S.user.uid}`) : null;
   return {
     cap: s?.cap ?? c.cap, count: s?.count ?? 0, wait: s?.waitCount ?? 0, cancelled: !!s?.cancelled,
     teacher: s?.teacher ?? c.teacher, startAt: s?.startAt ?? studioEpoch(date, c.time),
@@ -76,16 +77,65 @@ function bookableDays() {
 }
 
 /* ---------------------------------------------------------------- render -- */
+// Anyone can browse the timetable and prices. Signing in is asked for only when
+// someone tries to book or buy; that action is remembered and finished afterwards.
 function render() {
   const signedIn = !!S.user, ready = signedIn && S.member && S.member.name;
-  $('app').hidden = !ready;
-  if (!signedIn) {
-    if (!$('lgF')) mountLogin($('meBox'), { text: 'נשלח לך קוד חד-פעמי ב-SMS. בפעם הראשונה נבקש גם את שמך.' });
+  $('mineSec').hidden = !ready;
+  renderDays(); renderClasses(); renderShop(); renderPolicy();
+  if (!S.authReady) $('meBox').innerHTML = '<p>טוען…</p>';
+  else if (!signedIn) renderGuest();
+  else if (S.member === undefined) $('meBox').innerHTML = '<p>טוען…</p>';
+  else if (!ready) renderProfile();
+  else { renderMe(); renderMine(); runPending(); }
+}
+
+function renderGuest() {
+  if (!S.showLogin) {
+    if ($('guest')) return;
+    $('meBox').innerHTML = `<div class="hi" id="guest"><span>כדי להירשם לשיעור נבקש להתחבר עם מספר נייד.</span><button class="pri" id="loginBtn">כניסה</button></div>`;
     return;
   }
-  if (S.member === undefined) { $('meBox').innerHTML = '<p>טוען…</p>'; return; }
-  if (!ready) { renderProfile(); return; }
-  renderMe(); renderDays(); renderClasses(); renderMine(); renderShop(); renderPolicy();
+  if ($('lgF')) return;
+  const p = S.pending;
+  const text = p?.classId ? `כדי להירשם ל${S.classes.get(p.classId)?.name || 'שיעור'} נשלח לך קוד חד-פעמי ב-SMS. בפעם הראשונה נבקש גם את שמך.`
+    : p?.buy ? 'כדי לרכוש נשלח לך קוד חד-פעמי ב-SMS. בפעם הראשונה נבקש גם את שמך.'
+    : 'נשלח לך קוד חד-פעמי ב-SMS. בפעם הראשונה נבקש גם את שמך.';
+  mountLogin($('meBox'), { text });
+  const back = document.createElement('button');
+  back.type = 'button'; back.className = 'link'; back.id = 'loginCancel'; back.textContent = 'חזרה לצפייה בשיעורים';
+  $('meBox').append(back);
+}
+
+/** Asks a guest to sign in, remembering what they were about to do. */
+function needLogin(pending) {
+  S.pending = pending; S.showLogin = true;
+  $('meBox').innerHTML = '';
+  render();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  setTimeout(() => $('lgPhone')?.focus(), 300);
+}
+
+async function runPending() {
+  const p = S.pending;
+  if (!p || S.running) return;
+  S.pending = null; S.showLogin = false; S.running = true;
+  try {
+    if (p.classId) {
+      const c = S.classes.get(p.classId);
+      const mine = S.mine.get(`${p.date}_${p.classId}_${S.user.uid}`);
+      if (!c || (mine && ['booked', 'wait'].includes(mine.status))) return;
+      S.day = p.date;
+      const r = await call('book', { classId: c.id, date: p.date });
+      toast(r.status === 'wait' ? `נכנסת לרשימת ההמתנה ל${c.name}. אם יתפנה מקום תירשמי אוטומטית` : `נרשמת ל${c.name}, יום ${DAYS[c.day]} ב-${c.time}`);
+    } else if (p.buy) {
+      const r = await call('createCheckout', { productId: p.buy });
+      location.href = r.url;
+    }
+  } catch (e) {
+    toast(e.message);
+    if (e.details?.needsPlan) $('shopH').scrollIntoView({ behavior: 'smooth' });
+  } finally { S.running = false; render(); }
 }
 
 function renderProfile() {
@@ -135,7 +185,8 @@ function renderClasses() {
     else if (started) act = '<button class="ghost" disabled>התחיל</button>';
     else if (b?.status === 'booked') { st = '<span class="st">✓ את רשומה</span>'; act = `<button class="danger" data-cancel="${esc(b.id)}">ביטול</button>`; }
     else if (b?.status === 'wait') { st = '<span class="st">ברשימת ההמתנה</span>'; act = `<button class="ghost" data-cancel="${esc(b.id)}">יציאה</button>`; }
-    else if (!entitlement(m, d)) { why = S.settings.onlinePayments === true ? 'אין לך כניסות בתוקף לתאריך הזה. אפשר לרכוש כרטיסייה למטה.' : 'אין לך כניסות בתוקף לתאריך הזה. אפשר לרכוש כרטיסייה בסטודיו.'; act = '<button class="ghost" data-shop>מחירון</button>'; }
+    else if (!S.user) act = `<button class="${left > 0 ? 'pri' : ''}" data-book="${esc(c.id)}">${left > 0 ? 'הרשמה' : 'להמתנה'}</button>`;
+    else if (m && !entitlement(m, d)) { why = S.settings.onlinePayments === true ? 'אין לך כניסות בתוקף לתאריך הזה. אפשר לרכוש כרטיסייה למטה.' : 'אין לך כניסות בתוקף לתאריך הזה. אפשר לרכוש כרטיסייה בסטודיו.'; act = '<button class="ghost" data-shop>מחירון</button>'; }
     else act = `<button class="${left > 0 ? 'pri' : ''}" data-book="${esc(c.id)}">${left > 0 ? 'הרשמה' : 'להמתנה'}</button>`;
     const sp = o.cancelled || started ? '' : left > 0
       ? `<span class="sp${left <= 3 ? ' few' : ''}">${left <= 3 ? `נשארו ${left} מקומות` : `${left} מקומות פנויים`}</span>`
@@ -175,9 +226,13 @@ function renderPolicy() {
 document.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
-  if (t.id === 'logout') { signOut(auth); return; }
+  if (t.id === 'logout') { S.pending = null; S.showLogin = false; signOut(auth); return; }
+  if (t.id === 'loginBtn') { needLogin(null); return; }
+  if (t.id === 'loginCancel') { S.pending = null; S.showLogin = false; $('meBox').innerHTML = ''; render(); return; }
   if (t.dataset.day) { S.day = t.dataset.day; render(); return; }
   if (t.dataset.shop !== undefined) { $('shopH').scrollIntoView({ behavior: 'smooth' }); return; }
+  if (t.dataset.book && !(S.member && S.member.name)) { needLogin({ classId: t.dataset.book, date: S.day }); return; }
+  if (t.dataset.buy && !(S.member && S.member.name)) { needLogin({ buy: t.dataset.buy }); return; }
   if (t.dataset.book) {
     const c = S.classes.get(t.dataset.book);
     busy(t, async () => {
