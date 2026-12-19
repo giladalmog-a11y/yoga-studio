@@ -2,7 +2,8 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { collection, doc, getDoc, onSnapshot, query, where, orderBy, limit, updateDoc, addDoc, setDoc } from 'firebase/firestore';
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
-import { $, esc, DAYS, today, addDays, dow, fmt, fmtFull, endT, rng, money, studioEpoch, dateOfTs, timeOfTs, toLocal, toast, openDialog, closeDialog, busy } from './util.js';
+import { phoneField, bindPhone, readPhone, formatPhone as toLocal } from './phone.js';
+import { $, esc, DAYS, today, addDays, dow, fmt, fmtFull, endT, rng, money, studioEpoch, dateOfTs, timeOfTs, toast, openDialog, closeDialog, busy } from './util.js';
 
 const A = {
   settings: { name: 'סטודיו יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1, teachers: [], rooms: [] },
@@ -126,7 +127,7 @@ function renderWeek() {
 function renderMembers() {
   const q = $('q').value.trim();
   const rows = [...A.members.values()]
-    .filter((m) => (!q || (m.name || '').includes(q) || (m.phone || '').includes(q.replace(/\D/g, '').replace(/^0/, '')) || toLocal(m.phone).includes(q)) && (A.filt === 'all' || needs(m)))
+    .filter((m) => (!q || (m.name || '').includes(q) || (q.replace(/\D/g, '').length > 2 && (m.phone || '').includes(q.replace(/\D/g, '').replace(/^0/, ''))) || toLocal(m.phone).includes(q)) && (A.filt === 'all' || needs(m)))
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'he'));
   $('memBody').innerHTML = rows.map((m) => {
     const nd = needs(m), { mon } = balance(m);
@@ -256,12 +257,15 @@ function classForm() {
 
 function memberForm() {
   openDialog('מתאמנת חדשה', 'היא תוכל להיכנס לאתר עם המספר הזה', `<form id="nmF" class="db" style="padding:0" novalidate>
-    <div class="grid2"><label>שם מלא<input id="mName" required></label><label>נייד<input id="mPhone" type="tel" dir="ltr" placeholder="050-0000000"></label></div>
+    <label>שם מלא<input id="mName" required></label><div style="display:grid;gap:4px">${phoneField('mPhone', { label: 'נייד' })}</div>
     <button class="pri" id="mOk" type="submit">הוספה</button><p class="msg" id="mMsg"></p></form>`);
+  bindPhone('mPhone');
   $('nmF').addEventListener('submit', (e) => {
     e.preventDefault();
     busy($('mOk'), async () => {
-      const r = await call('adminAddMember', { name: $('mName').value, phone: $('mPhone').value });
+      const phone = readPhone('mPhone');
+      if (!phone) throw new Error('המספר לא תקין. בדקי את הקידומת ואת המספר.');
+      const r = await call('adminAddMember', { name: $('mName').value, phone });
       closeDialog(); toast(r.existed ? 'המתאמנת כבר קיימת במערכת' : 'המתאמנת נוספה');
     }, $('mMsg')).catch(() => {});
   });

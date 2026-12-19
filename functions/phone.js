@@ -1,14 +1,13 @@
-// Israeli mobile numbers: accept 050-1234567, 0501234567, +972501234567, 972501234567.
-export function toE164(input) {
-  const digits = String(input || '').replace(/[^\d+]/g, '');
-  let d = digits.replace(/^\+/, '');
-  if (d.startsWith('972')) d = d.slice(3);
-  if (d.startsWith('0')) d = d.slice(1);
-  if (!/^5\d{8}$/.test(d)) return null;
-  return '+972' + d;
+import { parsePhoneNumberFromString } from 'libphonenumber-js/min';
+
+/** Any valid number as E.164. Numbers without a country code are read as Israeli. */
+export function toE164(input, defaultCountry = 'IL') {
+  const p = parsePhoneNumberFromString(String(input || '').trim().replace(/^00/, '+'), defaultCountry);
+  return p && p.isValid() ? p.number : null;
 }
 
+/** Israeli national digits (0501234567), as Grow's payment page expects; '' for other countries. */
 export function toLocal(e164) {
-  const m = /^\+972(5\d{8})$/.exec(e164 || '');
-  return m ? '0' + m[1] : '';
+  const p = parsePhoneNumberFromString(e164 || '');
+  return p && p.country === 'IL' ? p.formatNational().replace(/\D/g, '') : '';
 }

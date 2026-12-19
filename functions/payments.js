@@ -84,6 +84,8 @@ const grow = {
       sum: order.sum,
       description: clean(product.name),
       'pageField[fullName]': clean(member.name),
+      // Grow documents this as an Israeli mobile. VERIFY how Grow handles members with foreign numbers
+      // (toLocal returns '' for them, so the payer types a phone on Grow's page, if Grow allows that).
       'pageField[phone]': toLocal(member.phone),
       'pageField[email]': member.email || '',
       successUrl, cancelUrl, notifyUrl,

@@ -37,13 +37,6 @@ export function studioEpoch(date, time) {
 export const dateOfTs = (ts) => new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(new Date(ts));
 export const timeOfTs = (ts) => new Intl.DateTimeFormat('he-IL', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
 
-export function toE164(input) {
-  let d = String(input || '').replace(/\D/g, '');
-  if (d.startsWith('972')) d = d.slice(3);
-  if (d.startsWith('0')) d = d.slice(1);
-  return /^5\d{8}$/.test(d) ? '+972' + d : null;
-}
-export const toLocal = (e) => { const m = /^\+972(5\d)(\d{7})$/.exec(e || ''); return m ? `0${m[1]}-${m[2]}` : e || ''; };
 
 let toastTimer;
 export function toast(text) {

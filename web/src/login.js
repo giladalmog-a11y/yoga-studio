@@ -1,6 +1,7 @@
 import { RecaptchaVerifier, signInWithPhoneNumber } from 'firebase/auth';
 import { auth } from './fb.js';
-import { esc, toE164, toLocal } from './util.js';
+import { esc } from './util.js';
+import { phoneField, bindPhone, readPhone, formatPhone } from './phone.js';
 
 const ERRORS = {
   'auth/invalid-verification-code': 'הקוד שגוי. בדקי ונסי שוב.',
@@ -9,6 +10,8 @@ const ERRORS = {
   'auth/invalid-phone-number': 'מספר הטלפון לא תקין.',
   'auth/quota-exceeded': 'לא ניתן לשלוח SMS כרגע. נסי שוב מאוחר יותר.',
   'auth/network-request-failed': 'אין חיבור לאינטרנט.',
+  'auth/operation-not-allowed': 'לא ניתן לשלוח SMS למדינה הזו. אפשר לפנות לסטודיו.',
+  'auth/unsupported-first-factor': 'לא ניתן לשלוח SMS למדינה הזו. אפשר לפנות לסטודיו.',
 };
 const msgOf = (e) => ERRORS[e.code] || 'לא הצלחנו להתחבר. נסי שוב.';
 
@@ -21,14 +24,15 @@ export function mountLogin(el, { title = 'כניסה עם מספר נייד', te
   function stepPhone() {
     el.innerHTML = `<form class="login" id="lgF" novalidate>
       <h2>${esc(title)}</h2><p>${esc(text)}</p>
-      <label>מספר נייד<input id="lgPhone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" placeholder="050-0000000" value="${esc(toLocal(phone))}"></label>
+      <div style="display:grid;gap:4px">${phoneField('lgPhone', { value: phone })}</div>
       <button class="pri" id="lgSend" type="submit">שלחו לי קוד</button>
       <p class="msg" id="lgMsg"></p></form>`;
     const f = el.querySelector('#lgF'), msg = el.querySelector('#lgMsg'), btn = el.querySelector('#lgSend');
+    bindPhone('lgPhone');
     f.addEventListener('submit', async (e) => {
       e.preventDefault();
-      phone = toE164(el.querySelector('#lgPhone').value);
-      if (!phone) { msg.textContent = 'צריך מספר נייד ישראלי, למשל 050-1234567'; return; }
+      phone = readPhone('lgPhone');
+      if (!phone) { msg.textContent = 'המספר לא תקין. בדקי את הקידומת ואת המספר.'; return; }
       btn.disabled = true; msg.textContent = '';
       try {
         verifier ||= new RecaptchaVerifier(auth, btn, { size: 'invisible' });
@@ -45,7 +49,7 @@ export function mountLogin(el, { title = 'כניסה עם מספר נייד', te
 
   function stepCode() {
     el.innerHTML = `<form class="login" id="lgF" novalidate>
-      <h2>הקלידי את הקוד</h2><p>שלחנו SMS למספר <bdi dir="ltr">${esc(toLocal(phone))}</bdi></p>
+      <h2>הקלידי את הקוד</h2><p>שלחנו SMS למספר <bdi dir="ltr">${esc(formatPhone(phone))}</bdi></p>
       <label>קוד אימות<input id="lgCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr"></label>
       <button class="pri" id="lgOk" type="submit">כניסה</button>
       <p class="msg" id="lgMsg"></p>
