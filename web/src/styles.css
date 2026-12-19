@@ -166,3 +166,11 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 .tel .cc::after{content:"▾";margin-inline-start:6px;font-size:12px;color:var(--muted)}
 .tel .cc select{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
 .tel .cc:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+
+/* links styled as buttons, on the header band */
+a.bandlink,a.btnlink{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:10px;font-weight:700;text-decoration:none;white-space:nowrap}
+a.bandlink{color:var(--bandInk);border:1px solid rgb(255 255 255/.4);background:rgb(255 255 255/.08)}
+a.bandlink:hover{background:rgb(255 255 255/.16)}
+a.btnlink.pri{background:var(--acc);color:var(--accInk)}
+.ch .top{margin-bottom:0}
+.ch .top a.bandlink{min-height:36px;padding:0 12px;font-size:14px}

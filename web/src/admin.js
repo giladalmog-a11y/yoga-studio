@@ -30,7 +30,7 @@ onAuthStateChanged(auth, async (user) => {
   try { ok = (await getDoc(doc(db, `admins/${user.phoneNumber}`))).exists(); } catch { ok = false; }
   if (!ok) {
     showApp(false);
-    $('gate').innerHTML = `<p>למספר <bdi dir="ltr">${esc(toLocal(user.phoneNumber))}</bdi> אין הרשאת ניהול.</p><button class="ghost" id="logout2">יציאה</button>`;
+    $('gate').innerHTML = `<p>למספר <bdi dir="ltr">${esc(toLocal(user.phoneNumber))}</bdi> אין הרשאת ניהול.</p><div class="acts"><a class="pri btnlink" href="/">לאתר הלקוחות</a><button class="ghost" id="logout2">יציאה</button></div>`;
     return;
   }
   $('who').textContent = `מחוברת: ${toLocal(user.phoneNumber)}`;

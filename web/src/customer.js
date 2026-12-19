@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { collection, doc, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { $, esc, DAYS, today, addDays, dow, fmt, money, studioEpoch, toast, openDialog, closeDialog, busy } from './util.js';
@@ -40,6 +40,9 @@ setInterval(() => { watchSessions(); render(); }, 60_000); // roll over at midni
 onAuthStateChanged(auth, (user) => {
   stop();
   S.authReady = true; S.user = user; S.member = undefined; S.mine = new Map();
+  // Admins sign in here like everyone else and get a button to the admin site.
+  $('toAdmin').hidden = true;
+  if (user?.phoneNumber) getDoc(doc(db, `admins/${user.phoneNumber}`)).then((s) => { if (auth.currentUser?.uid === user.uid) $('toAdmin').hidden = !s.exists(); }).catch(() => {});
   if (user) S.showLogin = false;
   if (!user) { render(); return; }
   subs.push(onSnapshot(doc(db, `members/${user.uid}`), (s) => { S.member = s.exists() ? s.data() : null; render(); }));
