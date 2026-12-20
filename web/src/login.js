@@ -15,6 +15,20 @@ const ERRORS = {
 };
 const msgOf = (e) => ERRORS[e.code] || 'לא הצלחנו להתחבר. נסי שוב.';
 
+/** Sending the SMS and checking the code each take a few seconds: show that something is happening. */
+function waiting(form, btn, label, note) {
+  const idle = btn.innerHTML, status = form.querySelector('.lg-wait');
+  form.querySelectorAll('input, select').forEach((i) => { i.readOnly = true; });
+  btn.disabled = true; btn.classList.add('is-busy');
+  btn.innerHTML = `<span class="spin" aria-hidden="true"></span>${esc(label)}`;
+  if (status) { status.textContent = note; status.hidden = false; }
+  return () => {
+    form.querySelectorAll('input, select').forEach((i) => { i.readOnly = false; });
+    btn.disabled = false; btn.classList.remove('is-busy'); btn.innerHTML = idle;
+    if (status) status.hidden = true;
+  };
+}
+
 /** Phone + SMS code sign-in form. onAuthStateChanged in the page takes over after success. */
 export function mountLogin(el, { title = 'כניסה עם מספר נייד', text = 'נשלח לך קוד חד-פעמי ב-SMS.' } = {}) {
   let verifier = null, confirmation = null, phone = '';
@@ -26,6 +40,7 @@ export function mountLogin(el, { title = 'כניסה עם מספר נייד', te
       <h2>${esc(title)}</h2><p>${esc(text)}</p>
       <div style="display:grid;gap:4px">${phoneField('lgPhone', { value: phone })}</div>
       <button class="pri" id="lgSend" type="submit">שלחו לי קוד</button>
+      <p class="lg-wait" role="status" hidden></p>
       <p class="msg" id="lgMsg"></p></form>`;
     const f = el.querySelector('#lgF'), msg = el.querySelector('#lgMsg'), btn = el.querySelector('#lgSend');
     bindPhone('lgPhone');
@@ -33,7 +48,8 @@ export function mountLogin(el, { title = 'כניסה עם מספר נייד', te
       e.preventDefault();
       phone = readPhone('lgPhone');
       if (!phone) { msg.textContent = 'המספר לא תקין. בדקי את הקידומת ואת המספר.'; return; }
-      btn.disabled = true; msg.textContent = '';
+      msg.textContent = '';
+      const done = waiting(f, btn, 'שולחת קוד…', 'רגע, שולחות לך SMS. זה לוקח כמה שניות.');
       try {
         verifier ||= new RecaptchaVerifier(auth, btn, { size: 'invisible' });
         confirmation = await signInWithPhoneNumber(auth, phone, verifier);
@@ -42,7 +58,7 @@ export function mountLogin(el, { title = 'כניסה עם מספר נייד', te
         console.error(err);
         msg.textContent = msgOf(err);
         resetVerifier();
-        btn.disabled = false;
+        done();
       }
     });
   }
@@ -52,6 +68,7 @@ export function mountLogin(el, { title = 'כניסה עם מספר נייד', te
       <h2>הקלידי את הקוד</h2><p>שלחנו SMS למספר <bdi dir="ltr">${esc(formatPhone(phone))}</bdi></p>
       <label>קוד אימות<input id="lgCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr"></label>
       <button class="pri" id="lgOk" type="submit">כניסה</button>
+      <p class="lg-wait" role="status" hidden></p>
       <p class="msg" id="lgMsg"></p>
       <button class="link" type="button" id="lgBack">שינוי מספר או שליחה מחדש</button></form>`;
     const code = el.querySelector('#lgCode'), msg = el.querySelector('#lgMsg'), btn = el.querySelector('#lgOk');
@@ -61,12 +78,15 @@ export function mountLogin(el, { title = 'כניסה עם מספר נייד', te
       e.preventDefault();
       const v = code.value.replace(/\D/g, '');
       if (v.length !== 6) { msg.textContent = 'הקוד הוא 6 ספרות'; return; }
-      btn.disabled = true; msg.textContent = '';
+      msg.textContent = '';
+      const back = el.querySelector('#lgBack');
+      back.hidden = true;
+      const done = waiting(el.querySelector('#lgF'), btn, 'בודקת את הקוד…', 'רגע, מאמתות את הקוד.');
       try {
         await confirmation.confirm(v);
         // Close the form right away; the page fills this box once the account loads.
-        el.innerHTML = '<p class="loading">מתחברת…</p>';
-      } catch (err) { msg.textContent = msgOf(err); btn.disabled = false; }
+        el.innerHTML = '<p class="loading"><span class="spin" aria-hidden="true"></span>מתחברת…</p>';
+      } catch (err) { msg.textContent = msgOf(err); done(); back.hidden = false; code.select(); }
     });
   }
 

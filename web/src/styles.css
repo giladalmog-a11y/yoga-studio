@@ -197,3 +197,13 @@ header.band{border-bottom:1px solid var(--line);padding-block:28px}
   .stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;white-space:normal;color:var(--muted);font-size:12px}
   .stack td:empty{display:none}
 }
+
+/* sign-in: waiting state */
+.spin{display:inline-block;width:15px;height:15px;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-inline-end:8px;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2s}}
+.login .pri.is-busy{opacity:.85;cursor:progress;display:flex;align-items:center;justify-content:center}
+.login .pri.is-busy:disabled{opacity:.85}
+.lg-wait{text-align:center;font-size:13px;margin:0}
+.login .loading{display:flex;align-items:center;justify-content:center}
+.login .lg-wait{color:var(--pri)}

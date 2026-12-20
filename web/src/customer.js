@@ -407,8 +407,11 @@ function openProfile() {
     <button class="link" type="button" id="logout">יציאה</button></form>`);
   $('pfF').addEventListener('submit', (e) => {
     e.preventDefault();
-    busy($('pfOk'), async () => {
-      const r = await call('saveProfile', { name: $('pfName').value, email: $('pfMail').value });
+    const ok = $('pfOk');
+    if (ok.disabled) return;
+    busy(ok, async () => {
+      ok.classList.add('is-busy'); ok.innerHTML = '<span class="spin" aria-hidden="true"></span>שומרת…';
+      const r = await call('saveProfile', { name: $('pfName').value, email: $('pfMail').value }).finally(() => { ok.classList.remove('is-busy'); ok.textContent = 'המשך'; });
       if (r.created && r.trialCredits) toast(`ברוכה הבאה! קיבלת ${r.trialCredits === 1 ? 'שיעור ניסיון' : r.trialCredits + ' שיעורי ניסיון'}`);
     }, $('pfMsg')).catch(() => {});
   });
