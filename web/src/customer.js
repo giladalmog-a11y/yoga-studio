@@ -10,6 +10,7 @@ const S = {
   settings: { cancelHours: 4, bookDays: 14, trialCredits: 1 }, classes: new Map(), sessions: new Map(), mine: new Map(), products: [],
   day: null, fStyle: 'all', fTeacher: 'all',
   pending: null, running: false, modal: null, profileDismissed: false,
+  inflight: new Set(), // booking ids / classId|date with a request on its way: their button shows "רגע…"
 };
 let subs = [];
 const stop = () => { subs.forEach((u) => u()); subs = []; };
@@ -130,27 +131,27 @@ function nextClassDay(from) {
   return null;
 }
 
+const WAIT_BTN = '<button type="button" class="btn is-wait" disabled>רגע…</button>';
+
 /** What a class offers this person right now: the button, a short state line, a dialog notice. */
 function offer(d, c, o = occurrence(d, c)) {
   const left = o.cap - o.count, b = o.booking, m = S.member, h = S.settings.cancelHours;
-  const book = (label, pri) => `<button type="button" class="btn${pri ? ' btn-pri' : ''}" data-book="${esc(c.id)}" data-date="${d}">${label}</button>`;
+  const book = (label, pri) => (S.inflight.has(`${c.id}|${d}`) ? WAIT_BTN : `<button type="button" class="btn${pri ? ' btn-pri' : ''}" data-book="${esc(c.id)}" data-date="${d}">${label}</button>`);
+  const cancelBtn = (label) => (S.inflight.has(b.id) ? WAIT_BTN : `<button type="button" class="btn btn-cancel" data-cancel="${esc(b.id)}">${label}</button>`);
   if (o.cancelled) return { btn: '', state: '<span class="full">השיעור בוטל</span>', title: 'השיעור בוטל', text: 'השיעור לא יתקיים בתאריך הזה. מי שנרשמה קיבלה את הכניסה בחזרה.' };
   if (o.startAt <= Date.now()) return { btn: '<button type="button" class="btn" disabled>התחיל</button>', state: '', title: 'השיעור כבר התחיל', text: 'אפשר לבחור שיעור אחר במערכת.' };
   if (b?.status === 'booked') return {
-    btn: `<button type="button" class="btn btn-cancel" data-cancel="${esc(b.id)}">ביטול</button>`, state: `<span class="state">${icon('check', 12)} נרשמת</span>`, booked: b,
+    btn: cancelBtn('ביטול'), state: `<span class="state">${icon('check', 12)} נרשמת</span>`, booked: b,
     title: 'נרשמת לשיעור', text: `ביטול עד ${h} שעות לפני השיעור מחזיר את הכניסה.`,
   };
   if (b?.status === 'wait') return {
-    btn: `<button type="button" class="btn btn-cancel" data-cancel="${esc(b.id)}">יציאה מההמתנה</button>`, state: '<span class="state">ברשימת ההמתנה</span>',
+    btn: cancelBtn('יציאה מההמתנה'), state: '<span class="state">ברשימת ההמתנה</span>',
     title: 'את ברשימת ההמתנה', text: 'אם יתפנה מקום תירשמי אוטומטית ותקבלי SMS.',
   };
   if (left <= 0) return { btn: book('להמתנה'), state: '<span class="full">השיעור מלא</span>', title: 'השיעור מלא', text: 'אפשר להיכנס לרשימת ההמתנה. אם יתפנה מקום תירשמי אוטומטית ותקבלי SMS.' };
-  if (ready() && !entitlement(m, d)) {
-    const where = S.settings.onlinePayments === true ? 'אפשר לרכוש כרטיסייה במחירון.' : 'אפשר לרכוש כרטיסייה בסטודיו.';
-    return { btn: '<button type="button" class="btn" data-shop>למחירון</button>', state: '', why: `אין לך כניסות בתוקף לתאריך הזה. ${where}`, title: 'אין כניסות בתוקף', text: `כדי להירשם צריך כרטיסייה או מנוי בתוקף. ${where}` };
-  }
   const trial = +S.settings.trialCredits || 0;
   const text = !S.user ? `בלחיצה על הרשמה נבקש מספר נייד לאימות.${trial ? ' בפעם הראשונה מחכה לך שיעור ניסיון.' : ''}`
+    : !entitlement(m, d) ? 'אין לך כרטיסייה בתוקף לתאריך הזה. בלחיצה על הרשמה אפשר לבחור כרטיסייה.'
     : entitlement(m, d) === 'monthly' ? 'השיעור כלול במנוי החודשי שלך.' : `תירד כניסה אחת מהכרטיסייה. ביטול עד ${h} שעות לפני מחזיר אותה.`;
   return { btn: book(`הרשמה ${icon('arrowUpLeft')}`), state: `<span>${icon('users', 12)} תרגול בקבוצה קטנה</span>`, title: 'ההרשמה פתוחה', text };
 }
@@ -250,7 +251,7 @@ function renderAccount() {
   const f1 = mon ? `<div><b>חודשי</b><span>עד ${fmt(m.unlimitedUntil)}</span></div>` : `<div class="${credits <= 1 || credExp ? 'low' : ''}"><b>${credExp ? 0 : credits}</b><span>כניסות נותרו</span></div>`;
   const f2 = mon ? `<div><b>${credits}</b><span>בכרטיסייה</span></div>` : `<div class="${credExp ? 'low' : ''}"><b>${fmt(m.creditsExpire)}</b><span>בתוקף עד</span></div>`;
   const items = list.map((b) => `<li><span><b>${esc(b.className)}</b><small>יום ${DAYS[dow(b.date)]} ${fmt(b.date)} · ${esc(b.time)}${b.status === 'wait' ? ' · ברשימת המתנה' : ''}</small></span>
-    <span class="acts">${b.status === 'booked' ? `<a class="btn" href="${esc(calLink(b))}" target="_blank" rel="noopener">${icon('calendar')} ליומן</a>` : ''}<button type="button" class="btn" data-cancel="${esc(b.id)}">${b.status === 'wait' ? 'יציאה מההמתנה' : 'ביטול'}</button></span></li>`).join('')
+    <span class="acts">${b.status === 'booked' ? `<a class="btn" href="${esc(calLink(b))}" target="_blank" rel="noopener">${icon('calendar')} ליומן</a>` : ''}${S.inflight.has(b.id) ? WAIT_BTN : `<button type="button" class="btn" data-cancel="${esc(b.id)}">${b.status === 'wait' ? 'יציאה מההמתנה' : 'ביטול'}</button>`}</span></li>`).join('')
     || '<li class="empty">עוד לא נרשמת לשיעורים.<br>בחרי יום ושיעור במערכת.</li>';
   box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>שלום, ${esc(firstName(m.name))}</h3>
     <div class="account-figs">${f1}${f2}<div><b>${upcoming}</b><span>שיעורים קרובים</span></div></div>
@@ -334,6 +335,24 @@ function openInfo(key) {
     <div class="dialog-actions"><button type="button" class="btn btn-pri" data-goto="schedule">לשיעורים ${icon('arrowLeft')}</button></div>`);
 }
 
+/** No valid card for that date: offer the cards right there, without leaving the class. */
+function openBuy(forClass) {
+  const c = forClass && S.classes.get(forClass.classId), online = S.settings.onlinePayments === true;
+  const m = S.member || {}, expired = (m.credits || 0) > 0 && m.creditsExpire && forClass && m.creditsExpire < forClass.date;
+  const why = expired ? `הכרטיסייה שלך בתוקף עד ${fmt(m.creditsExpire)}, לפני מועד השיעור.` : 'נגמרו הכניסות בכרטיסייה שלך.';
+  const cards = S.products.map((p) => {
+    const detail = p.type === 'monthly' ? `ללא הגבלה · ${p.validDays} יום` : `${p.credits} ${p.credits === 1 ? 'כניסה' : 'כניסות'} · ${p.validDays} יום`;
+    const per = p.type !== 'monthly' && p.credits > 1 ? ` · ${money(Math.round(p.price / p.credits))} לשיעור` : '';
+    return `<div class="buy-item"><div><b>${esc(p.name)}</b><small>${esc(detail)}${per}</small></div><span class="price">${money(p.price)}</span>
+      ${online ? `<button type="button" class="btn btn-pri" data-buy="${esc(p.id)}"${c ? ` data-for-class="${esc(c.id)}" data-for-date="${forClass.date}"` : ''}>לרכישה</button>` : ''}</div>`;
+  }).join('') || '<p class="muted">המחירון יעודכן בקרוב.</p>';
+  openModal('buy', `<h2 class="dialog-title">צריך כרטיסייה</h2>
+    <p class="muted">${esc(why)} ${c ? `כדי להירשם ל${esc(c.name)} ${online ? 'בחרי כרטיסייה, ואחרי התשלום נרשום אותך לשיעור אוטומטית.' : 'צריך כרטיסייה או מנוי בתוקף.'}` : ''}</p>
+    <div class="buy-list">${cards}</div>
+    ${online ? '' : '<div class="dialog-notice"><strong>רכישה בסטודיו</strong><p>רכישה באתר תיפתח בקרוב. בינתיים אפשר לרכוש בסטודיו, והכניסות ייטענו לחשבון שלך.</p></div>'}
+    <div class="dialog-actions"><button type="button" class="btn" data-dismiss>חזרה למערכת</button></div>`);
+}
+
 /** Sign-in in the dialog, remembering what she was about to do. */
 function needLogin(pending) {
   S.pending = pending;
@@ -376,14 +395,14 @@ async function runPending() {
       const mine = S.mine.get(`${p.date}_${p.classId}_${S.user.uid}`);
       if (!c || (mine && ['booked', 'wait'].includes(mine.status))) return;
       S.day = p.date;
-      toast(bookedMsg(await call('book', { classId: c.id, date: p.date }), c, p.date));
+      if (!entitlement(S.member, p.date)) { openBuy({ classId: c.id, date: p.date }); return; }
+      await doBook(c, p.date);
     } else if (p.buy) {
       const r = await call('createCheckout', { productId: p.buy });
       location.href = r.url;
     }
   } catch (e) {
-    toast(e.message);
-    if (e.details?.needsPlan) $('prices').scrollIntoView({ behavior: 'smooth' });
+    if (!e.details?.needsPlan) toast(e.message);
   } finally { S.running = false; render(); }
 }
 
@@ -425,20 +444,24 @@ document.addEventListener('click', (e) => {
   if (t.dataset.buy && !ready()) { needLogin({ buy: t.dataset.buy }); return; }
   if (t.dataset.book) {
     const c = S.classes.get(t.dataset.book), d = t.dataset.date || S.day;
-    busy(t, async () => {
-      toast(bookedMsg(await call('book', { classId: c.id, date: d }), c, d));
-      if (inModal) closeModal();
-    }).catch((err) => { if (err.details?.needsPlan) { closeModal(); $('prices').scrollIntoView({ behavior: 'smooth' }); } });
+    if (!c) return;
+    if (!entitlement(S.member, d)) { openBuy({ classId: c.id, date: d }); return; }
+    if (inModal) closeModal();
+    doBook(c, d).catch(() => {});
     return;
   }
   if (t.dataset.cancel) { doCancel(t, t.dataset.cancel); return; }
   if (t.id === 'lateOk') { const id = t.dataset.id; closeModal(); doCancel(null, id, true); return; }
   if (t.dataset.buy) {
+    // Bought from the "no credits" popup: book that class as soon as the payment is confirmed.
+    if (t.dataset.forClass) sessionStorage.setItem('afterPay', JSON.stringify({ classId: t.dataset.forClass, date: t.dataset.forDate }));
+    else sessionStorage.removeItem('afterPay');
+    const label = t.innerHTML;
     busy(t, async () => {
       t.textContent = 'מעבירה לתשלום…';
       const r = await call('createCheckout', { productId: t.dataset.buy });
       location.href = r.url;
-    }).catch(() => { t.innerHTML = `לרכישה ${icon('arrowLeft')}`; });
+    }).catch(() => { t.innerHTML = label; sessionStorage.removeItem('afterPay'); });
   }
 });
 // Keyboard: Enter on a focused class card opens its details.
@@ -446,18 +469,40 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && e.target.dataset?.card !== undefined && e.target.tagName === 'ARTICLE') openClass(e.target.dataset.card);
 });
 
+/** Book, with the card's button showing "רגע…" until the server answers (a cold start can take seconds). */
+async function doBook(c, d) {
+  const key = `${c.id}|${d}`;
+  if (S.inflight.has(key)) return;
+  S.inflight.add(key); render();
+  try {
+    const r = await call('book', { classId: c.id, date: d });
+    // Show the result now; the live listener confirms it a moment later.
+    const id = `${d}_${c.id}_${S.user.uid}`;
+    if (!S.mine.has(id) || !['booked', 'wait'].includes(S.mine.get(id).status)) S.mine.set(id, { id, uid: S.user.uid, sessionId: `${d}_${c.id}`, classId: c.id, date: d, time: c.time, className: c.name, status: r.status === 'wait' ? 'wait' : 'booked' });
+    toast(bookedMsg(r, c, d));
+  } catch (e) {
+    if (e.details?.needsPlan) openBuy({ classId: c.id, date: d }); else toast(e.message);
+    throw e;
+  } finally { S.inflight.delete(key); render(); }
+}
+
 function doCancel(btn, bookingId, acceptLate = false) {
   const b = S.mine.get(bookingId);
-  busy(btn, async () => {
+  if (S.inflight.has(bookingId)) return;
+  S.inflight.add(bookingId);
+  if (S.modal === 'class') closeModal();
+  render();
+  busy(null, async () => {
     try {
       const r = await call('cancel', { bookingId, acceptLate });
-      if (S.modal === 'class') closeModal();
+      // Flip the card back to "הרשמה" now instead of waiting for the listener.
+      if (S.mine.has(bookingId)) S.mine.set(bookingId, { ...S.mine.get(bookingId), status: 'cancelled' });
       toast(b?.status === 'wait' ? 'יצאת מרשימת ההמתנה' : `ההרשמה ל${b?.className || 'שיעור'} בוטלה${r.refunded ? ' והכניסה הוחזרה' : r.late ? ' (ללא החזר כניסה)' : ''}`);
     } catch (e) {
       if (!e.details?.late) throw e;
       openModal('late', `<h2 class="dialog-title">ביטול מאוחר</h2><p class="muted">${esc(b?.className || 'השיעור')} מתחיל בעוד פחות מ-${esc(e.details.cancelHours)} שעות, ולכן הכניסה לא תוחזר לכרטיסייה. לבטל בכל זאת?</p>
         <div class="dialog-actions"><button type="button" class="btn btn-pri" id="lateOk" data-id="${esc(bookingId)}">לבטל בכל זאת</button><button type="button" class="btn" data-dismiss>להישאר רשומה</button></div>`);
-    }
+    } finally { S.inflight.delete(bookingId); render(); }
   }).catch(() => {});
 }
 
@@ -477,6 +522,7 @@ function handlePaymentReturn() {
       clearTimeout(timer); unsub(); banner.hidden = true;
       history.replaceState(null, '', location.pathname);
       toast(o.product?.type === 'monthly' ? `התשלום התקבל! ${o.product.name} פעיל` : `התשלום התקבל! נוספו לך ${o.product?.credits} כניסות`);
+      try { const a = JSON.parse(sessionStorage.getItem('afterPay') || 'null'); sessionStorage.removeItem('afterPay'); if (a?.classId) { S.pending = a; setTimeout(runPending, 1500); } } catch { /* ignore */ }
     }
   }, () => { clearTimeout(timer); banner.hidden = true; });
   subs.push(() => { clearTimeout(timer); unsub(); });

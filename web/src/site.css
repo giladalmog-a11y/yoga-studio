@@ -142,3 +142,12 @@ svg{flex-shrink:0}
 .filter-fields>select{width:148px;height:33px;font-size:10px;box-shadow:none}
 .filter-fields>select:nth-child(2){width:131px}
 @media (width<=760px){.filter-fields>select{width:132px}.filter-fields>select:nth-child(2){width:116px}}
+/* "no credits" popup */
+.buy-list{display:grid;gap:8px;margin:6px 0}
+.buy-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;border:1px solid var(--border);border-radius:6px;padding:12px 14px;background:var(--card)}
+.buy-item b{display:block;font-size:13px;font-weight:550}
+.buy-item small{color:var(--muted-foreground);font-size:11px}
+.buy-item .price{font-family:var(--font-display);color:var(--primary);font-size:20px}
+.buy-item .btn{height:32px;font-size:11px;padding:0 12px;border-radius:4px}
+.btn.is-wait{opacity:.6;cursor:progress}
+@media (width<=760px){.buy-item{grid-template-columns:minmax(0,1fr) auto}.buy-item .btn{grid-column:1/-1}}
