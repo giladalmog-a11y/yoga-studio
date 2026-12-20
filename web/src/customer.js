@@ -10,6 +10,7 @@ const S = {
   settings: { cancelHours: 4, bookDays: 14, trialCredits: 1 }, classes: new Map(), sessions: new Map(), mine: new Map(), products: [],
   day: null, fStyle: 'all', fTeacher: 'all',
   pending: null, running: false, modal: null, profileDismissed: false,
+  overrides: new Map(), // bookingId -> { status, doc, until }: what she just did, until the server agrees
   inflight: new Set(), // booking ids / classId|date with a request on its way: their button shows "רגע…"
 };
 let subs = [];
@@ -93,7 +94,7 @@ setInterval(() => { watchSessions(); render(); }, 60_000);
 const myScript = document.querySelector('script[type=module][src*="/assets/"]')?.getAttribute('src');
 document.addEventListener('visibilitychange', async () => {
   if (document.visibilityState !== 'visible') return;
-  refreshMine();
+  refreshMine({ member: true });
   if (!myScript || S.modal || S.inflight.size || S.pending) return;
   try {
     const html = await (await fetch('/', { cache: 'no-store' })).text();
@@ -105,7 +106,7 @@ document.addEventListener('visibilitychange', async () => {
 /* ------------------------------------------------------------------ auth -- */
 onAuthStateChanged(auth, (user) => {
   stop();
-  S.authReady = true; S.loadErr = false; S.user = user; S.member = undefined; S.mine = new Map(); S.isAdmin = false;
+  S.authReady = true; S.loadErr = false; S.user = user; S.member = undefined; S.mine = new Map(); S.overrides = new Map(); S.isAdmin = false;
   if (user?.phoneNumber) {
     getDoc(doc(db, `admins/${user.phoneNumber}`)).then((s) => { if (auth.currentUser?.uid === user.uid) { S.isAdmin = s.exists(); render(); } }).catch(() => {});
   }
@@ -113,7 +114,7 @@ onAuthStateChanged(auth, (user) => {
   if (!user) return;
   subs.push(onSnapshot(doc(db, `members/${user.uid}`), (s) => { S.member = s.exists() ? s.data() : null; render(); }, (err) => { console.error(err); S.loadErr = true; render(); }));
   subs.push(onSnapshot(myBookingsQuery(user.uid), (q) => {
-    S.mine = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
+    applyMine(q.docs);
     render();
   }));
   handlePaymentReturn();
@@ -121,18 +122,41 @@ onAuthStateChanged(auth, (user) => {
 
 const myBookingsQuery = (uid) => query(collection(db, 'bookings'), where('uid', '==', uid), where('date', '>=', addDays(today(), -1)));
 
-/** Reads her bookings and balance straight from the server. The live listeners on some phones
- *  stall for a while (the card kept showing "ביטול" after a cancel went through), so after each
- *  action, and when she comes back to the tab, we don't rely on them alone. */
+/** Her bookings, from the listener or a server read, with what she just did laid on top.
+ *  The server writes through a Cloud Function, and a read can come back a moment before that write
+ *  reaches it. Without this, such a read put a just-cancelled class back to "ביטול" (and a booked
+ *  one back to "הרשמה"), so she tapped again and got "כבר בוטלה" / "כבר רשומה". */
+function applyMine(docs) {
+  const m = new Map(docs.map((d) => [d.id, { id: d.id, ...d.data() }])), now = Date.now();
+  for (const [id, o] of S.overrides) {
+    const cur = m.get(id);
+    if (o.until < now || cur?.status === o.status) { S.overrides.delete(id); continue; } // server caught up
+    m.set(id, { ...(cur || o.doc), status: o.status });
+  }
+  S.mine = m;
+}
+if (import.meta.env.DEV) Object.assign(window, { __S: S, __applyMine: (docs) => { applyMine(docs); render(); }, __remember: (...a) => { remember(...a); render(); } }); // tests only
+
+function remember(id, status, doc) {
+  S.overrides.set(id, { status, doc: { ...doc, id, status }, until: Date.now() + 30_000 });
+  S.mine.set(id, { ...doc, id, status });
+  // Check with the server once the write has had time to land; overrides keep stale answers out.
+  setTimeout(() => refreshMine(), 2000);
+  setTimeout(() => refreshMine(), 8000);
+  setTimeout(() => render(), 31_000);
+}
+
+/** Reads her bookings (and, when she comes back to the tab, her balance) straight from the server,
+ *  for phones where the live listener stalls for a while. */
 let refreshing = null;
-function refreshMine() {
+function refreshMine({ member = false } = {}) {
   const u = S.user;
   if (!u || refreshing) return refreshing;
-  refreshing = Promise.all([getDocsFromServer(myBookingsQuery(u.uid)), getDocFromServer(doc(db, `members/${u.uid}`))])
+  refreshing = Promise.all([getDocsFromServer(myBookingsQuery(u.uid)), member ? getDocFromServer(doc(db, `members/${u.uid}`)) : null])
     .then(([q, m]) => {
       if (S.user?.uid !== u.uid) return;
-      S.mine = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
-      if (m.exists()) S.member = m.data();
+      applyMine(q.docs);
+      if (m?.exists()) S.member = m.data();
       render();
     }).catch(() => {}).finally(() => { refreshing = null; });
   return refreshing;
@@ -514,12 +538,11 @@ async function doBook(c, d) {
     const r = await call('book', { classId: c.id, date: d });
     // Show the result now; the live listener confirms it a moment later.
     const id = `${d}_${c.id}_${S.user.uid}`;
-    if (!S.mine.has(id) || !['booked', 'wait'].includes(S.mine.get(id).status)) S.mine.set(id, { id, uid: S.user.uid, sessionId: `${d}_${c.id}`, classId: c.id, date: d, time: c.time, className: c.name, status: r.status === 'wait' ? 'wait' : 'booked' });
+    remember(id, r.status === 'wait' ? 'wait' : 'booked', { ...(S.mine.get(id) || {}), uid: S.user.uid, sessionId: `${d}_${c.id}`, classId: c.id, date: d, time: c.time, className: c.name });
     toast(bookedMsg(r, c, d));
-    refreshMine();
   } catch (e) {
     if (e.details?.needsPlan) openBuy({ classId: c.id, date: d }); else toast(e.message);
-    refreshMine(); // the screen may be behind (already booked), or the answer got lost on the way
+    setTimeout(() => refreshMine(), 2000); // the screen was behind, or the answer got lost on the way
     throw e;
   } finally { S.inflight.delete(key); render(); }
 }
@@ -538,11 +561,10 @@ function doCancel(btn, bookingId, acceptLate = false) {
         r = { already: true }; // older server answer for "already cancelled"
       }
       // Flip the card back to "הרשמה" now instead of waiting for the listener.
-      if (S.mine.has(bookingId)) S.mine.set(bookingId, { ...S.mine.get(bookingId), status: 'cancelled' });
+      remember(bookingId, 'cancelled', S.mine.get(bookingId) || {});
       toast(b?.status === 'wait' ? 'יצאת מרשימת ההמתנה' : `ההרשמה ל${b?.className || 'שיעור'} בוטלה${r.refunded ? ' והכניסה הוחזרה' : r.late ? ' (ללא החזר כניסה)' : ''}`);
-      refreshMine();
     } catch (e) {
-      if (!e.details?.late) { refreshMine(); throw e; } // it may have gone through anyway
+      if (!e.details?.late) { setTimeout(() => refreshMine(), 2000); throw e; } // it may have gone through anyway
       openModal('late', `<h2 class="dialog-title">ביטול מאוחר</h2><p class="muted">${esc(b?.className || 'השיעור')} מתחיל בעוד פחות מ-${esc(e.details.cancelHours)} שעות, ולכן הכניסה לא תוחזר לכרטיסייה. לבטל בכל זאת?</p>
         <div class="dialog-actions"><button type="button" class="btn btn-pri" id="lateOk" data-id="${esc(bookingId)}">לבטל בכל זאת</button><button type="button" class="btn" data-dismiss>להישאר רשומה</button></div>`);
     } finally { S.inflight.delete(bookingId); render(); }
