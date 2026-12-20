@@ -2,16 +2,67 @@ import { onAuthStateChanged, signOut } from 'firebase/auth';
 import { collection, doc, getDoc, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
-import { $, esc, DAYS, today, addDays, dow, fmt, money, studioEpoch, toast, openDialog, closeDialog, busy } from './util.js';
+import { $, esc, DAYS, today, addDays, dow, fmt, money, studioEpoch, toast, busy } from './util.js';
+import { icon } from './icons.js';
 
-const S = { authReady: false, pending: null, showLogin: false, running: false, user: null, member: undefined, settings: { cancelHours: 4, bookDays: 14 }, classes: new Map(), sessions: new Map(), mine: new Map(), products: [], day: null };
+const S = {
+  authReady: false, user: null, member: undefined, loadErr: false, isAdmin: false,
+  settings: { cancelHours: 4, bookDays: 14, trialCredits: 1 }, classes: new Map(), sessions: new Map(), mine: new Map(), products: [],
+  day: null, fStyle: 'all', fTeacher: 'all',
+  pending: null, running: false, modal: null, profileDismissed: false,
+};
 let subs = [];
 const stop = () => { subs.forEach((u) => u()); subs = []; };
+
+/* --------------------------------------------------------------- styles -- */
+// A class's style comes from its `style` field (set in the admin site), else from its name.
+const STYLES = {
+  vinyasa: { label: 'ויניאסה', level: 'לכל הרמות', desc: 'תרגול זורם שמחבר בין נשימה לתנועה. חימום עדין, רצפים מחושבים ורגע של שקט.' },
+  hatha: { label: 'האטה', level: 'מתאים למתחילים', desc: 'תרגול איטי ומדויק, עם זמן להתמקם בכל תנוחה ולהקשיב לגוף.' },
+  yin: { label: 'יין', level: 'לכל הרמות', desc: 'תנוחות ממושכות ושקטות על המזרן, לשחרור עמוק ולאיפוס בסוף היום.' },
+  restorative: { label: 'משקם', level: 'לכל הרמות', desc: 'תרגול מרגיע עם אביזרים ותמיכה מלאה, כדי לנוח באמת.' },
+  other: { label: 'יוגה', level: 'לכל הרמות', desc: 'שיעור יוגה בקבוצה קטנה, בקצב שמתאים לך.' },
+};
+function styleOf(c) {
+  if (c.style && STYLES[c.style]) return c.style;
+  const n = c.name || '';
+  if (/ויניאסה|וינאסה|vinyasa|אשטנגה|זרימ/i.test(n)) return 'vinyasa';
+  if (/האטה|hatha/i.test(n)) return 'hatha';
+  if (/יין|yin/i.test(n)) return 'yin';
+  if (/משקם|רסטור|restor/i.test(n)) return 'restorative';
+  return 'other';
+}
+const levelOf = (c) => c.level || STYLES[styleOf(c)].level;
+const descOf = (c) => c.desc || STYLES[styleOf(c)].desc;
+
+/* ------------------------------------------------------------- formatting -- */
+const SHORT = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
+const utc = (d) => new Date(d + 'T12:00:00Z');
+const dayMonth = (d) => new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(utc(d));
+const monthName = (d) => new Intl.DateTimeFormat('he-IL', { month: 'long', timeZone: 'UTC' }).format(utc(d));
+const endOf = (time, dur) => { const [h, m] = time.split(':').map(Number), t = h * 60 + m + (+dur || 60); return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
+const period = (time) => { const h = +time.slice(0, 2); return h < 12 ? 'בוקר' : h < 17 ? 'צהריים' : 'ערב'; };
+const initials = (name = '') => { const p = name.trim().split(/\s+/); return p.length > 1 ? p[0][0] + p[1][0] : p[0].slice(0, 2); };
+const weekStart = (d) => addDays(d, -dow(d));
+const firstName = (n = '') => n.split(' ')[0];
+
+function hydrateIcons(root = document) {
+  root.querySelectorAll('[data-icon]').forEach((el) => {
+    const svg = icon(el.dataset.icon, +el.dataset.size || 16);
+    if (el.className || el.id || el.style.cssText) el.innerHTML = svg; else el.outerHTML = svg;
+  });
+}
+hydrateIcons();
+$('year').textContent = today().slice(0, 4);
 
 /* ---------------------------------------------------------- public data -- */
 onSnapshot(doc(db, 'settings/studio'), (s) => {
   if (s.exists()) S.settings = { ...S.settings, ...s.data() };
-  $('studioName').textContent = S.settings.name || 'לילנבלום 8 יוגה';
+  const name = S.settings.name || 'לילנבלום 8 יוגה', main = name.replace(/\s*יוגה\s*$/, '') || name;
+  $('brandMain').textContent = main; $('footMain').textContent = main; $('footName').textContent = name;
+  const addr = S.settings.address || 'לילנבלום 8, תל אביב';
+  $('addrText').textContent = addr;
+  $('mapLink').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`;
   render();
 });
 onSnapshot(query(collection(db, 'classes'), where('active', '==', true)), (q) => {
@@ -28,7 +79,7 @@ function watchSessions() {
   if (from === sessFrom) return;
   sessFrom = from;
   sessUnsub?.();
-  sessUnsub = onSnapshot(query(collection(db, 'sessions'), where('date', '>=', from), where('date', '<=', addDays(from, 21))), (q) => {
+  sessUnsub = onSnapshot(query(collection(db, 'sessions'), where('date', '>=', from), where('date', '<=', addDays(from, 28))), (q) => {
     S.sessions = new Map(q.docs.map((d) => [d.id, d.data()]));
     render();
   });
@@ -39,11 +90,10 @@ setInterval(() => { watchSessions(); render(); }, 60_000); // roll over at midni
 /* ------------------------------------------------------------------ auth -- */
 onAuthStateChanged(auth, (user) => {
   stop();
-  S.authReady = true; S.loadErr = false; S.user = user; S.member = undefined; S.mine = new Map();
-  // Admins sign in here like everyone else and get a button to the admin site.
-  $('toAdmin').hidden = true;
-  if (user?.phoneNumber) getDoc(doc(db, `admins/${user.phoneNumber}`)).then((s) => { if (auth.currentUser?.uid === user.uid) $('toAdmin').hidden = !s.exists(); }).catch(() => {});
-  if (user) S.showLogin = false;
+  S.authReady = true; S.loadErr = false; S.user = user; S.member = undefined; S.mine = new Map(); S.isAdmin = false;
+  if (user?.phoneNumber) {
+    getDoc(doc(db, `admins/${user.phoneNumber}`)).then((s) => { if (auth.currentUser?.uid === user.uid) { S.isAdmin = s.exists(); render(); } }).catch(() => {});
+  }
   render();
   if (!user) return;
   subs.push(onSnapshot(doc(db, `members/${user.uid}`), (s) => { S.member = s.exists() ? s.data() : null; render(); }, (err) => { console.error(err); S.loadErr = true; render(); }));
@@ -66,149 +116,146 @@ function occurrence(date, c) {
   const s = S.sessions.get(sid(date, c));
   const b = S.user ? S.mine.get(`${sid(date, c)}_${S.user.uid}`) : null;
   return {
-    cap: s?.cap ?? c.cap, count: s?.count ?? 0, wait: s?.waitCount ?? 0, cancelled: !!s?.cancelled,
-    teacher: s?.teacher ?? c.teacher, startAt: s?.startAt ?? studioEpoch(date, c.time),
+    cap: s?.cap ?? c.cap, count: s?.count ?? 0, cancelled: !!s?.cancelled,
+    name: s?.name ?? c.name, time: s?.time ?? c.time, dur: s?.dur ?? c.dur,
+    teacher: s?.teacher ?? c.teacher, room: s?.room ?? c.room ?? '', startAt: s?.startAt ?? studioEpoch(date, c.time),
     booking: b && ['booked', 'wait'].includes(b.status) ? b : null,
   };
 }
-function bookableDays() {
-  const t = today(), out = [];
-  for (let i = 0; i <= (S.settings.bookDays || 14); i++) {
-    const d = addDays(t, i);
-    if ([...S.classes.values()].some((c) => c.day === dow(d))) out.push(d);
+const ready = () => !!(S.user && S.member && S.member.name);
+const lastDay = () => addDays(today(), S.settings.bookDays || 14);
+const classesOn = (d) => [...S.classes.values()].filter((c) => c.day === dow(d)).sort((a, b) => a.time.localeCompare(b.time));
+function nextClassDay(from) {
+  for (let d = from; d <= lastDay(); d = addDays(d, 1)) if (classesOn(d).length) return d;
+  return null;
+}
+
+/** What a class offers this person right now: the button, a short state line, a dialog notice. */
+function offer(d, c, o = occurrence(d, c)) {
+  const left = o.cap - o.count, b = o.booking, m = S.member, h = S.settings.cancelHours;
+  const book = (label, pri) => `<button type="button" class="btn${pri ? ' btn-pri' : ''}" data-book="${esc(c.id)}" data-date="${d}">${label}</button>`;
+  if (o.cancelled) return { btn: '', state: '<span class="full">השיעור בוטל</span>', title: 'השיעור בוטל', text: 'השיעור לא יתקיים בתאריך הזה. מי שנרשמה קיבלה את הכניסה בחזרה.' };
+  if (o.startAt <= Date.now()) return { btn: '<button type="button" class="btn" disabled>התחיל</button>', state: '', title: 'השיעור כבר התחיל', text: 'אפשר לבחור שיעור אחר במערכת.' };
+  if (b?.status === 'booked') return {
+    btn: `<button type="button" class="btn btn-cancel" data-cancel="${esc(b.id)}">ביטול</button>`, state: `<span class="state">${icon('check', 12)} נרשמת</span>`, booked: b,
+    title: 'נרשמת לשיעור', text: `ביטול עד ${h} שעות לפני השיעור מחזיר את הכניסה.`,
+  };
+  if (b?.status === 'wait') return {
+    btn: `<button type="button" class="btn btn-cancel" data-cancel="${esc(b.id)}">יציאה מההמתנה</button>`, state: '<span class="state">ברשימת ההמתנה</span>',
+    title: 'את ברשימת ההמתנה', text: 'אם יתפנה מקום תירשמי אוטומטית ותקבלי SMS.',
+  };
+  if (left <= 0) return { btn: book('להמתנה'), state: '<span class="full">השיעור מלא</span>', title: 'השיעור מלא', text: 'אפשר להיכנס לרשימת ההמתנה. אם יתפנה מקום תירשמי אוטומטית ותקבלי SMS.' };
+  if (ready() && !entitlement(m, d)) {
+    const where = S.settings.onlinePayments === true ? 'אפשר לרכוש כרטיסייה במחירון.' : 'אפשר לרכוש כרטיסייה בסטודיו.';
+    return { btn: '<button type="button" class="btn" data-shop>למחירון</button>', state: '', why: `אין לך כניסות בתוקף לתאריך הזה. ${where}`, title: 'אין כניסות בתוקף', text: `כדי להירשם צריך כרטיסייה או מנוי בתוקף. ${where}` };
   }
-  return out;
+  const trial = +S.settings.trialCredits || 0;
+  const text = !S.user ? `בלחיצה על הרשמה נבקש מספר נייד לאימות.${trial ? ' בפעם הראשונה מחכה לך שיעור ניסיון.' : ''}`
+    : entitlement(m, d) === 'monthly' ? 'השיעור כלול במנוי החודשי שלך.' : `תירד כניסה אחת מהכרטיסייה. ביטול עד ${h} שעות לפני מחזיר אותה.`;
+  return { btn: book(`הרשמה ${icon('arrowUpLeft')}`), state: `<span>${icon('users', 12)} תרגול בקבוצה קטנה</span>`, title: 'ההרשמה פתוחה', text };
 }
 
 /* ---------------------------------------------------------------- render -- */
-// Anyone can browse the timetable and prices. Signing in is asked for only when
-// someone tries to book or buy; that action is remembered and finished afterwards.
 function render() {
-  const signedIn = !!S.user, ready = signedIn && S.member && S.member.name;
-  $('mineSec').hidden = !ready;
-  renderDays(); renderClasses(); renderShop(); renderPolicy();
-  if (!S.authReady) $('meBox').innerHTML = '<p>טוען…</p>';
-  else if (!signedIn) renderGuest();
-  else if (S.loadErr) $('meBox').innerHTML = `<div class="hi"><span>לא הצלחנו לטעון את החשבון. בדקי את החיבור ונסי שוב.</span><button class="pri" id="reload">רענון</button></div><button class="link" id="logout">יציאה</button>`;
-  else if (S.member === undefined) $('meBox').innerHTML = '<p>טוען…</p>';
-  else if (!ready) renderProfile();
-  else { renderMe(); renderMine(); runPending(); }
-}
-
-function renderGuest() {
-  if (!S.showLogin) {
-    if ($('guest')) return;
-    $('meBox').innerHTML = `<div class="hi" id="guest"><span>כדי להירשם לשיעור נבקש להתחבר עם מספר נייד.</span><button class="pri" id="loginBtn">כניסה</button></div>`;
-    return;
+  if (!S.day || S.day < today() || S.day > lastDay()) S.day = nextClassDay(today()) || today();
+  renderHeader(); renderWeek(); renderFilters(); renderClasses(); renderAccount(); renderShop(); renderPolicy();
+  // Sign-in flow in the dialog: once the account is there, finish what she started.
+  if (S.user && S.member !== undefined && !S.loadErr) {
+    if (!ready()) { if (S.modal !== 'profile' && (S.modal === 'login' || !S.profileDismissed)) openProfile(); }
+    else if (S.modal === 'login' || S.modal === 'profile') { closeModal(true); runPending(); }
+    else runPending();
   }
-  if ($('lgF')) return;
-  const p = S.pending;
-  const text = p?.classId ? `כדי להירשם ל${S.classes.get(p.classId)?.name || 'שיעור'} נשלח לך קוד חד-פעמי ב-SMS. בפעם הראשונה נבקש גם את שמך.`
-    : p?.buy ? 'כדי לרכוש נשלח לך קוד חד-פעמי ב-SMS. בפעם הראשונה נבקש גם את שמך.'
-    : 'נשלח לך קוד חד-פעמי ב-SMS. בפעם הראשונה נבקש גם את שמך.';
-  mountLogin($('meBox'), { text });
-  const back = document.createElement('button');
-  back.type = 'button'; back.className = 'link'; back.id = 'loginCancel'; back.textContent = 'חזרה לצפייה בשיעורים';
-  $('meBox').append(back);
 }
 
-/** Asks a guest to sign in, remembering what they were about to do. */
-function needLogin(pending) {
-  S.pending = pending; S.showLogin = true;
-  $('meBox').innerHTML = '';
-  render();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  setTimeout(() => $('lgPhone')?.focus(), 300);
+function renderHeader() {
+  const b = $('headerBtn');
+  const label = !S.authReady ? `מצאו שיעור ${icon('arrowUpLeft')}` : !S.user ? `כניסה ${icon('arrowUpLeft')}` : ready() ? `האזור שלי ${icon('arrowUpLeft')}` : `השלמת הרשמה ${icon('arrowUpLeft')}`;
+  if (b.innerHTML !== label) b.innerHTML = label;
+  $('navAdmin').hidden = !S.isAdmin;
 }
 
-async function runPending() {
-  const p = S.pending;
-  if (!p || S.running) return;
-  S.pending = null; S.showLogin = false; S.running = true;
-  try {
-    if (p.classId) {
-      const c = S.classes.get(p.classId);
-      const mine = S.mine.get(`${p.date}_${p.classId}_${S.user.uid}`);
-      if (!c || (mine && ['booked', 'wait'].includes(mine.status))) return;
-      S.day = p.date;
-      const r = await call('book', { classId: c.id, date: p.date });
-      toast(r.status === 'wait' ? `נכנסת לרשימת ההמתנה ל${c.name}. אם יתפנה מקום תירשמי אוטומטית ותקבלי SMS` : `נרשמת ל${c.name}, יום ${DAYS[c.day]} ב-${c.time}`);
-    } else if (p.buy) {
-      const r = await call('createCheckout', { productId: p.buy });
-      location.href = r.url;
-    }
-  } catch (e) {
-    toast(e.message);
-    if (e.details?.needsPlan) $('shopH').scrollIntoView({ behavior: 'smooth' });
-  } finally { S.running = false; render(); }
-}
-
-function renderProfile() {
-  if ($('pfF')) return;
-  $('meBox').innerHTML = `<form class="login" id="pfF" novalidate><h2>נעים להכיר</h2><p>כדי להירשם לשיעורים נצטרך את שמך המלא.</p>
-    <div class="grid2"><label>שם מלא<input id="pfName" autocomplete="name" required></label><label>מייל (לא חובה, לקבלות)<input id="pfMail" type="email" autocomplete="email" dir="ltr"></label></div>
-    <button class="pri" id="pfOk" type="submit">המשך</button><p class="msg" id="pfMsg"></p>
-    <button class="link" type="button" id="logout">יציאה</button></form>`;
-  $('pfF').addEventListener('submit', (e) => {
-    e.preventDefault();
-    busy($('pfOk'), async () => {
-      const r = await call('saveProfile', { name: $('pfName').value, email: $('pfMail').value });
-      if (r.created && r.trialCredits) toast(`ברוכה הבאה! קיבלת ${r.trialCredits === 1 ? 'שיעור ניסיון' : r.trialCredits + ' שיעורי ניסיון'}`);
-    }, $('pfMsg')).catch(() => {});
-  });
-}
-
-function renderMe() {
-  const m = S.member, t = today(), mon = m.unlimitedUntil && m.unlimitedUntil >= t;
-  const credits = m.credits || 0, credExp = m.creditsExpire && m.creditsExpire < t;
-  const upcoming = [...S.mine.values()].filter((b) => b.status === 'booked' && b.date >= t).length;
-  const f1 = mon ? `<div><b>חודשי</b><span>מנוי עד ${fmt(m.unlimitedUntil)}</span></div>`
-    : `<div class="${credits <= 1 || credExp ? 'low' : ''}"><b>${credExp ? 0 : credits}</b><span>כניסות נותרו</span></div>`;
-  const f2 = mon ? `<div><b>${credits}</b><span>כניסות בכרטיסייה</span></div>`
-    : `<div class="${credExp ? 'low' : ''}"><b>${fmt(m.creditsExpire)}</b><span>בתוקף עד</span></div>`;
-  $('meBox').innerHTML = `<div class="hi"><b>שלום, ${esc(m.name.split(' ')[0])}</b><button class="ghost" id="logout">יציאה</button></div>
-    <div class="figs">${f1}${f2}<div><b>${upcoming}</b><span>שיעורים קרובים</span></div></div>`;
-}
-
-function renderDays() {
-  const days = bookableDays();
-  if (!days.includes(S.day)) S.day = days[0] || null;
-  $('days').innerHTML = days.map((d) => {
-    const on = [...S.mine.values()].some((b) => b.date === d && b.status === 'booked');
-    return `<button data-day="${d}" aria-pressed="${d === S.day}">${d === today() ? 'היום' : DAYS[dow(d)]}<small>${fmt(d)}</small>${on ? '<i>רשומה</i>' : ''}</button>`;
+function renderWeek() {
+  const ws = weekStart(S.day), t = today(), last = lastDay();
+  const we = addDays(ws, 6);
+  $('weekLabel').textContent = monthName(ws) === monthName(we)
+    ? `${+ws.slice(8)} – ${+we.slice(8)} ב${monthName(ws)} ${we.slice(0, 4)}`
+    : `${dayMonth(ws)} – ${dayMonth(we)} ${we.slice(0, 4)}`;
+  $('prevWeek').disabled = ws <= weekStart(t);
+  $('nextWeek').disabled = addDays(ws, 7) > last;
+  const mineOn = (d) => [...S.mine.values()].some((b) => b.date === d && b.status === 'booked');
+  $('days').innerHTML = Array.from({ length: 7 }, (_, i) => addDays(ws, i)).map((d) => {
+    const off = d < t || d > last, has = classesOn(d).length > 0;
+    return `<button type="button" class="day${d === S.day ? ' selected' : ''}" data-day="${d}" aria-pressed="${d === S.day}" aria-label="יום ${DAYS[dow(d)]}, ${dayMonth(d)}"${off ? ' disabled' : ''}>
+      <span>${d === t ? 'היום' : SHORT[dow(d)]}</span><strong>${+d.slice(8)}</strong><span class="day-dot${mineOn(d) ? ' mine' : has ? '' : ' none'}"></span></button>`;
   }).join('');
 }
 
-function renderClasses() {
-  if (!S.day) { $('clist').innerHTML = '<div class="empty">אין שיעורים פתוחים להרשמה כרגע</div>'; return; }
-  const now = Date.now(), m = S.member, d = S.day;
-  const list = [...S.classes.values()].filter((c) => c.day === dow(d)).sort((a, b) => a.time.localeCompare(b.time));
-  $('clist').innerHTML = list.map((c) => {
-    const o = occurrence(d, c), left = o.cap - o.count, started = o.startAt <= now, b = o.booking;
-    let act, st = '', why = '';
-    if (o.cancelled) { act = ''; st = '<span class="sp few">השיעור בוטל</span>'; }
-    else if (started) act = '<button class="ghost" disabled>התחיל</button>';
-    else if (b?.status === 'booked') { st = '<span class="st">✓ את רשומה</span>'; act = `<button class="danger" data-cancel="${esc(b.id)}">ביטול</button>`; }
-    else if (b?.status === 'wait') { st = '<span class="st">ברשימת ההמתנה</span>'; act = `<button class="ghost" data-cancel="${esc(b.id)}">יציאה</button>`; }
-    else if (!S.user) act = `<button class="${left > 0 ? 'pri' : ''}" data-book="${esc(c.id)}">${left > 0 ? 'הרשמה' : 'להמתנה'}</button>`;
-    else if (m && !entitlement(m, d)) { why = S.settings.onlinePayments === true ? 'אין לך כניסות בתוקף לתאריך הזה. אפשר לרכוש כרטיסייה למטה.' : 'אין לך כניסות בתוקף לתאריך הזה. אפשר לרכוש כרטיסייה בסטודיו.'; act = '<button class="ghost" data-shop>מחירון</button>'; }
-    else act = `<button class="${left > 0 ? 'pri' : ''}" data-book="${esc(c.id)}">${left > 0 ? 'הרשמה' : 'להמתנה'}</button>`;
-    // Seat counts are not shown to customers; only a full class is marked.
-    const sp = o.cancelled || started || left > 0 ? '' : `<span class="sp few">מלא · אפשר להיכנס לרשימת המתנה</span>`;
-    return `<div class="cc${b?.status === 'booked' ? ' on' : ''}${o.cancelled ? ' off' : ''}"><div class="tm">${esc(c.time)}<small>${esc(c.dur)} דק׳</small></div>
-      <div><div class="n">${esc(c.name)}</div><div class="who">${esc(o.teacher)}${c.room ? ' · ' + esc(c.room) : ''}</div>${st || sp}</div>
-      <div class="act">${act}</div>${why ? `<p class="why">${esc(why)}</p>` : ''}</div>`;
-  }).join('') || '<div class="empty">אין שיעורים ביום הזה</div>';
+function renderFilters() {
+  const all = [...S.classes.values()];
+  const styles = [...new Set(all.map(styleOf))].sort((a, b) => STYLES[a].label.localeCompare(STYLES[b].label, 'he'));
+  const teachers = [...new Set(all.map((c) => c.teacher).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'he'));
+  if (S.fStyle !== 'all' && !styles.includes(S.fStyle)) S.fStyle = 'all';
+  if (S.fTeacher !== 'all' && !teachers.includes(S.fTeacher)) S.fTeacher = 'all';
+  const sHtml = `<option value="all">כל הסגנונות</option>${styles.map((s) => `<option value="${s}"${s === S.fStyle ? ' selected' : ''}>${esc(STYLES[s].label)}</option>`).join('')}`;
+  const tHtml = `<option value="all">כל המורים</option>${teachers.map((t) => `<option value="${esc(t)}"${t === S.fTeacher ? ' selected' : ''}>${esc(t)}</option>`).join('')}`;
+  if ($('fStyle').innerHTML !== sHtml) $('fStyle').innerHTML = sHtml;
+  if ($('fTeacher').innerHTML !== tHtml) $('fTeacher').innerHTML = tHtml;
 }
 
-function renderMine() {
-  const now = Date.now();
+function renderClasses() {
+  const d = S.day, day = classesOn(d);
+  const list = day.filter((c) => (S.fStyle === 'all' || styleOf(c) === S.fStyle) && (S.fTeacher === 'all' || occurrence(d, c).teacher === S.fTeacher));
+  $('dayTitle').innerHTML = `יום ${DAYS[dow(d)]}<span> ${esc(dayMonth(d))}</span>`;
+  $('classCount').textContent = list.length === 1 ? 'שיעור אחד' : `${list.length} שיעורים`;
+  if (!list.length) {
+    const next = nextClassDay(addDays(d, 1));
+    $('clist').innerHTML = day.length
+      ? `<div class="empty-state">${icon('leaf', 22)}<h4>אין שיעורים שמתאימים לסינון</h4><p>אפשר לנסות סגנון או מורה אחרים.</p><button type="button" class="btn" data-clear>כל השיעורים</button></div>`
+      : `<div class="empty-state">${icon('leaf', 22)}<h4>אין שיעורים ביום הזה</h4><p>${next ? 'אפשר לקפוץ ליום הבא שיש בו שיעורים.' : 'השיעורים הבאים עוד לא פורסמו.'}</p>${next ? `<button type="button" class="btn" data-day="${next}">ליום ${DAYS[dow(next)]} ${esc(dayMonth(next))} ${icon('arrowLeft')}</button>` : ''}</div>`;
+    return;
+  }
+  $('clist').innerHTML = list.map((c) => {
+    const o = occurrence(d, c), f = offer(d, c, o), st = styleOf(c);
+    return `<article class="class-card${f.booked ? ' is-booked' : ''}${o.cancelled ? ' is-off' : ''}" data-card="${esc(c.id)}" tabindex="0" aria-label="${esc(o.name)}, ${esc(o.time)}">
+      <div class="class-time"><strong>${esc(o.time)}</strong><span>${endOf(o.time, o.dur)}</span><span class="time-period">${period(o.time)}</span></div>
+      <div class="class-info style-${st}"><span class="style-tag"><span></span>${esc(STYLES[st].label)}</span><h4>${esc(o.name)}</h4>
+        <div class="class-meta"><span class="teacher-avatar">${esc(initials(o.teacher))}</span><span>${esc(o.teacher)}</span><span class="meta-divider">·</span><span>${icon('clock', 11)}${esc(o.dur)} דק׳</span></div>
+        <span class="level">${esc(levelOf(c))}</span></div>
+      <div class="class-action">${f.btn}${f.state}</div>
+      ${f.why ? `<p class="class-why">${esc(f.why)}</p>` : ''}</article>`;
+  }).join('');
+}
+
+function renderAccount() {
+  const box = $('account'), note = $('bookingNote');
+  if (!S.authReady) { box.innerHTML = ''; note.innerHTML = ''; return; }
+  if (!S.user) {
+    box.innerHTML = '';
+    note.innerHTML = `<div class="booking-note"><span class="status-dot"></span><div><strong>ההרשמה פתוחה</strong><p>בוחרים שיעור ולוחצים "הרשמה".<br>בפעם הראשונה נבקש מספר נייד לאימות.</p><button type="button" class="btn" id="loginBtn">כניסה עם מספר נייד</button></div></div>`;
+    return;
+  }
+  note.innerHTML = S.products.length
+    ? `<div class="booking-note"><span class="status-dot"></span><div><strong>צריכה עוד כניסות?</strong><p>כרטיסיות ומנויים במחירון.</p><button type="button" class="btn" data-shop>למחירון</button></div></div>` : '';
+  const admin = S.isAdmin ? '<a href="/admin.html">לאתר הניהול</a>' : '<span></span>';
+  if (S.loadErr) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>לא הצלחנו לטעון</h3><p style="color:var(--muted-foreground);font-size:11px;margin-bottom:14px">בדקי את החיבור ונסי שוב.</p><div class="account-links"><button type="button" id="reload" style="color:var(--primary)">רענון</button><button type="button" id="logout">יציאה</button></div></div>`; return; }
+  if (S.member === undefined) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>טוען…</h3></div>`; return; }
+  if (!ready()) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>עוד צעד קטן</h3><p style="color:var(--muted-foreground);font-size:11px;margin-bottom:14px">כדי להירשם לשיעורים נשאר רק לכתוב את שמך.</p><button type="button" class="btn btn-pri" id="profileBtn" style="width:100%">השלמת הרשמה</button><div class="account-links" style="margin-top:14px">${admin}<button type="button" id="logout">יציאה</button></div></div>`; return; }
+
+  const m = S.member, t = today(), mon = m.unlimitedUntil && m.unlimitedUntil >= t;
+  const credits = m.credits || 0, credExp = m.creditsExpire && m.creditsExpire < t, now = Date.now();
   const list = [...S.mine.values()].filter((b) => ['booked', 'wait'].includes(b.status))
     .map((b) => ({ ...b, at: S.sessions.get(b.sessionId)?.startAt ?? studioEpoch(b.date, b.time) }))
     .filter((b) => b.at > now).sort((a, b) => a.at - b.at);
-  $('mine').innerHTML = list.map((b) => `<li><span><b>${esc(b.className)}</b><small>יום ${DAYS[dow(b.date)]} ${fmt(b.date)} · ${esc(b.time)}${b.status === 'wait' ? ' · ברשימת המתנה' : ''}</small></span>
-    <span class="acts">${b.status === 'booked' ? `<a class="btnlink ghost" href="${esc(calLink(b))}" target="_blank" rel="noopener">ליומן</a>` : ''}<button class="${b.status === 'wait' ? 'ghost' : 'danger'}" data-cancel="${esc(b.id)}">${b.status === 'wait' ? 'יציאה' : 'ביטול'}</button></span></li>`).join('')
-    || '<li class="empty" style="display:block">עוד לא נרשמת לשיעורים. בחרי יום ושיעור למעלה.</li>';
+  const upcoming = list.filter((b) => b.status === 'booked').length;
+  const f1 = mon ? `<div><b>חודשי</b><span>עד ${fmt(m.unlimitedUntil)}</span></div>` : `<div class="${credits <= 1 || credExp ? 'low' : ''}"><b>${credExp ? 0 : credits}</b><span>כניסות נותרו</span></div>`;
+  const f2 = mon ? `<div><b>${credits}</b><span>בכרטיסייה</span></div>` : `<div class="${credExp ? 'low' : ''}"><b>${fmt(m.creditsExpire)}</b><span>בתוקף עד</span></div>`;
+  const items = list.map((b) => `<li><span><b>${esc(b.className)}</b><small>יום ${DAYS[dow(b.date)]} ${fmt(b.date)} · ${esc(b.time)}${b.status === 'wait' ? ' · ברשימת המתנה' : ''}</small></span>
+    <span class="acts">${b.status === 'booked' ? `<a class="btn" href="${esc(calLink(b))}" target="_blank" rel="noopener">${icon('calendar')} ליומן</a>` : ''}<button type="button" class="btn" data-cancel="${esc(b.id)}">${b.status === 'wait' ? 'יציאה מההמתנה' : 'ביטול'}</button></span></li>`).join('')
+    || '<li class="empty">עוד לא נרשמת לשיעורים.<br>בחרי יום ושיעור במערכת.</li>';
+  box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>שלום, ${esc(firstName(m.name))}</h3>
+    <div class="account-figs">${f1}${f2}<div><b>${upcoming}</b><span>שיעורים קרובים</span></div></div>
+    <h4>השיעורים הקרובים שלי</h4><ul class="my-list">${items}</ul>
+    <div class="account-links">${admin}<button type="button" id="logout">יציאה</button></div></div>`;
 }
 
 // Straight into the phone's own calendar, no extra choice to make: Android opens Google
@@ -227,48 +274,176 @@ function calLink(b) {
 
 function renderShop() {
   const online = S.settings.onlinePayments === true;
-  $('payNote').textContent = online ? 'התשלום מתבצע בדף המאובטח של חברת הסליקה: אשראי, Apple Pay או Google Pay. פרטי האשראי לא נשמרים אצלנו.' : 'רכישה באתר תיפתח בקרוב. בינתיים אפשר לרכוש בסטודיו, והכניסות ייטענו לחשבון שלך.';
+  $('payNote').innerHTML = `${icon('leaf', 14)}<span>${online ? 'התשלום מאובטח: אשראי, Apple Pay או Google Pay. פרטי האשראי לא נשמרים אצלנו.' : 'רכישה באתר תיפתח בקרוב. בינתיים אפשר לרכוש בסטודיו, והכניסות ייטענו לחשבון שלך.'}</span>`;
   $('shop').innerHTML = S.products.map((p) => {
     const detail = p.type === 'monthly' ? `ללא הגבלת שיעורים · ${p.validDays} יום` : `${p.credits} ${p.credits === 1 ? 'כניסה' : 'כניסות'} · בתוקף ${p.validDays} יום`;
     const per = p.type !== 'monthly' && p.credits > 1 ? `<small>${money(Math.round(p.price / p.credits))} לשיעור</small>` : '';
-    return `<div class="prod"><b>${esc(p.name)}</b><span class="pr">${money(p.price)}</span><small>${esc(detail)}</small>${per}${online ? `<button class="pri" data-buy="${esc(p.id)}">לרכישה</button>` : ''}</div>`;
-  }).join('') || '<div class="empty">אין כרגע מוצרים לרכישה באתר. אפשר לרכוש בסטודיו.</div>';
+    return `<div class="price-card"><h4>${esc(p.name)}</h4><span class="price">${money(p.price)}</span><small>${esc(detail)}</small>${per}${online ? `<button type="button" class="btn" data-buy="${esc(p.id)}">לרכישה ${icon('arrowLeft')}</button>` : ''}</div>`;
+  }).join('') || '<div class="empty-state" style="grid-column:1/-1"><h4>המחירון יעודכן בקרוב</h4><p>אפשר לרכוש כרטיסייה בסטודיו.</p></div>';
 }
 
 function renderPolicy() {
-  const h = S.settings.cancelHours;
-  $('policy').innerHTML = `<b>מדיניות ביטולים</b>ביטול עד ${esc(h)} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, הראשונה ברשימת ההמתנה נרשמת אוטומטית ומקבלת SMS. מי שנכנסה מרשימת ההמתנה פחות מ-${esc(h)} שעות לפני השיעור יכולה לבטל בלי לאבד כניסה.`;
+  const h = esc(S.settings.cancelHours);
+  $('policy').innerHTML = `<strong>מדיניות ביטולים</strong><p>ביטול עד ${h} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, הראשונה ברשימת ההמתנה נרשמת אוטומטית ומקבלת SMS. מי שנכנסה מרשימת ההמתנה פחות מ-${h} שעות לפני השיעור יכולה לבטל בלי לאבד כניסה.</p>`;
+}
+
+/* ---------------------------------------------------------------- dialog -- */
+// A plain overlay, not <dialog>: the top layer would hide a reCAPTCHA challenge behind it.
+function openModal(kind, html) {
+  S.modal = kind;
+  $('modal').innerHTML = `<div class="modal-back" data-back><div class="class-dialog" role="dialog" aria-modal="true">${html}
+    <button type="button" class="x" data-dismiss aria-label="סגירה">${icon('x')}</button></div></div>`;
+  document.body.style.overflow = 'hidden';
+  setTimeout(() => $('modal').querySelector('input, .btn-pri, .btn, button')?.focus(), 50);
+}
+function closeModal(keepPending = false) {
+  if (!keepPending && (S.modal === 'login' || S.modal === 'profile')) S.pending = null;
+  if (S.modal === 'profile' && !ready()) S.profileDismissed = true;
+  S.modal = null;
+  $('modal').innerHTML = '';
+  document.body.style.overflow = '';
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.modal) { closeModal(); render(); } });
+
+function openClass(classId, d = S.day) {
+  const c = S.classes.get(classId);
+  if (!c) return;
+  const o = occurrence(d, c), f = offer(d, c, o), st = styleOf(c);
+  const cal = f.booked ? `<a class="btn" href="${esc(calLink(f.booked))}" target="_blank" rel="noopener">${icon('calendar')} ליומן</a>` : '';
+  openModal('class', `<span class="style-tag style-${st}" style="justify-self:start;font-size:10px"><span></span>${esc(STYLES[st].label)}</span>
+    <h2 class="dialog-title">${esc(o.name)}</h2>
+    <p class="muted">${esc(descOf(c))}</p>
+    <div class="dialog-details">
+      <span>${icon('clock')}יום ${DAYS[dow(d)]}, ${esc(dayMonth(d))} · ${esc(o.time)}–${endOf(o.time, o.dur)}</span>
+      <span>${icon('users')}${esc(o.teacher)} · ${esc(o.dur)} דקות</span>
+      <span>${icon('leaf')}${esc(levelOf(c))}</span>
+      ${o.room ? `<span>${icon('mapPin')}${esc(o.room)}</span>` : ''}
+    </div>
+    <div class="dialog-notice"><strong>${esc(f.title)}</strong><p>${esc(f.text)}</p></div>
+    <div class="dialog-actions">${f.btn.replace('class="btn"', 'class="btn btn-pri"').replace('btn btn-cancel', 'btn')}${cal}<button type="button" class="btn" data-dismiss>חזרה למערכת</button></div>`);
+}
+
+const INFO = {
+  studio: { title: 'קצת מרחב פשוט להיות.', text: () => `ברוכים הבאים ל${S.settings.name || 'לילנבלום 8 יוגה'}. מזרימות ממריצות ועד תרגולים איטיים ומרגיעים, בקבוצות קטנות.`, more: () => `${S.settings.address || 'לילנבלום 8, תל אביב'}. ההרשמה לשיעורים כאן באתר.` },
+  first: { title: 'הפעם הראשונה שלך על המזרן', text: () => 'יוגה היא תרגול, לא הופעה. התחילו בשיעור האטה שמתאים למתחילים, נועו בקצב שלכם וספרו למורה שזו הפעם הראשונה שלכם.', more: () => 'בחרו בגדים נוחים, הביאו מים והגיעו קצת לפני הזמן כדי להתמקם. אין צורך להכיר את התנוחות מראש.' },
+};
+function openInfo(key) {
+  const i = INFO[key];
+  openModal('info', `<div class="welcome-icon" style="margin-bottom:0">${icon('leaf', 20)}</div><h2 class="dialog-title">${esc(i.title)}</h2>
+    <p class="muted">${esc(i.text())}</p><p class="info-text">${esc(i.more())}</p>
+    <div class="dialog-actions"><button type="button" class="btn btn-pri" data-goto="schedule">לשיעורים ${icon('arrowLeft')}</button></div>`);
+}
+
+/** Sign-in in the dialog, remembering what she was about to do. */
+function needLogin(pending) {
+  S.pending = pending;
+  if (S.user) { openProfile(); return; }
+  const c = pending?.classId && S.classes.get(pending.classId);
+  const text = c ? `כדי להירשם ל${c.name} נשלח לך קוד חד-פעמי ב-SMS. בפעם הראשונה נבקש גם את שמך.`
+    : pending?.buy ? 'כדי לרכוש נשלח לך קוד חד-פעמי ב-SMS. בפעם הראשונה נבקש גם את שמך.'
+    : 'נשלח לך קוד חד-פעמי ב-SMS. בפעם הראשונה נבקש גם את שמך.';
+  openModal('login', '<div id="loginBox"></div>');
+  mountLogin($('loginBox'), { text });
+  setTimeout(() => $('lgPhone')?.focus(), 80);
+}
+
+function openProfile() {
+  if (S.modal === 'profile') return;
+  openModal('profile', `<form class="login" id="pfF" novalidate><h2>נעים להכיר</h2><p>כדי להירשם לשיעורים נצטרך את שמך המלא.</p>
+    <div class="grid2"><label>שם מלא<input id="pfName" autocomplete="name" required></label><label>מייל (לא חובה, לקבלות)<input id="pfMail" type="email" autocomplete="email" dir="ltr"></label></div>
+    <button class="pri" id="pfOk" type="submit">המשך</button><p class="msg" id="pfMsg"></p>
+    <button class="link" type="button" id="logout">יציאה</button></form>`);
+  $('pfF').addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy($('pfOk'), async () => {
+      const r = await call('saveProfile', { name: $('pfName').value, email: $('pfMail').value });
+      if (r.created && r.trialCredits) toast(`ברוכה הבאה! קיבלת ${r.trialCredits === 1 ? 'שיעור ניסיון' : r.trialCredits + ' שיעורי ניסיון'}`);
+    }, $('pfMsg')).catch(() => {});
+  });
+}
+
+const bookedMsg = (r, c, d) => (r.status === 'wait'
+  ? `נכנסת לרשימת ההמתנה ל${c.name}. אם יתפנה מקום תירשמי אוטומטית ותקבלי SMS`
+  : `נרשמת ל${c.name}, יום ${DAYS[dow(d)]} ב-${c.time}`);
+
+async function runPending() {
+  const p = S.pending;
+  if (!p || S.running || !ready()) return;
+  S.pending = null; S.running = true;
+  try {
+    if (p.classId) {
+      const c = S.classes.get(p.classId);
+      const mine = S.mine.get(`${p.date}_${p.classId}_${S.user.uid}`);
+      if (!c || (mine && ['booked', 'wait'].includes(mine.status))) return;
+      S.day = p.date;
+      toast(bookedMsg(await call('book', { classId: c.id, date: p.date }), c, p.date));
+    } else if (p.buy) {
+      const r = await call('createCheckout', { productId: p.buy });
+      location.href = r.url;
+    }
+  } catch (e) {
+    toast(e.message);
+    if (e.details?.needsPlan) $('prices').scrollIntoView({ behavior: 'smooth' });
+  } finally { S.running = false; render(); }
 }
 
 /* --------------------------------------------------------------- actions -- */
+$('fStyle').addEventListener('change', (e) => { S.fStyle = e.target.value; render(); });
+$('fTeacher').addEventListener('change', (e) => { S.fTeacher = e.target.value; render(); });
+
 document.addEventListener('click', (e) => {
-  const t = e.target.closest('button');
+  if (e.target.matches('[data-back]')) { closeModal(); render(); return; }
+  const t = e.target.closest('button, [data-card]');
   if (!t) return;
-  if (t.id === 'logout') { S.pending = null; S.showLogin = false; signOut(auth); return; }
+  const inModal = !!t.closest('#modal');
+  if (t.dataset.card !== undefined && t.tagName !== 'BUTTON') { if (!e.target.closest('a')) openClass(t.dataset.card); return; }
+  if (t.dataset.dismiss !== undefined) { closeModal(); render(); return; }
+  if (t.dataset.goto) { closeModal(); $(t.dataset.goto).scrollIntoView({ behavior: 'smooth' }); return; }
+  if (t.dataset.info) { openInfo(t.dataset.info); return; }
+  if (t.id === 'headerBtn') {
+    if (!S.authReady) $('schedule').scrollIntoView({ behavior: 'smooth' });
+    else if (!S.user) needLogin(null);
+    else if (!ready()) openProfile();
+    else $('accountCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    return;
+  }
   if (t.id === 'loginBtn') { needLogin(null); return; }
+  if (t.id === 'profileBtn') { openProfile(); return; }
+  if (t.id === 'logout') { S.pending = null; S.profileDismissed = false; closeModal(); signOut(auth); return; }
   if (t.id === 'reload') { location.reload(); return; }
-  if (t.id === 'loginCancel') { S.pending = null; S.showLogin = false; $('meBox').innerHTML = ''; render(); return; }
+  if (t.id === 'todayBtn') { S.day = today(); render(); return; }
+  if (t.id === 'prevWeek' || t.id === 'nextWeek') {
+    const ws = addDays(weekStart(S.day), t.id === 'nextWeek' ? 7 : -7);
+    S.day = nextClassDay(ws < today() ? today() : ws) || (ws < today() ? today() : ws);
+    if (S.day > lastDay()) S.day = lastDay();
+    render(); return;
+  }
   if (t.dataset.day) { S.day = t.dataset.day; render(); return; }
-  if (t.dataset.shop !== undefined) { $('shopH').scrollIntoView({ behavior: 'smooth' }); return; }
-  if (t.dataset.book && !(S.member && S.member.name)) { needLogin({ classId: t.dataset.book, date: S.day }); return; }
-  if (t.dataset.buy && !(S.member && S.member.name)) { needLogin({ buy: t.dataset.buy }); return; }
+  if (t.dataset.clear !== undefined) { S.fStyle = 'all'; S.fTeacher = 'all'; render(); return; }
+  if (t.dataset.shop !== undefined) { closeModal(); $('prices').scrollIntoView({ behavior: 'smooth' }); return; }
+  if (t.dataset.book && !ready()) { needLogin({ classId: t.dataset.book, date: t.dataset.date || S.day }); return; }
+  if (t.dataset.buy && !ready()) { needLogin({ buy: t.dataset.buy }); return; }
   if (t.dataset.book) {
-    const c = S.classes.get(t.dataset.book);
+    const c = S.classes.get(t.dataset.book), d = t.dataset.date || S.day;
     busy(t, async () => {
-      const r = await call('book', { classId: c.id, date: S.day });
-      toast(r.status === 'wait' ? `נכנסת לרשימת ההמתנה ל${c.name}. אם יתפנה מקום תירשמי אוטומטית ותקבלי SMS` : `נרשמת ל${c.name}, יום ${DAYS[c.day]} ב-${c.time}`);
-    }).catch((err) => { if (err.details?.needsPlan) $('shopH').scrollIntoView({ behavior: 'smooth' }); });
+      toast(bookedMsg(await call('book', { classId: c.id, date: d }), c, d));
+      if (inModal) closeModal();
+    }).catch((err) => { if (err.details?.needsPlan) { closeModal(); $('prices').scrollIntoView({ behavior: 'smooth' }); } });
     return;
   }
   if (t.dataset.cancel) { doCancel(t, t.dataset.cancel); return; }
-  if (t.id === 'lateOk') { const id = t.dataset.id; closeDialog(); doCancel(null, id, true); return; }
+  if (t.id === 'lateOk') { const id = t.dataset.id; closeModal(); doCancel(null, id, true); return; }
   if (t.dataset.buy) {
     busy(t, async () => {
       t.textContent = 'מעבירה לתשלום…';
       const r = await call('createCheckout', { productId: t.dataset.buy });
       location.href = r.url;
-    }).catch(() => { t.textContent = 'לרכישה'; });
+    }).catch(() => { t.innerHTML = `לרכישה ${icon('arrowLeft')}`; });
   }
+});
+// Keyboard: Enter on a focused class card opens its details.
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && e.target.dataset?.card !== undefined && e.target.tagName === 'ARTICLE') openClass(e.target.dataset.card);
 });
 
 function doCancel(btn, bookingId, acceptLate = false) {
@@ -276,11 +451,12 @@ function doCancel(btn, bookingId, acceptLate = false) {
   busy(btn, async () => {
     try {
       const r = await call('cancel', { bookingId, acceptLate });
+      if (S.modal === 'class') closeModal();
       toast(b?.status === 'wait' ? 'יצאת מרשימת ההמתנה' : `ההרשמה ל${b?.className || 'שיעור'} בוטלה${r.refunded ? ' והכניסה הוחזרה' : r.late ? ' (ללא החזר כניסה)' : ''}`);
     } catch (e) {
       if (!e.details?.late) throw e;
-      openDialog('ביטול מאוחר', esc(b?.className || ''), `<p>השיעור מתחיל בעוד פחות מ-${esc(e.details.cancelHours)} שעות, ולכן הכניסה לא תוחזר לכרטיסייה. לבטל בכל זאת?</p>
-        <div class="acts"><button class="danger" id="lateOk" data-id="${esc(bookingId)}">לבטל בכל זאת</button><button class="ghost" data-close>להישאר רשומה</button></div>`);
+      openModal('late', `<h2 class="dialog-title">ביטול מאוחר</h2><p class="muted">${esc(b?.className || 'השיעור')} מתחיל בעוד פחות מ-${esc(e.details.cancelHours)} שעות, ולכן הכניסה לא תוחזר לכרטיסייה. לבטל בכל זאת?</p>
+        <div class="dialog-actions"><button type="button" class="btn btn-pri" id="lateOk" data-id="${esc(bookingId)}">לבטל בכל זאת</button><button type="button" class="btn" data-dismiss>להישאר רשומה</button></div>`);
     }
   }).catch(() => {});
 }

@@ -188,6 +188,7 @@ function openSession(date, classId) {
         <div class="grid2"><label>שעה<input id="cTime" type="time" value="${esc(c.time)}"></label><label>משך (דקות)<input id="cDur" type="number" min="15" max="240" step="5" value="${esc(c.dur)}"></label>
         <label>מקומות<input id="cCap" type="number" min="1" max="60" value="${esc(c.cap)}"></label><label>מורה<select id="cTeacher">${teacherOpts(c.teacher)}</select></label>
         <label>אולם<select id="cRoom">${roomOpts(c.room)}</select></label></div>
+        ${descFields('c', c)}
         <div class="acts"><button class="pri" id="cSave">שמירת השיעור הקבוע</button><button class="danger" id="cRemove">הסרה ממערכת השעות</button></div>
         <p class="msg" id="eMsg"></p>
       </div>
@@ -233,6 +234,13 @@ function confirmClick(btn, text) {
 }
 
 /* ---------------------------------------------------------------- forms -- */
+// Descriptive fields shown on the customer site (style colour, level line, details text).
+const STYLE_OPTS = [['', 'לפי שם השיעור'], ['vinyasa', 'ויניאסה'], ['hatha', 'האטה'], ['yin', 'יין'], ['restorative', 'משקם'], ['other', 'אחר']];
+const descFields = (p, c = {}) => `<div class="grid2"><label>סגנון<select id="${p}Style">${STYLE_OPTS.map(([v, l]) => `<option value="${v}"${(c.style || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+  <label>רמה<input id="${p}Level" value="${esc(c.level || '')}" placeholder="למשל לכל הרמות"></label></div>
+  <label>תיאור (מופיע בפרטי השיעור)<textarea id="${p}Desc" rows="3" maxlength="400" placeholder="כמה מילים על השיעור">${esc(c.desc || '')}</textarea></label>`;
+const readDesc = (p) => ({ style: $(p + 'Style').value, level: $(p + 'Level').value.trim().slice(0, 40), desc: $(p + 'Desc').value.trim().slice(0, 400) });
+
 function classForm() {
   const days = DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join('');
   openDialog('שיעור חדש', '', `<form id="ncF" class="db" style="padding:0" novalidate>
@@ -240,11 +248,12 @@ function classForm() {
     <div class="grid2"><label>יום<select id="nDay">${days}</select></label><label>שעה<input id="nTime" type="time" value="18:00"></label>
     <label>משך (דקות)<input id="nDur" type="number" min="15" max="240" step="5" value="60"></label><label>מקומות<input id="nCap" type="number" min="1" max="60" value="14"></label>
     <label>מורה<select id="nTeacher">${teacherOpts('')}</select></label><label>אולם<select id="nRoom">${roomOpts('')}</select></label></div>
+    ${descFields('n')}
     <button class="pri" id="nOk" type="submit">הוספה למערכת השעות</button><p class="msg" id="nMsg"></p></form>`);
   $('ncF').addEventListener('submit', (e) => {
     e.preventDefault();
     busy($('nOk'), async () => {
-      const c = { name: $('nName').value.trim(), day: +$('nDay').value, time: $('nTime').value, dur: +$('nDur').value || 60, cap: +$('nCap').value || 14, teacher: $('nTeacher').value, room: $('nRoom').value, active: true };
+      const c = { name: $('nName').value.trim(), day: +$('nDay').value, time: $('nTime').value, dur: +$('nDur').value || 60, cap: +$('nCap').value || 14, teacher: $('nTeacher').value, room: $('nRoom').value, ...readDesc('n'), active: true };
       if (!c.name) throw new Error('צריך שם לשיעור');
       if (!/^\d{2}:\d{2}$/.test(c.time)) throw new Error('שעה לא תקינה');
       const clash = activeClasses().find((x) => x.day === c.day && x.room && x.room === c.room && x.time < endT(c.time, c.dur) && c.time < endT(x.time, x.dur));
@@ -406,7 +415,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'cSave') {
     busy(t, async () => {
-      const d = { name: $('cName').value.trim(), time: $('cTime').value, dur: +$('cDur').value || 60, cap: Math.max(1, +$('cCap').value || 1), teacher: $('cTeacher').value, room: $('cRoom').value };
+      const d = { name: $('cName').value.trim(), time: $('cTime').value, dur: +$('cDur').value || 60, cap: Math.max(1, +$('cCap').value || 1), teacher: $('cTeacher').value, room: $('cRoom').value, ...readDesc('c') };
       if (!d.name || !/^\d{2}:\d{2}$/.test(d.time)) throw new Error('צריך שם ושעה תקינה');
       await updateDoc(doc(db, `classes/${classId}`), d);
       toast('השיעור הקבוע עודכן. תאריכים שכבר יש בהם הרשמות שומרים את ההגדרות שלהם.');

@@ -3,33 +3,109 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#7a2e45">
-<title>לילנבלום 8 יוגה · הרשמה לשיעורים</title>
+<meta name="theme-color" content="#f9f6ef">
+<title>מערכת שיעורים · לילנבלום 8 יוגה</title>
+<meta name="description" content="מערכת השיעורים של לילנבלום 8 יוגה. הרשמה לשיעורים, כרטיסיות ומנויים.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&family=Assistant:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/src/styles.css">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300..700&family=Frank+Ruhl+Libre:wght@400..700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/src/site.css">
 </head>
 <body>
-<header class="band ch">
-  <div class="wrap cw">
-    <h1 id="studioName">לילנבלום 8 יוגה</h1>
-    <div class="subrow"><p class="sub">הרשמה לשיעורים</p><a class="bandlink" id="toAdmin" href="/admin.html" hidden>לאתר הניהול</a></div>
-    <div class="me" id="meBox"></div>
-  </div>
-</header>
-<main class="wrap cw">
-  <section id="app">
-    <p class="banner" id="payBanner" hidden></p>
-    <div class="days scroll" id="days" role="group" aria-label="בחירת יום"></div>
-    <div class="cl" id="clist"></div>
-    <div id="mineSec" hidden><h2>השיעורים שלי</h2><ul class="mine" id="mine"></ul></div>
-    <h2 id="shopH">כרטיסיות ומנויים</h2>
-    <div class="shop" id="shop"></div>
-    <p class="note" id="payNote"></p>
-    <div class="policy" id="policy"></div>
-  </section>
-</main>
-<dialog id="dlg"></dialog>
+<div class="site-shell">
+  <header class="site-header">
+    <a href="#" class="wordmark" aria-label="דף הבית">
+      <span class="brand-symbol" data-icon="leaf" data-size="22"></span>
+      <span><span id="brandMain">לילנבלום 8</span><span class="wordmark-sub">סטודיו ליוגה</span></span>
+    </a>
+    <nav aria-label="ניווט ראשי">
+      <a class="nav-active" href="#schedule">מערכת שיעורים</a>
+      <a href="#prices">מחירון</a>
+      <button type="button" data-info="studio">הסטודיו</button>
+      <button type="button" data-info="first">פעם ראשונה ביוגה?</button>
+      <a href="/admin.html" id="navAdmin" hidden>ניהול</a>
+    </nav>
+    <div class="header-actions">
+      <button type="button" class="btn header-button" id="headerBtn">מצאו שיעור <span data-icon="arrowUpLeft"></span></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="intro">
+      <div class="intro-copy">
+        <div class="eyebrow"><span></span> לפנות מקום לעצמך</div>
+        <h1>קצת תנועה.<br>קצת <em>שקט.</em></h1>
+        <p>לפגוש את עצמך על המזרן. למצוא תרגול שמרגיש<br class="desktop-break"> נכון בשבילך, וקצת זמן פשוט להיות.</p>
+        <a href="#schedule" class="intro-link">לשיעור הבא שלך <span data-icon="arrowLeft"></span></a>
+        <div class="intro-details">
+          <span><span data-icon="leaf" data-size="14"></span> כל גוף מוזמן</span>
+          <a id="mapLink" href="#" target="_blank" rel="noopener"><span style="display:flex;align-items:center;gap:6px"><span data-icon="mapPin" data-size="14"></span> <span id="addrText">לילנבלום 8, תל אביב</span></span></a>
+        </div>
+      </div>
+      <div class="intro-image">
+        <img src="/yoga-studio.jpg" width="1400" height="933" alt="סטודיו ליוגה שטוף שמש עם רצפת עץ טבעית, מזרנים בגוון מרווה וכריות פשתן רכות" fetchpriority="high">
+        <div class="image-caption"><span data-icon="sun" data-size="14"></span><span>מקום לעצור. מרחב לצמוח.</span></div>
+      </div>
+    </section>
+
+    <section id="schedule" class="schedule-section">
+      <div class="section-heading">
+        <div><div class="eyebrow">הזמן שלך על המזרן</div><h2>הקצב השבועי</h2></div>
+      </div>
+      <div class="schedule-layout">
+        <div class="timetable">
+          <p class="notice" id="payBanner" hidden></p>
+          <div class="week-controls">
+            <div class="week-label"><span class="week-icon" data-icon="sun"></span><strong id="weekLabel"></strong></div>
+            <div class="week-buttons">
+              <button type="button" class="today-button" id="todayBtn">היום</button>
+              <button type="button" id="prevWeek" aria-label="השבוע הקודם"><span data-icon="chevronRight"></span></button>
+              <button type="button" id="nextWeek" aria-label="השבוע הבא"><span data-icon="chevronLeft"></span></button>
+            </div>
+          </div>
+          <div class="day-strip" id="days" role="group" aria-label="בחירת יום"></div>
+          <div class="filters">
+            <div class="filter-fields">
+              <select class="sel" id="fStyle" aria-label="סגנון שיעור"></select>
+              <select class="sel" id="fTeacher" aria-label="מורה"></select>
+            </div>
+            <span id="classCount"></span>
+          </div>
+          <div class="daily-heading"><h3 id="dayTitle"></h3><span>שעון ישראל</span></div>
+          <div class="class-list" id="clist"></div>
+          <div class="schedule-note"><span data-icon="heart"></span><span>תרגול לכל קצב. בואו בדיוק כמו שאתם.</span></div>
+        </div>
+
+        <aside>
+          <div id="account"></div>
+          <div class="good-to-know">
+            <h4>לפני שמגיעים</h4>
+            <p><span data-icon="clock"></span><span>כדאי להגיע כמה דקות לפני<br>השיעור כדי להתמקם בנחת.</span></p>
+            <p><span data-icon="leaf"></span><span>לבשו משהו נוח<br>והביאו בקבוק מים.</span></p>
+          </div>
+          <div id="bookingNote"></div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="prices" class="prices-section">
+      <div class="section-heading">
+        <div><div class="eyebrow">כרטיסיות ומנויים</div><h2>מחירון</h2></div>
+      </div>
+      <div class="price-grid" id="shop"></div>
+      <p class="price-note" id="payNote"></p>
+      <div class="policy" id="policy"></div>
+    </section>
+
+  </main>
+
+  <footer>
+    <span><span id="footMain">לילנבלום 8</span> <span class="footer-yoga">יוגה</span></span>
+    <p>קצת מרחב לעצמך.</p>
+    <span>© <span id="year">2026</span> <span id="footName">לילנבלום 8 יוגה</span></span>
+  </footer>
+</div>
+<div id="modal"></div>
 <script type="module" src="/src/customer.js"></script>
 </body>
 </html>

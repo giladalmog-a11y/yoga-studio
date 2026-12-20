@@ -16,6 +16,7 @@ button.ghost{background:transparent;border:1px solid var(--line)}
 button.danger{background:transparent;color:var(--rose);border:1px solid var(--line)}
 button.link{background:none;min-height:32px;padding:0;color:var(--rose);text-decoration:underline}
 input,select{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);width:100%}
+textarea{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);width:100%;resize:vertical;line-height:1.5}
 input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--ok)}
 label{display:grid;gap:4px;font-weight:600;font-size:14px}
 label.chk{display:flex;align-items:center;gap:8px;cursor:pointer}
