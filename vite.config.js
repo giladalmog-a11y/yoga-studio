@@ -18,6 +18,7 @@ export default defineConfig(({ command }) => ({
     port: 5173,
     strictPort: true,
     proxy: {
+      '/api/ics': { target: 'http://127.0.0.1:5001', rewrite: (p) => p.replace('/api/ics', '/demo-yoga/europe-west1/ics') },
       '/api/paymentNotify': {
         target: 'http://127.0.0.1:5001',
         rewrite: (path) => path.replace(/^\/api\/paymentNotify/, '/demo-yoga/europe-west1/paymentNotify'),

@@ -24,6 +24,13 @@
     "cleanUrls": true,
     "rewrites": [
       {
+        "source": "/api/ics",
+        "function": {
+          "functionId": "ics",
+          "region": "europe-west1"
+        }
+      },
+      {
         "source": "/api/paymentNotify",
         "function": {
           "functionId": "paymentNotify",

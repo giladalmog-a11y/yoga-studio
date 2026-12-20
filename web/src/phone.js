@@ -1,5 +1,5 @@
 // Phone input with a country dial-code picker. The country is guessed from the
-// device's timezone, then its language region, and falls back to Israel.
+// device: an Israeli or Hebrew locale, then the timezone, then the language region; Israel otherwise.
 import { parsePhoneNumberFromString, getCountries, getCountryCallingCode } from 'libphonenumber-js/min';
 import { esc } from './util.js';
 
@@ -25,6 +25,9 @@ const TOP = ['IL', 'US', 'GB', 'FR', 'RU', 'UA', 'DE', 'CA', 'AU'];
 const OPTIONS = [...TOP.filter((c) => ALL.includes(c)), ...ALL.filter((c) => !TOP.includes(c)).sort((a, b) => regionName(a).localeCompare(regionName(b), 'he'))];
 
 export function guessCountry() {
+  // Hebrew or an Israeli locale wins over the timezone: Israelis abroad keep +972.
+  const langs = navigator.languages || [navigator.language];
+  if (langs.some((l) => /^(he|iw)\b|-IL\b/i.test(l || ''))) return 'IL';
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (TZ[tz]) return TZ[tz];

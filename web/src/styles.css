@@ -175,3 +175,6 @@ a.btnlink.pri{background:var(--acc);color:var(--accInk)}
 .ch .subrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 18px}
 .ch .subrow .sub{margin:0;opacity:.85}
 .ch .subrow a.bandlink{min-height:36px;padding:0 12px;font-size:14px}
+.mine li .acts{display:flex;gap:6px;flex:none}
+.mine li a.btnlink{min-height:38px;padding:0 12px;font-size:14px}
+a.btnlink.ghost{border:1px solid var(--line);color:var(--ink);background:var(--card)}

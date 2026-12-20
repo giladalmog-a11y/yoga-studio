@@ -207,8 +207,22 @@ function renderMine() {
     .map((b) => ({ ...b, at: S.sessions.get(b.sessionId)?.startAt ?? studioEpoch(b.date, b.time) }))
     .filter((b) => b.at > now).sort((a, b) => a.at - b.at);
   $('mine').innerHTML = list.map((b) => `<li><span><b>${esc(b.className)}</b><small>יום ${DAYS[dow(b.date)]} ${fmt(b.date)} · ${esc(b.time)}${b.status === 'wait' ? ' · ברשימת המתנה' : ''}</small></span>
-    <button class="${b.status === 'wait' ? 'ghost' : 'danger'}" data-cancel="${esc(b.id)}">${b.status === 'wait' ? 'יציאה' : 'ביטול'}</button></li>`).join('')
+    <span class="acts">${b.status === 'booked' ? `<a class="btnlink ghost" href="${esc(calLink(b))}" target="_blank" rel="noopener">ליומן</a>` : ''}<button class="${b.status === 'wait' ? 'ghost' : 'danger'}" data-cancel="${esc(b.id)}">${b.status === 'wait' ? 'יציאה' : 'ביטול'}</button></span></li>`).join('')
     || '<li class="empty" style="display:block">עוד לא נרשמת לשיעורים. בחרי יום ושיעור למעלה.</li>';
+}
+
+// Straight into the phone's own calendar, no extra choice to make: Android opens Google
+// Calendar; iPhone and computers get a calendar file, which the system offers to add.
+const isAndroid = /Android/i.test(navigator.userAgent);
+function calLink(b) {
+  const q = `d=${encodeURIComponent(b.date)}&c=${encodeURIComponent(b.classId)}`;
+  if (!isAndroid) return `/api/ics?${q}`;
+  const s = S.sessions.get(b.sessionId), c = S.classes.get(b.classId) || {};
+  const start = s?.startAt ?? studioEpoch(b.date, b.time), end = start + (s?.dur || c.dur || 60) * 60e3;
+  const g = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const p = new URLSearchParams({ action: 'TEMPLATE', text: `${b.className} · ${S.settings.name || ''}`, dates: `${g(start)}/${g(end)}`,
+    details: `ביטול או שינוי: ${location.origin}`, ...(S.settings.address ? { location: S.settings.address } : {}) });
+  return `https://calendar.google.com/calendar/render?${p}`;
 }
 
 function renderShop() {
