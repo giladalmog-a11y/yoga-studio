@@ -151,3 +151,87 @@ svg{flex-shrink:0}
 .buy-item .btn{height:32px;font-size:11px;padding:0 12px;border-radius:4px}
 .btn.is-wait{opacity:.6;cursor:progress}
 @media (width<=760px){.buy-item{grid-template-columns:minmax(0,1fr) auto}.buy-item .btn{grid-column:1/-1}}
+
+/* ---- readability: larger type in the working part of the schedule, clearer "booked" ----
+   The mock-up's sizes (8–10px) read as decoration; these are what people actually tap and read. */
+.week-label strong{font-size:15px}
+.week-buttons>button{width:34px;height:34px}
+.week-buttons .today-button{font-size:13px;padding:0 13px}
+.day{padding:12px 2px 9px;gap:6px}
+.day>span:first-child{font-size:13px}
+.day strong{font-size:22px}
+.day .day-dot{width:5px;height:5px}
+.day .day-dot.mine{width:7px;height:7px;background:var(--primary)}
+.filters>span{font-size:13px}
+.filter-fields>select{width:170px;height:38px;font-size:13px}
+.filter-fields>select:nth-child(2){width:150px}
+.daily-heading h3{font-size:16px}
+.daily-heading h3 span{font-size:14px}
+.daily-heading>span{font-size:12px}
+.class-card{grid-template-columns:76px minmax(0,1fr) auto}
+.class-time strong{font-size:21px}
+.class-time>span{font-size:13px}
+.class-time .time-period{font-size:11px}
+.style-tag{font-size:11px;padding:3px 8px}
+.style-tag>span{width:4px;height:4px}
+.class-info h4{font-size:18px;margin:8px 0 9px}
+.class-meta{font-size:13px;gap:7px}
+.teacher-avatar{width:24px;height:24px;font-size:10px}
+.level{font-size:12px;margin-inline-start:31px}
+.class-action .btn{height:38px;font-size:13px;padding:0 15px;border-radius:5px}
+.class-action>span{font-size:12px}
+.schedule-note{font-size:12px}
+.good-to-know h4{font-size:14px}
+.good-to-know p{font-size:13px}
+.booking-note strong{font-size:13px}
+.booking-note p{font-size:12px}
+.booking-note .btn{font-size:13px;height:36px}
+.account-card .eyebrow{font-size:11px}
+.account-figs b{font-size:20px}
+.account-figs span{font-size:11px}
+.account-card h4{font-size:14px}
+.my-list li b{font-size:14px}
+.my-list li small{font-size:12px}
+.my-list .btn{height:32px;font-size:12px}
+.account-links{font-size:13px}
+
+/* not booked: plain white card, outlined "הרשמה" */
+.class-action .btn[data-book]{border-color:var(--primary);color:var(--primary);background:var(--card)}
+.class-action .btn[data-book]:hover{background:var(--primary);color:var(--primary-foreground)}
+/* booked: green card, green edge, filled "נרשמת" badge, quiet cancel */
+.class-card.is-booked{background:oklch(93% .045 125);border-color:var(--primary);box-shadow:inset -5px 0 0 var(--primary),var(--soft-shadow)}
+.class-card.is-booked .class-time{border-inline-end-color:oklch(80% .05 125)}
+.class-card.is-booked .class-time strong,.class-card.is-booked h4{color:var(--primary)}
+.class-card.is-booked .class-action>span.state{display:inline-flex;margin-top:9px;background:var(--primary);color:var(--primary-foreground);border-radius:20px;padding:4px 11px;font-size:12px;font-weight:500}
+.class-card.is-booked .class-action .btn.btn-cancel{background:transparent;border-color:oklch(72% .04 125);color:var(--foreground)}
+.class-card.is-booked .class-action .btn.btn-cancel:hover{background:oklch(97% .02 30);border-color:var(--destructive);color:var(--destructive)}
+.my-list li{border-color:oklch(80% .05 125);background:oklch(96% .03 125)}
+
+@media (width<=760px){
+  .week-label strong{font-size:13px}
+  .week-buttons>button{width:32px;height:32px}
+  .week-buttons .today-button{font-size:12px;padding:0 10px}
+  .day>span:first-child{font-size:12px}
+  .day strong{font-size:20px}
+  .filters>span{font-size:12px}
+  .filter-fields>select{width:140px;height:38px;font-size:13px}
+  .filter-fields>select:nth-child(2){width:124px}
+  .daily-heading h3{font-size:15px}
+  .daily-heading h3 span{font-size:13px}
+  .daily-heading>span{font-size:11px}
+  .class-card{grid-template-columns:58px minmax(0,1fr) auto;gap:12px;padding:16px 13px}
+  .class-time strong{font-size:18px}
+  .class-time>span{font-size:12px}
+  .time-period{font-size:10px!important}
+  .style-tag{font-size:10px}
+  .class-info h4{font-size:16px;margin:6px 0 7px}
+  .class-meta{font-size:12px;gap:5px}
+  .class-meta>span:last-child{font-size:12px}
+  .teacher-avatar{width:21px;height:21px;font-size:9px}
+  .level{font-size:11px;margin-inline-start:0}
+  .class-action .btn{height:36px;font-size:13px;padding:0 11px}
+  .class-action>span{font-size:11px;max-width:92px}
+  .class-card.is-booked .class-action>span.state{font-size:11px;padding:3px 9px;max-width:none}
+  .schedule-note{font-size:11px}
+}
+.class-action{display:flex;flex-direction:column;align-items:center}
