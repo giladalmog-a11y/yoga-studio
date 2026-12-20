@@ -6,36 +6,43 @@
 <meta name="robots" content="noindex">
 <title>לילנבלום 8 יוגה · ניהול</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;700&family=Assistant:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300..700&family=Frank+Ruhl+Libre:wght@400..700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body>
-<header class="band">
-  <div class="wrap">
-    <div class="top">
-      <div>
-        <h1>ניהול הסטודיו</h1>
-        <p id="who">מערכת שעות, הרשמות, כרטיסיות ותשלומים</p>
-      </div>
-      <div class="acts">
-        <a class="bandlink" id="toSite" href="/">לאתר הלקוחות</a>
-        <button class="pri" id="addCls" hidden>+ שיעור חדש</button>
-        <button class="ghost" id="logout" hidden style="color:inherit;border-color:rgb(255 255 255/.35)">יציאה</button>
-      </div>
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <a href="/admin.html" class="wordmark" aria-label="ניהול הסטודיו">
+      <span class="brand-symbol"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg></span>
+      <span><span id="brandMain">לילנבלום 8</span><span class="wordmark-sub">ניהול הסטודיו</span></span>
+    </a>
+    <div class="acts">
+      <a class="btnlink ghost" id="toSite" href="/">לאתר הלקוחות</a>
+      <button class="ghost" id="logout" hidden>יציאה</button>
     </div>
-    <div class="stats" id="stats" hidden></div>
-    <nav class="tabs" id="tabs" hidden>
-      <a href="#schedule">מערכת שעות</a>
-      <a href="#members">מתאמנות</a>
-      <a href="#products">מחירון</a>
-      <a href="#orders">תשלומים</a>
-      <a href="#settings">הגדרות</a>
-    </nav>
   </div>
 </header>
+<section class="hero wrap">
+  <div class="hero-row">
+    <div>
+      <div class="eyebrow"><span></span> <span id="who">מערכת שעות, הרשמות, כרטיסיות ותשלומים</span></div>
+      <h1>ניהול הסטודיו</h1>
+    </div>
+    <button class="pri" id="addCls" hidden>+ שיעור חדש</button>
+  </div>
+  <div class="stats" id="stats" hidden></div>
+  <nav class="tabs" id="tabs" hidden>
+    <a href="#schedule">מערכת שעות</a>
+    <a href="#members">מתאמנות</a>
+    <a href="#products">מחירון</a>
+    <a href="#orders">תשלומים</a>
+    <a href="#settings">הגדרות</a>
+  </nav>
+</section>
 
 <main class="wrap admin">
-  <div id="gate" class="me" style="max-width:480px;margin-top:8px"><p>טוען…</p></div>
+  <div id="gate" class="me"><p>טוען…</p></div>
 
   <section id="v-schedule" hidden>
     <div class="bar">

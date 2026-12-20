@@ -35,13 +35,20 @@ onAuthStateChanged(auth, async (user) => {
   }
   $('who').textContent = `מחוברת: ${toLocal(user.phoneNumber)}`;
   showApp(true);
-  subs.push(onSnapshot(doc(db, 'settings/studio'), (s) => { A.settings = { ...A.settings, ...(s.data() || {}) }; renderSettings(); renderAll(); }));
+  subs.push(onSnapshot(doc(db, 'settings/studio'), (s) => { A.settings = { ...A.settings, ...(s.data() || {}) }; brand(); renderSettings(); renderAll(); }));
   subs.push(onSnapshot(collection(db, 'classes'), (q) => { A.classes = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); }));
   subs.push(onSnapshot(collection(db, 'members'), (q) => { A.members = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); }));
   subs.push(onSnapshot(collection(db, 'products'), (q) => { A.products = q.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 99) - (b.order ?? 99)); renderAll(); }));
   subs.push(onSnapshot(query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(300)), (q) => { A.orders = q.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); }));
   watchWeek();
 });
+
+// Same wordmark as the customer site: the studio name without its trailing "יוגה".
+function brand() { const n = A.settings.name || ''; $('brandMain').textContent = n.replace(/\s*יוגה\s*$/, '') || n || 'לילנבלום 8'; }
+// Style colour for a class in the week grid (same rules as the customer site).
+const styleKey = (c) => (c.style && c.style !== 'other' ? c.style
+  : /ויניאסה|וינאסה|vinyasa|אשטנגה|זרימ/i.test(c.name) ? 'vinyasa' : /האטה|hatha/i.test(c.name) ? 'hatha'
+  : /יין|yin/i.test(c.name) ? 'yin' : /משקם|רסטור|restor/i.test(c.name) ? 'restorative' : 'other');
 
 /* --------------------------------------------------------------- routing -- */
 function route() {
@@ -117,7 +124,7 @@ function renderWeek() {
     return `<div class="day${date === t ? ' today' : ''}${date < t ? ' past' : ''}"><h3>${DAYS[dow(date)]}<small>${fmt(date)}${date === t ? ' · היום' : ''}</small></h3>${
       list.map((c) => {
         const o = occ(date, c), full = o.count >= o.cap;
-        return `<button class="cls${o.cancelled ? ' x' : ''}" data-open="${date}|${esc(c.id)}"><span class="t">${rng(c.time, endT(c.time, c.dur))}</span><span class="n">${esc(c.name)}</span>
+        return `<button class="cls st-${styleKey(c)}${o.cancelled ? ' x' : ''}" data-open="${date}|${esc(c.id)}"><span class="t">${rng(c.time, endT(c.time, c.dur))}</span><span class="n">${esc(c.name)}</span>
           <span class="who">${esc(o.teacher)}${c.room ? ' · ' + esc(c.room) : ''}</span>${o.cancelled ? '<span class="occ"><em>בוטל</em></span>'
           : `<span class="meter${full ? ' full' : ''}"><i style="width:${Math.min(100, (o.count / o.cap) * 100)}%"></i></span><span class="occ"><span>${o.count}/${o.cap}</span>${full ? `<em>מלא${o.wait ? ` · ${o.wait} בהמתנה` : ''}</em>` : `<span>${o.cap - o.count} מקומות</span>`}</span>`}</button>`;
       }).join('') || '<div class="empty">אין שיעורים</div>'}</div>`;
