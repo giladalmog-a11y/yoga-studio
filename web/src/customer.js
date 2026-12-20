@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { collection, doc, getDoc, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocFromServer, getDocsFromServer, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { $, esc, DAYS, today, addDays, dow, fmt, money, studioEpoch, toast, busy } from './util.js';
@@ -86,7 +86,21 @@ function watchSessions() {
   });
 }
 watchSessions();
-setInterval(() => { watchSessions(); render(); }, 60_000); // roll over at midnight, grey out started classes
+setInterval(() => { watchSessions(); render(); }, 60_000);
+
+// Back to the tab: catch up from the server, and pick up a new version of the site if one
+// was published while the page sat open (an old page keeps running its old code otherwise).
+const myScript = document.querySelector('script[type=module][src*="/assets/"]')?.getAttribute('src');
+document.addEventListener('visibilitychange', async () => {
+  if (document.visibilityState !== 'visible') return;
+  refreshMine();
+  if (!myScript || S.modal || S.inflight.size || S.pending) return;
+  try {
+    const html = await (await fetch('/', { cache: 'no-store' })).text();
+    const live = html.match(/<script[^>]+type="module"[^>]+src="([^"]*\/assets\/[^"]+)"/)?.[1];
+    if (live && live !== myScript && !S.modal && !S.inflight.size) location.reload();
+  } catch { /* offline: try next time */ }
+}); // roll over at midnight, grey out started classes
 
 /* ------------------------------------------------------------------ auth -- */
 onAuthStateChanged(auth, (user) => {
@@ -98,12 +112,31 @@ onAuthStateChanged(auth, (user) => {
   render();
   if (!user) return;
   subs.push(onSnapshot(doc(db, `members/${user.uid}`), (s) => { S.member = s.exists() ? s.data() : null; render(); }, (err) => { console.error(err); S.loadErr = true; render(); }));
-  subs.push(onSnapshot(query(collection(db, 'bookings'), where('uid', '==', user.uid), where('date', '>=', addDays(today(), -1))), (q) => {
+  subs.push(onSnapshot(myBookingsQuery(user.uid), (q) => {
     S.mine = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
     render();
   }));
   handlePaymentReturn();
 });
+
+const myBookingsQuery = (uid) => query(collection(db, 'bookings'), where('uid', '==', uid), where('date', '>=', addDays(today(), -1)));
+
+/** Reads her bookings and balance straight from the server. The live listeners on some phones
+ *  stall for a while (the card kept showing "ביטול" after a cancel went through), so after each
+ *  action, and when she comes back to the tab, we don't rely on them alone. */
+let refreshing = null;
+function refreshMine() {
+  const u = S.user;
+  if (!u || refreshing) return refreshing;
+  refreshing = Promise.all([getDocsFromServer(myBookingsQuery(u.uid)), getDocFromServer(doc(db, `members/${u.uid}`))])
+    .then(([q, m]) => {
+      if (S.user?.uid !== u.uid) return;
+      S.mine = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
+      if (m.exists()) S.member = m.data();
+      render();
+    }).catch(() => {}).finally(() => { refreshing = null; });
+  return refreshing;
+}
 
 /* --------------------------------------------------------------- helpers -- */
 function entitlement(m, date) {
@@ -480,8 +513,10 @@ async function doBook(c, d) {
     const id = `${d}_${c.id}_${S.user.uid}`;
     if (!S.mine.has(id) || !['booked', 'wait'].includes(S.mine.get(id).status)) S.mine.set(id, { id, uid: S.user.uid, sessionId: `${d}_${c.id}`, classId: c.id, date: d, time: c.time, className: c.name, status: r.status === 'wait' ? 'wait' : 'booked' });
     toast(bookedMsg(r, c, d));
+    refreshMine();
   } catch (e) {
     if (e.details?.needsPlan) openBuy({ classId: c.id, date: d }); else toast(e.message);
+    refreshMine(); // the screen may be behind (already booked), or the answer got lost on the way
     throw e;
   } finally { S.inflight.delete(key); render(); }
 }
@@ -494,12 +529,17 @@ function doCancel(btn, bookingId, acceptLate = false) {
   render();
   busy(null, async () => {
     try {
-      const r = await call('cancel', { bookingId, acceptLate });
+      let r;
+      try { r = await call('cancel', { bookingId, acceptLate }); } catch (e) {
+        if (!/כבר בוטלה/.test(e.message)) throw e;
+        r = { already: true }; // older server answer for "already cancelled"
+      }
       // Flip the card back to "הרשמה" now instead of waiting for the listener.
       if (S.mine.has(bookingId)) S.mine.set(bookingId, { ...S.mine.get(bookingId), status: 'cancelled' });
       toast(b?.status === 'wait' ? 'יצאת מרשימת ההמתנה' : `ההרשמה ל${b?.className || 'שיעור'} בוטלה${r.refunded ? ' והכניסה הוחזרה' : r.late ? ' (ללא החזר כניסה)' : ''}`);
+      refreshMine();
     } catch (e) {
-      if (!e.details?.late) throw e;
+      if (!e.details?.late) { refreshMine(); throw e; } // it may have gone through anyway
       openModal('late', `<h2 class="dialog-title">ביטול מאוחר</h2><p class="muted">${esc(b?.className || 'השיעור')} מתחיל בעוד פחות מ-${esc(e.details.cancelHours)} שעות, ולכן הכניסה לא תוחזר לכרטיסייה. לבטל בכל זאת?</p>
         <div class="dialog-actions"><button type="button" class="btn btn-pri" id="lateOk" data-id="${esc(bookingId)}">לבטל בכל זאת</button><button type="button" class="btn" data-dismiss>להישאר רשומה</button></div>`);
     } finally { S.inflight.delete(bookingId); render(); }

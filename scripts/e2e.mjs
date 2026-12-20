@@ -68,6 +68,11 @@ ok((await rejects(call(B, 'cancel', { bookingId: `${sid}_${A.uid}` })))?.status 
 
 const r = await call(A, 'cancel', { bookingId: `${sid}_${A.uid}` });
 ok(r.refunded && r.promoted === 'בת בית', 'A cancels early: refunded, B promoted', JSON.stringify(r));
+{
+  const creditsAfter = (await member(A.uid)).credits;
+  const again = await call(A, 'cancel', { bookingId: `${sid}_${A.uid}` });
+  ok(again.already === true && !again.refunded && (await member(A.uid)).credits === creditsAfter, 'cancelling twice is harmless (no error, no double refund)', JSON.stringify(again));
+}
 ok((await member(A.uid)).credits === 5 && (await member(B.uid)).credits === 4, 'credits: A refunded, B charged on promotion');
 {
   const nq = await db.collection('notifications').where('uid', '==', B.uid).get();

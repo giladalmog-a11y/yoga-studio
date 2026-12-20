@@ -109,7 +109,9 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
     if (!bk.exists) fail('not-found', 'ההרשמה לא נמצאה');
     const b = bk.data();
     if (!admin && b.uid !== actor) fail('permission-denied', 'זו לא ההרשמה שלך');
-    if (!['booked', 'wait'].includes(b.status)) fail('failed-precondition', 'ההרשמה כבר בוטלה');
+    // Already cancelled (a second tap, or a screen that hadn't caught up yet): nothing left to do,
+    // so report success instead of an error.
+    if (!['booked', 'wait'].includes(b.status)) return { refunded: false, late: false, promoted: null, already: true };
     const sesRef = db.doc(`sessions/${b.sessionId}`);
     const [ses, st] = await Promise.all([tx.get(sesRef), settings(tx)]);
     const s = ses.data();
