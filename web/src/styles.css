@@ -235,3 +235,24 @@ header.band{border-bottom:1px solid var(--line);padding-block:28px}
 /* Day / month / year lists, always left to right */
 .date-sel{display:grid;grid-template-columns:1fr 1.25fr 1.3fr;gap:6px}
 .date-sel select{min-width:0;padding-inline:6px 4px}
+
+/* Members, prices and payments on phones: compact cards (name and main value on top, a grey detail line, actions below).
+   Desktop is untouched: .mob lines are hidden there and the c-* classes only apply here. */
+.mob{display:none}
+@media (max-width:760px){
+  .cards tr{grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:8px;padding:14px 16px;align-items:start}
+  .cards td,.cards td.c-main{padding:0;display:block}
+  .cards td::before{content:none}
+  .cards .c-hide,.cards .only-wide-t{display:none}
+  .cards .c-main{grid-column:1;grid-row:1 / span 2;min-width:0;font-size:14px;line-height:1.45}
+  .cards .c-main b{font-size:15px}
+  .cards .c-end{grid-column:2;grid-row:1;text-align:end;font-weight:700;font-size:15px;white-space:nowrap}
+  .cards .c-end2{grid-column:2;grid-row:2;text-align:end;max-width:46vw}
+  .cards .c-end2 small{display:block;margin-top:4px;line-height:1.35}
+  .cards .c-end2 br{display:none}
+  .cards .c-act{grid-column:1 / -1}
+  .cards .c-act .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .cards .c-act button{width:100%;min-height:40px}
+  .cards .mob{display:block;color:var(--muted);font-size:12.5px;margin-top:3px}
+  .cards td.empty{grid-column:1 / -1;text-align:center}
+}

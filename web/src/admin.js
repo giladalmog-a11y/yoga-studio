@@ -179,17 +179,18 @@ function renderMembers() {
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'he'));
   $('memBody').innerHTML = rows.map((m) => {
     const nd = needs(m), { mon } = balance(m);
-    return `<tr><td><b>${esc(m.name || 'ללא שם')}</b>${nd ? `<br><span class="warn">${esc(nd)}</span>` : ''}</td><td dir="ltr" style="text-align:end">${esc(toLocal(m.phone))}</td>
-      <td>${esc(balText(m))}</td><td>${mon ? fmtFull(m.unlimitedUntil) : fmtFull(m.creditsExpire)}</td>
-      <td><div class="row"><button data-sell="${esc(m.id)}">מכירה</button><button class="ghost" data-edit="${esc(m.id)}">עריכה</button></div></td></tr>`;
+    const until = mon ? m.unlimitedUntil : m.creditsExpire;
+    return `<tr><td class="c-main"><b>${esc(m.name || 'ללא שם')}</b>${nd ? `<br><span class="warn">${esc(nd)}</span>` : ''}<span class="mob"><bdi dir="ltr">${esc(toLocal(m.phone))}</bdi></span>${until ? `<span class="mob">בתוקף עד ${fmtFull(until)}</span>` : ''}</td><td class="c-hide" dir="ltr" style="text-align:end">${esc(toLocal(m.phone))}</td>
+      <td class="c-end">${esc(balText(m))}</td><td class="c-hide">${fmtFull(until)}</td>
+      <td class="c-act"><div class="row"><button data-sell="${esc(m.id)}">מכירה</button><button class="ghost" data-edit="${esc(m.id)}">עריכה</button></div></td></tr>`;
   }).join('') || `<tr><td colspan="5" class="empty">${A.members.size ? 'לא נמצאו מתאמנות' : 'עוד אין מתאמנות. הן נוספות כשהן נרשמות באתר, או בכפתור "+ מתאמנת".'}</td></tr>`;
   labelRows($('memBody'));
 }
 
 function renderProducts() {
-  $('prodBody').innerHTML = A.products.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${p.type === 'monthly' ? 'מנוי' : 'כרטיסייה'}</td><td>${money(p.price)}</td>
-    <td>${p.type === 'monthly' ? 'ללא הגבלה' : esc(p.credits)}</td><td>${esc(p.validDays)} יום</td><td><span class="tag ${p.active ? 'ok' : 'bad'}">${p.active ? 'מוצג' : 'מוסתר'}</span></td>
-    <td><button class="ghost" data-prod="${esc(p.id)}">עריכה</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">אין מוצרים עדיין</td></tr>';
+  $('prodBody').innerHTML = A.products.map((p) => `<tr><td class="c-main"><b>${esc(p.name)}</b><span class="mob">${p.type === 'monthly' ? 'מנוי ללא הגבלה' : `כרטיסייה · ${esc(p.credits)} כניסות`} · תוקף ${esc(p.validDays)} יום</span></td><td class="c-hide">${p.type === 'monthly' ? 'מנוי' : 'כרטיסייה'}</td><td class="c-end">${money(p.price)}</td>
+    <td class="c-hide">${p.type === 'monthly' ? 'ללא הגבלה' : esc(p.credits)}</td><td class="c-hide">${esc(p.validDays)} יום</td><td class="c-end2"><span class="tag ${p.active ? 'ok' : 'bad'}">${p.active ? 'מוצג' : 'מוסתר'}</span></td>
+    <td class="c-act"><button class="ghost" data-prod="${esc(p.id)}">עריכה</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">אין מוצרים עדיין</td></tr>';
   labelRows($('prodBody'));
 }
 
@@ -226,8 +227,9 @@ function renderOrders() {
   };
   $('ordBody').innerHTML = rows.map((o) => {
     const ph = toLocal(A.members.get(o.uid)?.phone);
-    return `<tr><td>${fmtFull(dateOfTs(o.createdAt))} ${timeOfTs(o.createdAt)}</td><td><b>${esc(o.memberName)}</b>${ph ? `<br><small class="muted" dir="ltr">${esc(ph)}</small>` : ''}</td><td>${esc(o.product?.name)}</td>
-    <td>${money(o.sum)}</td><td>${esc(ordMethod(o))}</td><td>${label(o)}${note(o)}</td></tr>`;
+    const when = `${fmtFull(dateOfTs(o.createdAt))} ${timeOfTs(o.createdAt)}`;
+    return `<tr><td class="c-hide">${when}</td><td class="c-main"><b>${esc(o.memberName)}</b>${ph ? `<br><small class="muted only-wide-t" dir="ltr">${esc(ph)}</small>` : ''}<span class="mob">${esc(o.product?.name)} · ${esc(ordMethod(o))}</span><span class="mob">${fmtFull(dateOfTs(o.createdAt))}, בשעה ${timeOfTs(o.createdAt)}</span></td><td class="c-hide">${esc(o.product?.name)}</td>
+    <td class="c-end">${money(o.sum)}</td><td class="c-hide">${esc(ordMethod(o))}</td><td class="c-end2">${label(o)}${note(o)}</td></tr>`;
   }).join('') || `<tr><td colspan="6" class="empty">${inMonth.length ? 'אין תשלומים שמתאימים לסינון' : `אין תשלומים ב${monthName(A.ordMonth)}`}</td></tr>`;
   labelRows($('ordBody'));
 }
