@@ -506,14 +506,17 @@ export const createCheckout = onCall(async (req) => {
 /** Server-to-server notification from the payment provider. Idempotent. */
 export const paymentNotify = onRequest(async (req, res) => {
   if (req.method !== 'POST') { res.status(405).send('method'); return; }
+  // Anything we can't match to an order (Grow's URL test, a forged call) gets 200 and changes nothing:
+  // Grow's review expects 200 for server updates, and a non-200 only makes it retry.
+  const ignore = (why) => { console.warn('paymentNotify ignored:', why); res.status(200).send('ok'); };
   const orderId = String(req.query.order || ''), key = String(req.query.key || '');
-  if (!/^[\w-]{1,60}$/.test(orderId) || !/^[a-f0-9]{48}$/.test(key)) { res.status(400).send('bad'); return; }
+  if (!/^[\w-]{1,60}$/.test(orderId) || !/^[a-f0-9]{48}$/.test(key)) { ignore('no order/key'); return; }
   const orderRef = db.doc(`orders/${orderId}`);
   const snap = await orderRef.get();
-  if (!snap.exists) { res.status(404).send('order'); return; }
+  if (!snap.exists) { ignore('unknown order ' + orderId); return; }
   const o = snap.data();
   const a = Buffer.from(sha(key)), b = Buffer.from(o.keyHash || '');
-  if (a.length !== b.length || !timingSafeEqual(a, b)) { res.status(403).send('key'); return; }
+  if (a.length !== b.length || !timingSafeEqual(a, b)) { ignore('bad key for ' + orderId); return; }
 
   const pv = provider();
   if (!pv) { res.status(503).send('payments off'); return; }

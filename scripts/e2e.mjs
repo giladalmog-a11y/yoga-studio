@@ -158,7 +158,7 @@ const co = await call(A, 'createCheckout', { productId: 'card5' });
 const u = new URL(co.url), order = u.searchParams.get('order'), key = u.searchParams.get('key'), pid = u.searchParams.get('pid');
 const notify = (k, body) => fetch(`${FN}/paymentNotify?order=${order}&key=${k}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const credits0 = (await member(A.uid)).credits;
-ok((await notify('a'.repeat(48), { status: '1', processId: pid, sum: 320 })).status === 403, 'forged key rejected');
+ok((await notify('a'.repeat(48), { status: '1', processId: pid, sum: 320 })).status === 200, 'forged key ignored (200, nothing credited)');
 ok((await notify(key, { status: '1', processId: pid, sum: 1 })).status === 409, 'wrong amount rejected');
 ok((await notify(key, { status: '1', processId: 'other', sum: 320 })).status === 409, 'wrong process id rejected');
 ok((await member(A.uid)).credits === credits0, 'no credits after rejected notifications');
