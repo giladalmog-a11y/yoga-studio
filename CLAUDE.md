@@ -1,0 +1,142 @@
+# CLAUDE.md — handoff for the next Claude session
+
+Read this first. It is the project's memory: what exists, how to work on it, what was decided and what is still open.
+**Keep it current**: when a decision is made or an open item changes, update this file in the same commit.
+
+## What this is
+
+The booking site of "לילנבלום 8 יוגה", an Iyengar-inspired yoga studio in Tel Aviv. The studio belongs to Shira Almog; Gilad Almog
+(her husband) builds and runs the site with Claude. **Talk to Gilad in Hebrew.** The site's UI is Hebrew (RTL) and addresses
+customers in the feminine.
+
+- Customer site: https://lili8yoga.com (timetable, booking and cancelling, waitlist, personal area, price list).
+- Admin site: https://lili8yoga.com/admin (timetable, class dialogs, members, prices, payments, settings, admins).
+- Also served at https://yoga-d9bd8.web.app.
+
+## Accounts and hard rules
+
+- Firebase project **`yoga-d9bd8`** (alias `prod` in `.firebaserc`), on Gilad's **personal Gmail**. Firestore and Functions
+  are in `europe-west1`. Use the Firebase CLI (`npx firebase … --project prod`).
+- **Never** use or overwrite Gilad's work Google login (`gcloud`, application-default credentials, the superplay.co
+  account). Other production systems depend on it. This project has nothing to do with it.
+- Code: private repo https://github.com/giladalmog-a11y/yoga-studio. **Push after every commit.**
+- Never type passwords, codes or payment details for the user. Gilad or Shira handle accounts, terms, billing and contracts.
+- Secrets (an SMS API token, a Grow API key) **never** go in git or in `functions/.env.yoga-d9bd8`. They go in Firebase
+  Secret Manager: `npx firebase functions:secrets:set NAME --project prod`, read with `defineSecret`.
+- Grow (payments) blocks direct calls from a laptop (Incapsula bot protection, 403). Don't try to get around it. Test Grow
+  only through the deployed functions.
+- In Grow's sandbox, Bit, Apple Pay and Google Pay charge **real money**. Test only with Grow's test card 4580458045804580.
+- A Firebase test phone number was refused once by the permission system; don't add one.
+
+## Stack and layout
+
+Vanilla JS multi-page site built with Vite (root `web/`, output `dist/`), Firebase Hosting, Phone Auth (SMS code),
+Firestore, Cloud Functions v2 (Node 22, ESM).
+
+| Path | What |
+| --- | --- |
+| `web/index.html`, `web/src/customer.js`, `web/src/site.css` | Customer site |
+| `web/admin.html`, `web/src/admin.js`, `web/src/styles.css` | Admin site |
+| `web/src/login.js`, `phone.js`, `fb.js`, `util.js`, `icons.js` | Shared: SMS sign-in, Israeli phone field, Firebase init, helpers, icons |
+| `functions/index.js` | All server functions (booking, cancel, admin actions, payments, notifications) |
+| `functions/payments.js` | Grow (Meshulam) integration: createPaymentProcess, notify parsing, approveTransaction |
+| `functions/sms.js` | Waitlist SMS (InforU supported; `SMS_PROVIDER=none` now) |
+| `functions/time.js`, `functions/phone.js` | Studio time zone (Asia/Jerusalem) helpers, E.164 phone helpers |
+| `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
+| `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
+| `.env.production` | Web Firebase config (public by design) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (50 checks) |
+| `docs/SETUP.md` | Original go-live guide (Hebrew) |
+| `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
+
+## Data model (Firestore)
+
+- `classes/{id}`: weekly class `{name, day (0=Sun), time 'HH:MM', dur, cap, teacher, style, level, desc, active}`.
+  A **one-time class** also has `date: 'YYYY-MM-DD'` and only happens on that date. Everything matching classes to dates
+  checks `c.day === dow(d) && (!c.date || c.date === d)` (customer `classesOn`, admin `onDate`, server `bookFor`).
+- `sessions/{date}_{classId}`: one occurrence: counts, cap, teacher, startAt, cancelled. Created lazily.
+- `bookings/{sessionId}_{uid}`: `status` booked | wait | cancelled, `paidWith` credit | monthly | free.
+- `members/{uid}`: `{name, email, phone (E.164), credits, creditsExpire, unlimitedUntil, note, trialGiven}`.
+- `admins/{+9725…}`: admin by phone. `owner: true` = senior admin ("ראשית"): can't be removed and is set only outside the
+  site (Gilad and Shira). Admins added from the settings page are regular and removable.
+- `orders/{id}`: purchases (`provider` grow | manual, `status`, `test`, `payDetails`). `products/{id}`: price list.
+- `settings/studio`: name, address, cancelHours, bookDays, trialCredits, onlinePayments, teachers.
+- `notifications/{id}`: triggers the waitlist SMS.
+
+## Working on it
+
+Local environment (emulators, never touches production):
+
+```bash
+export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install a JRE on a new machine
+npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
+node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
+npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
+node scripts/e2e.mjs                                  # must stay 50 passed
+```
+
+SMS codes in the emulator: `curl http://127.0.0.1:9099/emulator/v1/projects/demo-yoga/verificationCodes`.
+
+Deploy:
+
+```bash
+npx vite build --mode production
+npx firebase deploy --only hosting --project prod --non-interactive
+npx firebase deploy --only functions:<name>[,functions:<name2>] --project prod --non-interactive
+npx firebase deploy --only firestore:rules --project prod --non-interactive
+```
+
+Workflow: test locally on a phone width (375) and on desktop, run e2e, deploy, check the live site, commit with a message
+that explains why, push. Gilad doesn't want desktop layouts changed when he asks for mobile fixes.
+
+## Things learned the hard way
+
+- **Live Firestore snapshots can lag or arrive out of order after a function write.** The UI applies the server's answer
+  at once and holds it ~30s: customer bookings (`overrides`), the balance (`memberOv`), the admin class window
+  (`dlgOv` / `dlgAdd`). Keep this pattern for any new action.
+- **Native `<input type=time>` and `<input type=date>` flip in RTL** (11:00 was saved as 00:11). Use the dropdown helpers
+  `timeSelect` and `dateSelect`/`readDate` in `admin.js`.
+- A `<dialog>` opened with `showModal` hides page-level toasts; `toast()` moves itself into an open dialog.
+- Hover colors live inside `@media (hover:hover)`, or phones show a sticky hover after a tap.
+- On phones the admin members, prices and payments tables are cards (`.cards`, `c-main` / `c-end` / `c-end2` / `c-act`,
+  `.mob` lines); desktop tables are unchanged.
+- Date and time in mixed Hebrew text flip; write "21.12.26, בשעה 23:06" or wrap in `<bdi dir="ltr">`.
+
+## Decisions (with Gilad)
+
+- SMS sign-in and SMS sending: **Israel only**.
+- First sign-in asks for the **full name only** (no email). Email is optional in "עדכון פרטים" in the personal area.
+- Payments: Grow API plan with the in-site Growin Wallet SDK (best customer experience over cost).
+- Rooms ("אולם"), add-to-calendar and the "השיעורים הבאים" filler were removed at Gilad's request. Don't bring them back unasked.
+- Header subtitle: "סטודיו ליוגה בהשראת איינגר".
+
+## Open items (update as they change)
+
+1. **Grow sandbox is blocked**: the "Wallet pageCode" Grow gave equals the userId (`51e626937b0a1f2d`), and
+   createPaymentProcess returns 701 "pageCode invalid". Waiting for the real Wallet pageCode. Then: set `GROW_PAGE_CODE`,
+   deploy `createCheckout,paymentNotify`, Gilad tests with the test card.
+   Grow must also set the notify URL `https://lili8yoga.com/api/paymentNotify` (Gilad once sent it with a typo) and verify the
+   Apple Pay domain.
+2. **Grow production**, after Grow's review: production userId and pageCode, `GROW_BASE_URL=https://secure.meshulam.co.il`,
+   the production Apple Pay file from `docs/apple-pay/`, then switch on `onlinePayments` in settings. Until then customers
+   can't buy online; admins can (to test).
+3. **SMS provider**: not chosen yet (only the waitlist SMS uses it; sign-in codes go through Firebase). `sms.js` supports
+   InforU; Global SMS or TextMe are cheaper options that need a small adapter. The token goes to Secret Manager.
+4. **Domain lili8.yoga** (bought 2026-12-21): after Grow is live, make it the main address. It must cover the Grow notify
+   URL (keep `lili8yoga.com/api/paymentNotify` serving without a redirect, or give Grow the new one), Apple Pay
+   verification for the new domain, Firebase Auth authorized domains, and `PUBLIC_URL`.
+
+## Backups
+
+- Firestore: delete protection, point-in-time recovery (7 days), daily backups kept 7 days.
+- Code and settings: GitHub. The site keeps running if Gilad's computer is lost.
+
+## On a new computer
+
+1. Install Node 22 and git (and a Java runtime for the emulators).
+2. Get the code. The old deploy key belonged to the old Mac: delete it (repo Settings → Deploy keys), create a new key
+   (`ssh-keygen -t ed25519 -f ~/.ssh/yoga_studio_deploy`), add it as a deploy key with write access, add a `github-yoga`
+   host alias in `~/.ssh/config`, then `git clone git@github-yoga:giladalmog-a11y/yoga-studio.git`.
+3. `npm install` and `npm --prefix functions install`.
+4. Gilad signs in to Firebase himself with his personal Gmail: `npx firebase login`.
+5. Open Claude in the folder and continue from "Open items".
