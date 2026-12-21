@@ -247,3 +247,4 @@ svg{flex-shrink:0}
 /* Hover colors only where there is a real pointer. On phones the last tapped spot keeps :hover, so the
  * "הרשמה" button that replaced "ביטול" under her finger turned green, again on every re-render. */
 @media (hover:hover){.btn:hover{background:var(--accent)}.btn-pri:hover{background:oklch(43% .055 127/.9)}.class-action .btn:hover{background:var(--accent)}.class-action .btn.btn-pri:hover{background:oklch(43% .055 127/.9)}.class-action .btn[data-book]:hover{background:var(--primary);color:var(--primary-foreground)}.class-card.is-booked .class-action .btn.btn-cancel:hover{background:oklch(97% .02 30);border-color:var(--destructive);color:var(--destructive)}}
+.intro h1{margin-top:0}
