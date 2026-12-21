@@ -264,7 +264,7 @@ function openSession(date, classId) {
   const c = A.classes.get(classId);
   if (!c) return;
   A.dlg = { date, classId, sid: `${date}_${classId}` };
-  A.dlgBookings = [];
+  A.dlgBookings = []; A.dlgOv = new Map(); A.dlgAdd = new Map();
   const o = occ(date, c), once = !!c.date;
   openDialog(c.name, `יום ${DAYS[dow(date)]} ${fmt(date)} · ${rng(c.time, endT(c.time, c.dur))} · ${esc(o.teacher)}`, `
     <div id="dTop"></div>
@@ -302,8 +302,11 @@ function renderSessionLists() {
   if (!c) return;
   const o = occ(date, c);
   const byTime = (a, b) => a.createdAt - b.createdAt;
-  const booked = A.dlgBookings.filter((b) => b.status === 'booked').sort(byTime);
-  const wait = A.dlgBookings.filter((b) => b.status === 'wait').sort(byTime);
+  // A cancel shows at once; the live list can lag behind the server for a few seconds.
+  const now = Date.now(), all = A.dlgBookings.map((b) => (A.dlgOv?.get(b.id) > now ? { ...b, status: 'cancelled' } : b));
+  for (const [id, a] of A.dlgAdd || []) if (a.until > now && !all.some((b) => b.id === id && b.status !== 'cancelled')) all.push(a.b);
+  const booked = all.filter((b) => b.status === 'booked').sort(byTime);
+  const wait = all.filter((b) => b.status === 'wait').sort(byTime);
   const att = booked.filter((b) => b.attended).length;
   $('dTop').innerHTML = o.cancelled ? '<p class="banner">השיעור בתאריך הזה בוטל, והכניסות הוחזרו.</p>'
     : `<div class="occ" style="font-size:15px"><span>${booked.length} רשומות מתוך ${o.cap}</span><span>${att} הגיעו</span></div><div class="meter${booked.length >= o.cap ? ' full' : ''}" style="margin-top:6px"><i style="width:${Math.min(100, (booked.length / o.cap) * 100)}%"></i></div>`;
@@ -545,16 +548,23 @@ document.addEventListener('click', (e) => {
     if (!uid) { $('dMsg').textContent = 'בחרי מתאמנת מהרשימה'; return; }
     busy(t, async () => {
       const r = await call('adminBook', { uid, classId, date, free: $('addFree').checked });
+      const id = `${A.dlg.sid}_${uid}`, m = A.members.get(uid) || {};
+      A.dlgOv.delete(id);
+      A.dlgAdd.set(id, { until: Date.now() + 30e3, b: { id, uid, memberName: m.name || '', status: r.status, createdAt: Date.now(), bookedBy: 'admin', paidWith: $('addFree').checked ? 'free' : 'credit' } });
+      renderSessionLists();
       toast(r.status === 'wait' ? 'נוספה לרשימת ההמתנה' : 'נרשמה לשיעור');
       $('addSel').value = '';
     }, $('dMsg')).catch(() => {});
     return;
   }
   if (t.dataset.acancel) {
+    const orig = t.textContent;
     busy(t, async () => {
+      t.innerHTML = '<span class="spin" aria-hidden="true"></span>מבטלת…';
       const r = await call('adminCancel', { bookingId: t.dataset.acancel, refund: $('refund')?.checked !== false });
+      A.dlgOv?.set(t.dataset.acancel, Date.now() + 30e3); A.dlgAdd?.delete(t.dataset.acancel); renderSessionLists();
       toast(`ההרשמה בוטלה${r.refunded ? ' והכניסה הוחזרה' : ''}${r.promoted ? ` · ${r.promoted} עברה מההמתנה` : ''}`);
-    }, $('dMsg')).catch(() => {});
+    }, $('dMsg')).catch(() => { if (t.isConnected) t.textContent = orig; });
     return;
   }
   if (t.id === 'sSave') {

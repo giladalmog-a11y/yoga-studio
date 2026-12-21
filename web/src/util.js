@@ -42,6 +42,9 @@ let toastTimer;
 export function toast(text) {
   let el = $('toast');
   if (!el) { el = document.createElement('div'); el.id = 'toast'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite'); document.body.append(el); }
+  // An open modal dialog sits in the top layer and would hide a toast on the page: show it inside the dialog.
+  const host = document.querySelector('dialog[open]') || document.body;
+  if (el.parentNode !== host) host.append(el);
   el.textContent = text;
   el.classList.add('on');
   clearTimeout(toastTimer);
