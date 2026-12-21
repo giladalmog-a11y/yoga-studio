@@ -321,9 +321,9 @@ function renderClasses() {
   $('classCount').textContent = list.length === 1 ? 'שיעור אחד' : `${list.length} שיעורים`;
   if (!list.length) {
     const next = nextClassDay(addDays(d, 1));
-    $('clist').innerHTML = upNext(d, 4, day.length
+    $('clist').innerHTML = day.length
       ? `<div class="empty-state">${icon('leaf', 22)}<h4>אין שיעורים שמתאימים לסינון</h4><p>אפשר לנסות סגנון או מורה אחרים.</p><button type="button" class="btn" data-clear>כל השיעורים</button></div>`
-      : `<div class="empty-state">${icon('leaf', 22)}<h4>אין שיעורים ביום הזה</h4><p>${next ? 'אפשר לקפוץ ליום הבא שיש בו שיעורים.' : 'השיעורים הבאים עוד לא פורסמו.'}</p>${next ? `<button type="button" class="btn" data-day="${next}">ליום ${DAYS[dow(next)]} ${esc(dayMonth(next))} ${icon('arrowLeft')}</button>` : ''}</div>`);
+      : `<div class="empty-state">${icon('leaf', 22)}<h4>אין שיעורים ביום הזה</h4><p>${next ? 'אפשר לקפוץ ליום הבא שיש בו שיעורים.' : 'השיעורים הבאים עוד לא פורסמו.'}</p>${next ? `<button type="button" class="btn" data-day="${next}">ליום ${DAYS[dow(next)]} ${esc(dayMonth(next))} ${icon('arrowLeft')}</button>` : ''}</div>`;
     return;
   }
   $('clist').innerHTML = list.map((c) => {
@@ -335,24 +335,7 @@ function renderClasses() {
         <span class="level">${esc(levelOf(c))}</span></div>
       <div class="class-action">${f.btn}${f.state}</div>
       ${f.why ? `<p class="class-why">${esc(f.why)}</p>` : ''}</article>`;
-  }).join('') + (list.length < 3 ? upNext(d, 4 - list.length) : '');
-}
-
-/** Desktop only (hidden on phones): on a day with few classes the list was much shorter than the side
- *  column and left an empty block. Show the next classes after this day; a click jumps to that day. */
-function upNext(d, n, before = '') {
-  const rows = [];
-  for (let dd = addDays(d, 1); dd <= lastDay() && rows.length < n; dd = addDays(dd, 1)) {
-    for (const c of classesOn(dd)) {
-      const o = occurrence(dd, c);
-      if (o.cancelled || o.startAt <= Date.now()) continue;
-      if ((S.fStyle !== 'all' && styleOf(c) !== S.fStyle) || (S.fTeacher !== 'all' && o.teacher !== S.fTeacher)) continue;
-      rows.push(`<button type="button" class="up-row" data-day="${dd}"><span class="up-when">יום ${DAYS[dow(dd)]} ${esc(dayMonth(dd))}</span><b>${esc(o.time)}</b>
-        <span class="up-name">${esc(o.name)}<small>${esc(o.teacher)}</small></span>${o.booking?.status === 'booked' ? `<span class="up-badge">${icon('check', 11)} נרשמת</span>` : '<span></span>'}${icon('arrowLeft', 14)}</button>`);
-      if (rows.length >= n) break;
-    }
-  }
-  return before + (rows.length ? `<div class="up-next"><h4>השיעורים הבאים</h4>${rows.join('')}</div>` : '');
+  }).join('');
 }
 
 function renderAccount() {
