@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { collection, doc, getDoc, getDocFromServer, getDocsFromServer, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocFromServer, getDocsFromServer, disableNetwork, enableNetwork, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { $, esc, DAYS, today, addDays, dow, fmt, money, studioEpoch, toast, busy } from './util.js';
@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 const S = {
   authReady: false, user: null, member: undefined, loadErr: false, isAdmin: false,
   settings: { cancelHours: 4, bookDays: 14, trialCredits: 1 }, classes: new Map(), sessions: new Map(), mine: new Map(), products: [],
-  day: null, fStyle: 'all', fTeacher: 'all',
+  day: null, fStyle: 'all', fTeacher: 'all', loaded: false, loadFailed: false,
   pending: null, running: false, modal: null, profileDismissed: false,
   overrides: new Map(), // bookingId -> { status, doc, until }: what she just did, until the server agrees
   inflight: new Set(), // booking ids / classId|date with a request on its way: their button shows "רגע…"
@@ -58,7 +58,8 @@ hydrateIcons();
 $('year').textContent = today().slice(0, 4);
 
 /* ---------------------------------------------------------- public data -- */
-onSnapshot(doc(db, 'settings/studio'), (s) => {
+onSnapshot(doc(db, 'settings/studio'), (s) => applySettings(s));
+function applySettings(s) {
   if (s.exists()) S.settings = { ...S.settings, ...s.data() };
   const name = S.settings.name || 'לילנבלום 8 יוגה', main = name.replace(/\s*יוגה\s*$/, '') || name;
   $('brandMain').textContent = main; $('footMain').textContent = main; $('footName').textContent = name;
@@ -66,11 +67,41 @@ onSnapshot(doc(db, 'settings/studio'), (s) => {
   $('addrText').textContent = addr;
   $('mapLink').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`;
   render();
-});
-onSnapshot(query(collection(db, 'classes'), where('active', '==', true)), (q) => {
+}
+const classesQuery = query(collection(db, 'classes'), where('active', '==', true));
+if (!(import.meta.env.DEV && localStorage.__stallTest)) onSnapshot(classesQuery, (q) => {
   S.classes = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
+  if (!S.loaded) S.day = null; // pick the first day with classes now that we know them
+  S.loaded = true;
   render();
 });
+
+/* The live listeners sometimes never deliver their first snapshot, and the schedule then said
+ * "אין שיעורים ביום הזה". Until the classes arrive it says "טוען…"; after 6s without them the page
+ * reconnects and reads classes, dates, prices and settings directly. Same as the admin site. */
+function loadWatchdog(tries = 0) {
+  setTimeout(async () => {
+    if (S.loaded) return;
+    try {
+      await disableNetwork(db); await enableNetwork(db);
+      const from = today();
+      const [cl, se, pr, st] = await Promise.all([getDocsFromServer(classesQuery),
+        getDocsFromServer(query(collection(db, 'sessions'), where('date', '>=', from), where('date', '<=', addDays(from, 28)))),
+        getDocsFromServer(query(collection(db, 'products'), where('active', '==', true))), getDocFromServer(doc(db, 'settings/studio'))]);
+      if (S.loaded) return;
+      S.classes = new Map(cl.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
+      S.sessions = new Map(se.docs.map((d) => [d.id, d.data()]));
+      S.products = pr.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
+      S.loaded = true; S.day = null;
+      applySettings(st);
+    } catch (e) {
+      console.error(e);
+      if (tries < 2) loadWatchdog(tries + 1);
+      else { S.loadFailed = true; render(); }
+    }
+  }, tries ? 3000 : 6000);
+}
+loadWatchdog();
 onSnapshot(query(collection(db, 'products'), where('active', '==', true)), (q) => {
   S.products = q.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 99) - (b.order ?? 99));
   render();
@@ -261,6 +292,13 @@ function renderFilters() {
 }
 
 function renderClasses() {
+  if (!S.loaded) {
+    $('classCount').textContent = '';
+    $('clist').innerHTML = S.loadFailed
+      ? `<div class="empty-state">${icon('leaf', 22)}<h4>לא הצלחנו לטעון את המערכת</h4><p>בדקי את החיבור לאינטרנט ונסי שוב.</p><button type="button" class="btn" id="reload">רענון</button></div>`
+      : `<div class="empty-state"><span class="spin" aria-hidden="true"></span><p style="margin:10px 0 0">טוען את מערכת השעות…</p></div>`;
+    return;
+  }
   const d = S.day, day = classesOn(d);
   const list = day.filter((c) => (S.fStyle === 'all' || styleOf(c) === S.fStyle) && (S.fTeacher === 'all' || occurrence(d, c).teacher === S.fTeacher));
   $('dayTitle').innerHTML = `יום ${DAYS[dow(d)]}<span> ${esc(dayMonth(d))}</span>`;
