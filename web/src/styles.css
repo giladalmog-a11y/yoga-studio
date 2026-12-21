@@ -207,3 +207,4 @@ header.band{border-bottom:1px solid var(--line);padding-block:28px}
 .lg-wait{text-align:center;font-size:13px;margin:0}
 .login .loading{display:flex;align-items:center;justify-content:center}
 .login .lg-wait{color:var(--pri)}
+#week>.loading{grid-column:1/-1;color:var(--muted);padding:30px 0;text-align:center}

@@ -118,6 +118,32 @@ console.log('Late cancellation');
   } finally { await st.update({ cancelHours: prev }); }
 }
 
+console.log('Admin edits seats');
+{
+  const d3 = addDays(today, 4), c3 = 'cap' + run, s3 = `${d3}_${c3}`;
+  await db.doc(`classes/${c3}`).set({ day: dow(d3), time: '11:00', dur: 60, name: 'קיבולת', teacher: 'נועה', room: '', cap: 1, active: true });
+  // a date nobody booked yet can be edited (it used to say "only after the first booking")
+  const r0 = await call(admin, 'adminEditSession', { classId: c3, date: d3, cap: 3, teacher: 'נועה' });
+  ok(r0.cap === 3 && (await session(s3)).cap === 3, 'seats changed on a date with no bookings yet', JSON.stringify(r0));
+  await call(admin, 'adminEditSession', { classId: c3, date: d3, cap: 1, teacher: 'נועה' });
+  for (const u of [A, B]) await db.doc(`members/${u.uid}`).update({ credits: 5, creditsExpire: null });
+  await call(A, 'book', { classId: c3, date: d3 });
+  ok((await call(B, 'book', { classId: c3, date: d3 })).status === 'wait', 'B waits (1 seat)');
+  ok((await rejects(call(admin, 'adminEditSession', { classId: c3, date: d3, cap: 0 })))?.status === 'INVALID_ARGUMENT', 'zero seats rejected');
+  const bBefore = (await member(B.uid)).credits;
+  const r1 = await call(admin, 'adminEditSession', { classId: c3, date: d3, cap: 2, teacher: 'נועה' });
+  const ss = await session(s3);
+  ok(r1.promoted.includes('בת בית') && ss.count === 2 && ss.waitCount === 0 && (await member(B.uid)).credits === bBefore - 1, 'raising seats moves B in from the waitlist and charges her', JSON.stringify(ss));
+  ok((await rejects(call(admin, 'adminEditSession', { classId: c3, date: d3, cap: 1 })))?.status === 'FAILED_PRECONDITION', 'cannot cut seats below who is booked');
+  // weekly class: change carries to the booked upcoming date, never below its bookings
+  const r2 = await call(admin, 'adminEditClass', { classId: c3, data: { name: 'קיבולת', time: '11:30', dur: 60, cap: 1, teacher: 'יעל', room: '' } });
+  const s4 = await session(s3);
+  ok((await db.doc(`classes/${c3}`).get()).data().cap === 1 && s4.cap === 2 && s4.teacher === 'יעל' && s4.time === '11:30' && r2.kept === 1, 'weekly edit reaches booked dates, keeps seats >= bookings', JSON.stringify(r2));
+  const r3 = await call(admin, 'adminEditClass', { classId: c3, data: { name: 'קיבולת', time: '11:30', dur: 60, cap: 8, teacher: 'יעל', room: '' } });
+  ok((await session(s3)).cap === 8 && r3.updated === 1, 'weekly seat increase reaches booked dates');
+  ok((await rejects(call(A, 'adminEditClass', { classId: c3, data: { name: 'x', time: '10:00', cap: 5 } })))?.status === 'PERMISSION_DENIED', 'members cannot edit classes');
+}
+
 console.log('Admin cancels an occurrence');
 const d2 = addDays(today, 4), cid2 = 'cx' + run;
 await db.doc(`classes/${cid2}`).set({ day: dow(d2), time: '09:00', dur: 60, name: 'יבוטל', teacher: 'יעל', room: 'אולם גדול', cap: 5, active: true });

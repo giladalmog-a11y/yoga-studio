@@ -295,6 +295,108 @@ export const adminCancelSession = onCall(async (req) => {
   });
 });
 
+/** Seats opened up (capacity raised): move people in from the waitlist, in order, while they can pay.
+ *  All reads first (transaction rule), then writes. Returns the names promoted. */
+async function fillFromWaitlist(tx, sid, s, slots, st, now) {
+  if (slots <= 0 || !s.waitCount || s.startAt <= now) return { names: [], writes: () => {} };
+  const waitQ = await tx.get(db.collection('bookings').where('sessionId', '==', sid)
+    .where('status', '==', 'wait').orderBy('createdAt').limit(20));
+  const mems = await Promise.all(waitQ.docs.map((d) => tx.get(db.doc(`members/${d.data().uid}`))));
+  const picks = [];
+  for (let i = 0; i < waitQ.docs.length && picks.length < slots; i++) {
+    const ent = entitlement(mems[i].exists ? mems[i].data() : null, s.date);
+    if (ent) picks.push({ w: waitQ.docs[i], m: mems[i], ent });
+  }
+  return {
+    names: picks.map((p) => p.w.data().memberName),
+    writes: () => {
+      for (const { w, m, ent } of picks) {
+        tx.update(w.ref, { status: 'booked', paidWith: ent, promotedAt: now });
+        if (ent === 'credit') tx.update(m.ref, { credits: FieldValue.increment(-1) });
+        const phone = m.data().phone;
+        if (phone) {
+          const when = `יום ${DAYS_HE[T.dayOfWeek(s.date)]} ${+s.date.slice(8, 10)}.${+s.date.slice(5, 7)} ב-${s.time}`;
+          tx.set(db.collection('notifications').doc(), {
+            type: 'waitlist-promoted', uid: w.data().uid, phone, bookingId: w.id, createdAt: now, status: 'pending',
+            text: `${st.name}: התפנה מקום! נרשמת מרשימת ההמתנה ל${s.name}, ${when}. אם לא תוכלי להגיע אפשר לבטל באתר: ${PUBLIC_HOST()}`,
+          });
+        }
+      }
+    },
+  };
+}
+
+const capOf = (v) => { const n = Math.round(Number(v)); if (!Number.isFinite(n) || n < 1 || n > 200) fail('invalid-argument', 'מספר המקומות צריך להיות בין 1 ל-200'); return n; };
+
+/** Change one date's seats/teacher. Creates the date if nobody booked it yet; raising seats pulls
+ *  people in from the waitlist; seats can't go below the number already booked. */
+export const adminEditSession = onCall(async (req) => {
+  await requireAdmin(req);
+  const { classId, date } = req.data || {};
+  if (!T.isDate(date) || typeof classId !== 'string') fail('invalid-argument', 'פרטי שיעור לא תקינים');
+  const cap = capOf(req.data?.cap), teacher = str(req.data?.teacher ?? '', 60);
+  const cls = await db.doc(`classes/${classId}`).get();
+  if (!cls.exists) fail('not-found', 'השיעור לא נמצא');
+  const sid = sessionId(date, classId), sesRef = db.doc(`sessions/${sid}`);
+  return db.runTransaction(async (tx) => {
+    const [ses, st] = await Promise.all([tx.get(sesRef), settings(tx)]);
+    const s = ses.exists ? ses.data() : newSession(cls.data(), classId, date);
+    if (s.cancelled) fail('failed-precondition', 'השיעור בתאריך הזה בוטל');
+    if (cap < s.count) fail('failed-precondition', `כבר רשומות ${s.count}. אי אפשר להוריד את מספר המקומות מתחת לזה; אפשר לבטל הרשמות קודם.`);
+    const now = Date.now();
+    const fill = await fillFromWaitlist(tx, sid, s, cap - s.count, st, now);
+    fill.writes();
+    const n = fill.names.length;
+    tx.set(sesRef, { ...s, cap, teacher: teacher || s.teacher, count: s.count + n, waitCount: s.waitCount - n });
+    return { cap, promoted: fill.names };
+  });
+});
+
+/** Save the weekly class, and carry the change to upcoming dates that already have bookings
+ *  (those keep their own copy). Seats there never drop below who's booked; added seats fill
+ *  from the waitlist. */
+export const adminEditClass = onCall(async (req) => {
+  await requireAdmin(req);
+  const { classId } = req.data || {};
+  if (typeof classId !== 'string' || !/^[\w-]{1,100}$/.test(classId)) fail('invalid-argument', 'שיעור לא תקין');
+  const d = req.data?.data || {};
+  const name = str(d.name, 80), time = String(d.time || '');
+  if (!name || !/^\d{2}:\d{2}$/.test(time)) fail('invalid-argument', 'צריך שם ושעה תקינה');
+  const dur = Math.min(240, Math.max(15, Math.round(Number(d.dur) || 60)));
+  const upd = {
+    name, time, dur, cap: capOf(d.cap), teacher: str(d.teacher ?? '', 60), room: str(d.room ?? '', 60),
+    style: ['vinyasa', 'hatha', 'yin', 'restorative', 'other', ''].includes(d.style) ? d.style : '',
+    level: str(d.level ?? '', 40), desc: str(d.desc ?? '', 400),
+  };
+  const clsRef = db.doc(`classes/${classId}`);
+  if (!(await clsRef.get()).exists) fail('not-found', 'השיעור לא נמצא');
+  await clsRef.update(upd);
+
+  const now = Date.now();
+  const future = await db.collection('sessions').where('classId', '==', classId).where('date', '>=', T.studioToday(now)).get();
+  let updated = 0, kept = 0; const promoted = [];
+  for (const f of future.docs) {
+    if (f.data().cancelled || f.data().startAt <= now) continue;
+    await db.runTransaction(async (tx) => {
+      const [ses, st] = await Promise.all([tx.get(f.ref), settings(tx)]);
+      const s = ses.data();
+      if (s.cancelled || s.startAt <= now) return;
+      const cap = Math.max(upd.cap, s.count);
+      if (cap > upd.cap) kept++;
+      const fill = await fillFromWaitlist(tx, f.id, s, cap - s.count, st, now);
+      fill.writes();
+      const n = fill.names.length;
+      promoted.push(...fill.names);
+      tx.update(f.ref, {
+        name, time, dur, teacher: upd.teacher, room: upd.room, cap, startAt: T.studioEpoch(s.date, time),
+        count: s.count + n, waitCount: s.waitCount - n,
+      });
+      updated++;
+    });
+  }
+  return { updated, kept, promoted };
+});
+
 export const adminAddMember = onCall(async (req) => {
   await requireAdmin(req);
   const name = str(req.data?.name, 60);

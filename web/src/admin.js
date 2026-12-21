@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { collection, doc, getDoc, onSnapshot, query, where, orderBy, limit, updateDoc, addDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, getDocFromServer, getDocsFromServer, disableNetwork, enableNetwork, onSnapshot, query, where, orderBy, limit, updateDoc, addDoc, setDoc } from 'firebase/firestore';
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { phoneField, bindPhone, readPhone, formatPhone as toLocal } from './phone.js';
@@ -36,12 +36,45 @@ onAuthStateChanged(auth, async (user) => {
   $('who').textContent = `מחוברת: ${toLocal(user.phoneNumber)}`;
   showApp(true);
   subs.push(onSnapshot(doc(db, 'settings/studio'), (s) => { A.settings = { ...A.settings, ...(s.data() || {}) }; brand(); renderSettings(); renderAll(); }));
-  subs.push(onSnapshot(collection(db, 'classes'), (q) => { A.classes = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); }));
+  if (!(import.meta.env.DEV && localStorage.__stallTest)) subs.push(onSnapshot(collection(db, 'classes'), (q) => { A.classes = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); markLoaded(); renderAll(); }, (e) => console.error('classes', e)));
   subs.push(onSnapshot(collection(db, 'members'), (q) => { A.members = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); }));
   subs.push(onSnapshot(collection(db, 'products'), (q) => { A.products = q.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 99) - (b.order ?? 99)); renderAll(); }));
   subs.push(onSnapshot(query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(300)), (q) => { A.orders = q.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); }));
   watchWeek();
+  watchdog(user);
 });
+
+/* The live listeners sometimes never deliver their first snapshot (the page sat on an empty
+ * "השבוע" until a refresh). If the classes haven't arrived after a few seconds, reconnect and
+ * load the essentials directly; give up quietly once they are in. */
+let loaded = false, dogTimer = null;
+function watchdog(user, tries = 0) {
+  clearTimeout(dogTimer);
+  loaded = false;
+  $('week').innerHTML = '<p class="loading">טוען את מערכת השעות…</p>';
+  dogTimer = setTimeout(async () => {
+    if (loaded || auth.currentUser?.uid !== user.uid) return;
+    try {
+      await disableNetwork(db); await enableNetwork(db);
+      const ws = weekStart();
+      const [cl, se, st] = await Promise.all([getDocsFromServer(collection(db, 'classes')),
+        getDocsFromServer(query(collection(db, 'sessions'), where('date', '>=', ws), where('date', '<=', addDays(ws, 6)))),
+        getDocFromServer(doc(db, 'settings/studio'))]);
+      if (auth.currentUser?.uid !== user.uid) return;
+      if (!loaded) {
+        A.classes = new Map(cl.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
+        A.sessions = new Map(se.docs.map((d) => [d.id, { id: d.id, ...d.data() }]));
+        A.settings = { ...A.settings, ...(st.data() || {}) };
+        markLoaded(); brand(); renderSettings(); renderAll();
+      }
+    } catch (e) {
+      console.error(e);
+      if (tries < 2) watchdog(user, tries + 1);
+      else $('week').innerHTML = '<p class="loading">לא הצלחנו לטעון. <button class="link" onclick="location.reload()">רענון</button></p>';
+    }
+  }, 6000);
+}
+function markLoaded() { loaded = true; clearTimeout(dogTimer); }
 
 // Same wordmark as the customer site: the studio name without its trailing "יוגה".
 function brand() { const n = A.settings.name || ''; $('brandMain').textContent = n.replace(/\s*יוגה\s*$/, '') || n || 'לילנבלום 8'; }
@@ -102,7 +135,12 @@ function occ(date, c) {
 }
 
 /* ---------------------------------------------------------------- render -- */
-function renderAll() { renderStats(); renderWeek(); renderMembers(); renderProducts(); if (A.dlg) renderSessionLists(); }
+// One failing part must not leave the others (the week grid above all) blank.
+function renderAll() {
+  for (const f of [renderStats, renderWeek, renderMembers, renderProducts, () => A.dlg && renderSessionLists()]) {
+    try { f(); } catch (e) { console.error(e); }
+  }
+}
 
 function renderStats() {
   let n = 0, booked = 0, cap = 0;
@@ -119,6 +157,7 @@ function renderStats() {
 function renderWeek() {
   const ds = weekDates(), t = today();
   $('wkTitle').innerHTML = (A.wk === 0 ? 'השבוע · ' : 'שבוע ') + rng(fmt(ds[0]), fmt(ds[ds.length - 1]));
+  if (!loaded) { $('week').innerHTML = '<p class="loading">טוען את מערכת השעות…</p>'; return; }
   $('week').innerHTML = ds.map((date) => {
     const list = activeClasses().filter((c) => c.day === dow(date)).sort((a, b) => a.time.localeCompare(b.time));
     return `<div class="day${date === t ? ' today' : ''}${date < t ? ' past' : ''}"><h3>${DAYS[dow(date)]}<small>${fmt(date)}${date === t ? ' · היום' : ''}</small></h3>${
@@ -190,6 +229,7 @@ function openSession(date, classId) {
         <h3>רק בתאריך הזה</h3>
         <div class="grid2"><label>מקומות<input id="sCap" type="number" min="1" max="60" value="${esc(o.cap)}"></label><label>מורה<select id="sTeacher">${teacherOpts(o.teacher)}</select></label></div>
         <div class="acts"><button id="sSave">שמירה לתאריך הזה</button><button class="danger" id="sCancel">ביטול השיעור בתאריך הזה</button></div>
+        <p class="msg" id="sMsg"></p>
         <h3>השיעור הקבוע (כל השבועות)</h3>
         <label>שם<input id="cName" value="${esc(c.name)}"></label>
         <div class="grid2"><label>שעה<input id="cTime" type="time" value="${esc(c.time)}"></label><label>משך (דקות)<input id="cDur" type="number" min="15" max="240" step="5" value="${esc(c.dur)}"></label>
@@ -406,10 +446,9 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'sSave') {
     busy(t, async () => {
-      if (!A.sessions.get(sid)) throw new Error('אפשר לשנות תאריך מסוים אחרי ההרשמה הראשונה אליו. לשינוי כללי ערכי את השיעור הקבוע.');
-      await updateDoc(doc(db, `sessions/${sid}`), { cap: Math.max(1, +$('sCap').value || 1), teacher: $('sTeacher').value });
-      toast('השינוי נשמר לתאריך הזה');
-    }, $('eMsg')).catch(() => {});
+      const r = await call('adminEditSession', { classId, date, cap: +$('sCap').value, teacher: $('sTeacher').value });
+      toast(`נשמר לתאריך הזה: ${r.cap} מקומות${r.promoted.length ? ` · ${r.promoted.join(', ')} עברו מההמתנה` : ''}`);
+    }, $('sMsg')).catch(() => {});
     return;
   }
   if (t.id === 'sCancel') {
@@ -422,10 +461,12 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'cSave') {
     busy(t, async () => {
-      const d = { name: $('cName').value.trim(), time: $('cTime').value, dur: +$('cDur').value || 60, cap: Math.max(1, +$('cCap').value || 1), teacher: $('cTeacher').value, room: $('cRoom').value, ...readDesc('c') };
+      const d = { name: $('cName').value.trim(), time: $('cTime').value, dur: +$('cDur').value || 60, cap: +$('cCap').value, teacher: $('cTeacher').value, room: $('cRoom').value, ...readDesc('c') };
       if (!d.name || !/^\d{2}:\d{2}$/.test(d.time)) throw new Error('צריך שם ושעה תקינה');
-      await updateDoc(doc(db, `classes/${classId}`), d);
-      toast('השיעור הקבוע עודכן. תאריכים שכבר יש בהם הרשמות שומרים את ההגדרות שלהם.');
+      const r = await call('adminEditClass', { classId, data: d });
+      toast(['השיעור הקבוע עודכן' + (r.updated ? `, כולל ${r.updated} תאריכים קרובים שיש בהם הרשמות` : ''),
+        r.kept ? `ב-${r.kept} תאריכים נשארו יותר מקומות כי כבר רשומות יותר` : '',
+        r.promoted.length ? `${r.promoted.join(', ')} עברו מההמתנה` : ''].filter(Boolean).join(' · '));
     }, $('eMsg')).catch(() => {});
     return;
   }
