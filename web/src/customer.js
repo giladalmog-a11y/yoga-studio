@@ -369,7 +369,7 @@ function calLink(b) {
 }
 
 function renderShop() {
-  const online = S.settings.onlinePayments === true;
+  const online = canBuyOnline();
   $('payNote').innerHTML = `${icon('leaf', 14)}<span>${online ? 'התשלום מאובטח: אשראי, Apple Pay או Google Pay. פרטי האשראי לא נשמרים אצלנו.' : 'רכישה באתר תיפתח בקרוב. בינתיים אפשר לרכוש בסטודיו, והכניסות ייטענו לחשבון שלך.'}</span>`;
   $('shop').innerHTML = S.products.map((p) => {
     const detail = p.type === 'monthly' ? `ללא הגבלת שיעורים · ${p.validDays} יום` : `${p.credits} ${p.credits === 1 ? 'כניסה' : 'כניסות'} · בתוקף ${p.validDays} יום`;
@@ -430,9 +430,47 @@ function openInfo(key) {
     <div class="dialog-actions"><button type="button" class="btn btn-pri" data-goto="schedule">לשיעורים ${icon('arrowLeft')}</button></div>`);
 }
 
+/** Online purchase: on for everyone once the studio switches it on; until then, admins only (to test it). */
+const canBuyOnline = () => S.settings.onlinePayments === true || S.isAdmin;
+
+/* ------------------------------------------------------- Grow wallet -- */
+// The payment form opens over the site (Grow's Wallet SDK): no redirect. The server opens the
+// payment (createCheckout -> authCode); Grow then notifies the server, which loads the credits,
+// and the page waits for the order to turn "paid".
+let growLoading = null, growEnv = '', growOrder = null;
+function loadGrow(env) {
+  if (!growLoading) growLoading = new Promise((res, rej) => {
+    const sc = document.createElement('script');
+    sc.src = 'https://cdn.meshulam.co.il/sdk/gs.min.js'; sc.async = true;
+    sc.onload = () => res(); sc.onerror = () => { growLoading = null; rej(new Error('לא הצלחנו לטעון את טופס התשלום. נסי שוב.')); };
+    document.head.appendChild(sc);
+  });
+  return growLoading.then(() => {
+    if (growEnv === env) return;
+    growEnv = env;
+    window.growPayment.init({ environment: env, version: 1, events: {
+      onSuccess: () => { const id = growOrder; growOrder = null; if (id) watchOrder(id); },
+      onFailure: (r) => toast(r?.message || 'התשלום נכשל'),
+      onError: (r) => toast(r?.message || 'התשלום נכשל'),
+      onTimeout: () => { growOrder = null; toast('פג תוקף טופס התשלום. אפשר לנסות שוב.'); },
+    } });
+  });
+}
+
+/** Opens the payment for a product: Grow's wallet over the page, or (non-wallet setups) a redirect. */
+async function startPayment(productId, btn) {
+  const r = await call('createCheckout', { productId });
+  if (r.authCode) {
+    await loadGrow(r.env || 'DEV');
+    growOrder = r.orderId;
+    if (S.modal) closeModal(true);
+    window.growPayment.renderPaymentOptions(r.authCode);
+  } else location.href = r.url;
+}
+
 /** No valid card for that date: offer the cards right there, without leaving the class. */
 function openBuy(forClass) {
-  const c = forClass && S.classes.get(forClass.classId), online = S.settings.onlinePayments === true;
+  const c = forClass && S.classes.get(forClass.classId), online = canBuyOnline();
   const m = S.member || {}, expired = (m.credits || 0) > 0 && m.creditsExpire && forClass && m.creditsExpire < forClass.date;
   const why = expired ? `הכרטיסייה שלך בתוקף עד ${fmt(m.creditsExpire)}, לפני מועד השיעור.` : 'נגמרו הכניסות בכרטיסייה שלך.';
   const cards = S.products.map((p) => {
@@ -496,8 +534,7 @@ async function runPending() {
       if (!entitlement(S.member, p.date)) { openBuy({ classId: c.id, date: p.date }); return; }
       await doBook(c, p.date);
     } else if (p.buy) {
-      const r = await call('createCheckout', { productId: p.buy });
-      location.href = r.url;
+      await startPayment(p.buy);
     }
   } catch (e) {
     if (!e.details?.needsPlan) toast(e.message);
@@ -556,10 +593,13 @@ document.addEventListener('click', (e) => {
     else sessionStorage.removeItem('afterPay');
     const label = t.innerHTML;
     busy(t, async () => {
-      t.textContent = 'מעבירה לתשלום…';
-      const r = await call('createCheckout', { productId: t.dataset.buy });
-      location.href = r.url;
-    }).catch(() => { t.innerHTML = label; sessionStorage.removeItem('afterPay'); });
+      t.innerHTML = '<span class="spin" aria-hidden="true"></span> פותחת תשלום…';
+      await startPayment(t.dataset.buy);
+      t.innerHTML = label;
+    }).catch((e) => {
+      t.innerHTML = label; sessionStorage.removeItem('afterPay');
+      if (e?.details?.needsFullName) { closeModal(); openProfile(); }
+    });
   }
 });
 // Keyboard: Enter on a focused class card opens its details.
@@ -615,7 +655,13 @@ function handlePaymentReturn() {
   const paid = q.get('paid'), cancelled = q.get('cancelled');
   if (cancelled) { toast('התשלום בוטל, לא חויבת'); history.replaceState(null, '', location.pathname); return; }
   if (!paid || !/^[\w-]{1,60}$/.test(paid)) return;
+  watchOrder(paid);
+}
+
+/** After a payment: wait for the server to confirm it (Grow's notification), then book what she came for. */
+function watchOrder(paid) {
   const banner = $('payBanner');
+  setTimeout(() => banner.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50);
   banner.hidden = false;
   banner.textContent = 'מאשרות את התשלום מול חברת הסליקה…';
   const timer = setTimeout(() => { banner.textContent = 'האישור מתעכב. אם חויבת, הכניסות יתווספו תוך כמה דקות. אפשר לפנות לסטודיו.'; }, 30_000);

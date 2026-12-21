@@ -6,7 +6,7 @@ import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { provider } from './payments.js';
-import { toE164 } from './phone.js';
+import { toE164, toLocal } from './phone.js';
 import { send as sendSms } from './sms.js';
 import * as T from './time.js';
 
@@ -468,7 +468,13 @@ export const createCheckout = onCall(async (req) => {
   const p = pSnap.data(), m = mSnap.data();
   if (!(p.price > 0)) fail('failed-precondition', 'למוצר אין מחיר');
   const st = await settings();
-  if (!provider() || st.onlinePayments !== true) fail('failed-precondition', 'רכישה באתר עוד לא פעילה. אפשר לרכוש בסטודיו.');
+  // Until online payments are switched on for everyone, admins can buy, to test the payment flow on the live site.
+  const phone = req.auth.token.phone_number;
+  const tester = st.onlinePayments !== true && !!phone && (await db.doc(`admins/${phone}`).get()).exists;
+  if (!provider() || (st.onlinePayments !== true && !tester)) fail('failed-precondition', 'רכישה באתר עוד לא פעילה. אפשר לרכוש בסטודיו.');
+  // Grow requires a first and last name, and an Israeli mobile number.
+  if (String(m.name).trim().split(/\s+/).length < 2) fail('failed-precondition', 'לחשבונית צריך שם מלא: שם פרטי ושם משפחה. אפשר לעדכן באזור האישי.', { needsFullName: true });
+  if (provider().name === 'grow' && !/^05\d{8}$/.test(toLocal(m.phone))) fail('failed-precondition', 'רכישה באתר אפשרית רק עם מספר נייד ישראלי. אפשר לרכוש בסטודיו.');
 
   const key = randomBytes(24).toString('hex');
   const orderRef = db.collection('orders').doc();
@@ -489,7 +495,7 @@ export const createCheckout = onCall(async (req) => {
       cancelUrl: `${site}/?cancelled=${orderRef.id}`,
     });
     await orderRef.update({ processId: res.processId, processToken: res.processToken || '' });
-    return { url: res.url, orderId: orderRef.id };
+    return { url: res.url || '', authCode: res.authCode || '', env: res.env || '', orderId: orderRef.id };
   } catch (e) {
     console.error('createCheckout', e);
     await orderRef.update({ status: 'failed', error: String(e.message).slice(0, 300) });

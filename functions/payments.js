@@ -33,11 +33,8 @@ const mock = {
 // Docs: https://developers.grow.business (formerly grow-il.readme.io)
 // Verified from the docs: endpoint paths, multipart/form-data, the
 // createPaymentProcess request fields and the approveTransaction field list.
-// NOT in the public docs we could read, so confirm in Grow's sandbox before
-// going live (search for "VERIFY"):
-//   - the production base URL
-//   - the createPaymentProcess response shape
-//   - the notification payload's exact field names and encoding
+// Production base URL: https://secure.meshulam.co.il (docs: "Transition to Production").
+// Wallet mode: createPaymentProcess returns data.authCode; the site opens Grow's wallet with it.
 const growBase = () => env('GROW_BASE_URL', 'https://sandbox.meshulam.co.il');
 
 // Grow rejects "special characters" in any parameter.
@@ -51,7 +48,9 @@ async function growPost(path, fields) {
   try { return JSON.parse(text); } catch { return { status: 0, err: text.slice(0, 300) }; }
 }
 
-/** Accepts data[x]=..., data.x, or flat x: whichever shape Grow sends. VERIFY */
+/** Grow posts form fields: status=1 at the top, the transaction under data[...]
+ * (data[status] is the Hebrew word "שולם", data[statusCode] is 2 when paid).
+ * Returns the flattened data fields plus the top-level status as topStatus. */
 async function readBody(req) {
   let b = req.body;
   const type = String(req.headers['content-type'] || '');
@@ -60,7 +59,7 @@ async function readBody(req) {
     b = Object.fromEntries(fd.entries());
   }
   b = b && typeof b === 'object' ? b : {};
-  const out = {};
+  const out = { topStatus: b.status };
   for (const [k, v] of Object.entries(b)) {
     const m = /^data\[(\w+)\]$/.exec(k);
     if (m) out[m[1]] = v;
@@ -89,20 +88,24 @@ const grow = {
       'pageField[phone]': toLocal(member.phone),
       'pageField[email]': member.email || '',
       successUrl, cancelUrl, notifyUrl,
+      // Wallet: one payment only for now (no installments).
+      paymentNum: 1,
       chargeType: 1,
       cField1: order.id,
     });
-    // VERIFY: assumed response { status: 1, data: { url, processId, processToken } }
+    // Wallet pageCode: { status: 1, data: { processId, processToken, authCode } }; a regular page code returns data.url.
     const d = j && j.data;
-    if (String(j?.status) !== '1' || !d?.url) {
+    if (String(j?.status) !== '1' || !(d?.authCode || d?.url)) {
       throw new Error('Grow createPaymentProcess failed: ' + JSON.stringify(j?.err || j).slice(0, 300));
     }
-    return { url: d.url, processId: String(d.processId ?? ''), processToken: String(d.processToken ?? '') };
+    return { url: d.url || '', authCode: d.authCode || '', env: growBase().includes('sandbox') ? 'DEV' : 'PRODUCTION',
+      processId: String(d.processId ?? ''), processToken: String(d.processToken ?? '') };
   },
   async parseNotify(req) {
     const d = await readBody(req);
-    // VERIFY: the success flag's name/value. Grow examples use status 1 for success.
-    const paid = String(d.status ?? d.statusCode ?? '') === '1' && !!d.transactionId;
+    // Paid = data[statusCode] 2 (docs example), with the top-level status 1 as a fallback when statusCode is absent.
+    const code = d.statusCode !== undefined ? String(d.statusCode) : '';
+    const paid = !!d.transactionId && (code ? code === '2' : String(d.topStatus) === '1');
     return { paid, processId: String(d.processId ?? ''), sum: Number(d.sum), transactionId: String(d.transactionId ?? ''), raw: d };
   },
   async approve(raw) {
