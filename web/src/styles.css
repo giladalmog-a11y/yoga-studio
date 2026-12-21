@@ -231,3 +231,7 @@ header.band{border-bottom:1px solid var(--line);padding-block:28px}
 .seg label:has(input:checked){background:var(--pri);color:#fff}
 .seg label:has(input:focus-visible){outline:2px solid var(--pri);outline-offset:2px}
 .cls .n .once{font-size:10px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px;white-space:nowrap}
+
+/* Day / month / year lists, always left to right */
+.date-sel{display:grid;grid-template-columns:1fr 1.25fr 1.3fr;gap:6px}
+.date-sel select{min-width:0;padding-inline:6px 4px}

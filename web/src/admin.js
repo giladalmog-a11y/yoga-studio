@@ -340,6 +340,26 @@ const descFields = (p, c = {}) => `<div class="grid2"><label>סגנון<select i
   <label>תיאור (מופיע בפרטי השיעור)<textarea id="${p}Desc" rows="3" maxlength="400" placeholder="כמה מילים על השיעור">${esc(c.desc || '')}</textarea></label>`;
 const readDesc = (p) => ({ style: $(p + 'Style').value, level: $(p + 'Level').value.trim().slice(0, 40), desc: $(p + 'Desc').value.trim().slice(0, 400) });
 
+/** A date as day / month / year lists, left to right whatever the browser's language (the native date field
+ *  flips its order in RTL pages). Empty = no date. Read with readDate(id). */
+function dateSelect(id, value = '') {
+  const [y, m, d] = value ? value.split('-').map(Number) : [];
+  const thisY = +today().slice(0, 4), years = [];
+  for (let i = Math.min(thisY - 1, y || thisY); i <= Math.max(thisY + 3, y || thisY); i++) years.push(i);
+  const opts = (list, cur, label) => `<option value="">${label}</option>` + list.map((v) => `<option value="${v}"${v === cur ? ' selected' : ''}>${String(v).padStart(label === 'שנה' ? 4 : 2, '0')}</option>`).join('');
+  const n = (k) => Array.from({ length: k }, (_, i) => i + 1);
+  return `<span class="date-sel" dir="ltr" id="${id}"><select id="${id}D" aria-label="יום">${opts(n(31), d, 'יום')}</select><select id="${id}M" aria-label="חודש">${opts(n(12), m, 'חודש')}</select><select id="${id}Y" aria-label="שנה">${opts(years, y, 'שנה')}</select></span>`;
+}
+/** 'YYYY-MM-DD', '' when all three are empty; throws when the date is partial or doesn't exist (31.02). */
+function readDate(id, label) {
+  const d = +$(id + 'D').value, m = +$(id + 'M').value, y = +$(id + 'Y').value;
+  if (!d && !m && !y) return '';
+  const iso = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const t = new Date(Date.UTC(y, m - 1, d));
+  if (!d || !m || !y || t.getUTCDate() !== d || t.getUTCMonth() !== m - 1) throw new Error(`התאריך ב"${label}" לא תקין`);
+  return iso;
+}
+
 /** Start time as a half-hour list (06:00–22:30). The browser's time field typed minutes into the hour in RTL
  * (11:00 was saved as 00:11). An existing off-grid time stays in the list so nothing changes silently. */
 function timeSelect(id, value) {
@@ -456,8 +476,8 @@ function editForm(uid) {
   const hist = A.orders.filter((o) => o.uid === uid && o.status === 'paid').slice(0, 5);
   openDialog(m.name, `<bdi dir="ltr">${esc(toLocal(m.phone))}</bdi>`, `<form id="edF" class="db" style="padding:0" novalidate>
     <label>שם<input id="eName" value="${esc(m.name)}"></label>
-    <div class="grid2"><label>כניסות בכרטיסייה<input id="eCred" type="number" min="0" max="200" value="${esc(m.credits || 0)}"></label><label>כרטיסייה בתוקף עד<input id="eExp" type="date" value="${esc(m.creditsExpire || '')}"></label>
-    <label>מנוי בתוקף עד<input id="eUnl" type="date" value="${esc(m.unlimitedUntil || '')}"></label><label>הערה<input id="eNote" value="${esc(m.note || '')}"></label></div>
+    <div class="grid2"><label>כניסות בכרטיסייה<input id="eCred" type="number" min="0" max="200" value="${esc(m.credits || 0)}"></label><label>כרטיסייה בתוקף עד${dateSelect('eExp', m.creditsExpire || '')}</label>
+    <label>מנוי בתוקף עד${dateSelect('eUnl', m.unlimitedUntil || '')}</label><label>הערה<input id="eNote" value="${esc(m.note || '')}"></label></div>
     <button class="pri" id="eOk" type="submit">שמירה</button><p class="msg" id="eMsg2"></p>
     ${hist.length ? `<h3>רכישות אחרונות</h3><ul class="list">${hist.map((o) => `<li><span class="nm">${esc(o.product?.name)}<br><small>${fmtFull(dateOfTs(o.paidAt || o.createdAt))} · ${o.provider === 'manual' ? esc(o.method) : 'אונליין'}</small></span><b>${money(o.sum)}</b></li>`).join('')}</ul>` : ''}</form>`);
   $('edF').addEventListener('submit', (e) => {
@@ -465,7 +485,8 @@ function editForm(uid) {
     busy($('eOk'), async () => {
       const name = $('eName').value.trim();
       if (name.split(/\s+/).length < 2) throw new Error('צריך שם פרטי ושם משפחה');
-      await updateDoc(doc(db, `members/${uid}`), { name, credits: Math.max(0, parseInt($('eCred').value, 10) || 0), creditsExpire: $('eExp').value || null, unlimitedUntil: $('eUnl').value || null, note: $('eNote').value.trim() });
+      const exp = readDate('eExp', 'כרטיסייה בתוקף עד'), unl = readDate('eUnl', 'מנוי בתוקף עד');
+      await updateDoc(doc(db, `members/${uid}`), { name, credits: Math.max(0, parseInt($('eCred').value, 10) || 0), creditsExpire: exp || null, unlimitedUntil: unl || null, note: $('eNote').value.trim() });
       closeDialog(); toast('הפרטים נשמרו');
     }, $('eMsg2')).catch(() => {});
   });
