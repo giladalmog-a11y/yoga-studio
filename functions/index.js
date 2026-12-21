@@ -357,6 +357,31 @@ export const adminEditClass = onCall(async (req) => {
   return { updated, kept, promoted };
 });
 
+/** Studio admins, managed from the admin site's settings. Document id = phone in E.164. */
+export const adminSetAdmin = onCall(async (req) => {
+  await requireAdmin(req);
+  const phone = toE164(req.data?.phone);
+  const name = str(req.data?.name, 60);
+  if (!phone) fail('invalid-argument', 'מספר נייד לא תקין');
+  if (!name) fail('invalid-argument', 'צריך שם');
+  const ref = db.doc(`admins/${phone}`);
+  if ((await ref.get()).exists) return { existed: true };
+  await ref.set({ name, addedAt: Date.now(), addedBy: req.auth.token.phone_number || '' });
+  return { existed: false };
+});
+
+export const adminRemoveAdmin = onCall(async (req) => {
+  await requireAdmin(req);
+  const phone = toE164(req.data?.phone);
+  if (!phone) fail('invalid-argument', 'מספר נייד לא תקין');
+  // Never lock the studio out: no removing yourself, and never the last admin.
+  if (phone === req.auth.token.phone_number) fail('failed-precondition', 'אי אפשר להסיר את עצמך');
+  const all = await db.collection('admins').get();
+  if (all.size <= 1) fail('failed-precondition', 'חייבת להישאר לפחות מנהלת אחת');
+  await db.doc(`admins/${phone}`).delete();
+  return { ok: true };
+});
+
 export const adminAddMember = onCall(async (req) => {
   await requireAdmin(req);
   const name = str(req.data?.name, 60);

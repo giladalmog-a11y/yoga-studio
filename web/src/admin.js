@@ -38,6 +38,7 @@ onAuthStateChanged(auth, async (user) => {
   subs.push(onSnapshot(doc(db, 'settings/studio'), (s) => { A.settings = { ...A.settings, ...(s.data() || {}) }; brand(); renderSettings(); renderAll(); }));
   if (!(import.meta.env.DEV && localStorage.__stallTest)) subs.push(onSnapshot(collection(db, 'classes'), (q) => { A.classes = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); markLoaded(); renderAll(); }, (e) => console.error('classes', e)));
   subs.push(onSnapshot(collection(db, 'members'), (q) => { A.members = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); }));
+  subs.push(onSnapshot(collection(db, 'admins'), (q) => { A.admins = q.docs.map((d) => ({ phone: d.id, ...d.data() })); renderAdmins(); }, (e) => console.error('admins', e)));
   subs.push(onSnapshot(collection(db, 'products'), (q) => { A.products = q.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 99) - (b.order ?? 99)); renderAll(); }));
   subs.push(onSnapshot(query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(300)), (q) => { A.orders = q.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); }));
   watchWeek();
@@ -136,7 +137,7 @@ function occ(date, c) {
 /* ---------------------------------------------------------------- render -- */
 // One failing part must not leave the others (the week grid above all) blank.
 function renderAll() {
-  for (const f of [renderStats, renderWeek, renderMembers, renderProducts, renderOrders, () => A.dlg && renderSessionLists()]) {
+  for (const f of [renderStats, renderWeek, renderMembers, renderProducts, renderOrders, () => A.admins && renderAdmins(), () => A.dlg && renderSessionLists()]) {
     try { f(); } catch (e) { console.error(e); }
   }
 }
@@ -378,6 +379,41 @@ function memberForm() {
   });
 }
 
+/* ------------------------------------------------------------- admins -- */
+function renderAdmins() {
+  const me = auth.currentUser?.phoneNumber;
+  const memberName = (p) => [...A.members.values()].find((m) => m.phone === p)?.name;
+  const list = (A.admins || []).map((a) => ({ ...a, label: a.name || memberName(a.phone) || '' }))
+    .sort((a, b) => (a.phone === me ? -1 : b.phone === me ? 1 : a.label.localeCompare(b.label, 'he')));
+  $('adminsList').innerHTML = list.map((a) => `<li><span><b>${esc(a.label || 'ללא שם')}</b>${a.phone === me ? ' <small class="muted">(את)</small>' : ''}<small dir="ltr">${esc(toLocal(a.phone))}</small></span>
+    ${a.phone === me || list.length <= 1 ? '' : `<button type="button" class="ghost" data-rmadmin="${esc(a.phone)}">הסרה</button>`}</li>`).join('');
+}
+
+function addAdminForm() {
+  openDialog('הוספת מנהלת', 'היא תוכל להיכנס לאתר הניהול עם מספר הנייד הזה.', `<form id="adF" class="db" style="padding:0" novalidate>
+    <label>שם<input id="adName" required></label><div style="display:grid;gap:4px">${phoneField('adPhone', { label: 'נייד' })}</div>
+    <button class="pri" id="adOk" type="submit">הוספה</button><p class="msg" id="adMsg"></p></form>`);
+  bindPhone('adPhone');
+  $('adF').addEventListener('submit', (e) => {
+    e.preventDefault();
+    busy($('adOk'), async () => {
+      if (!$('adName').value.trim()) throw new Error('צריך שם');
+      const phone = readPhone('adPhone');
+      if (!phone) throw new Error('המספר לא תקין. בדקי את הקידומת ואת המספר.');
+      const r = await call('adminSetAdmin', { name: $('adName').value, phone });
+      closeDialog(); toast(r.existed ? 'המספר הזה כבר מנהלת' : 'המנהלת נוספה');
+    }, $('adMsg')).catch(() => {});
+  });
+}
+
+async function removeAdmin(btn) {
+  const a = (A.admins || []).find((x) => x.phone === btn.dataset.rmadmin);
+  if (!a || !confirm(`להסיר את ${a.name || toLocal(a.phone)} מהמנהלות? היא לא תוכל יותר להיכנס לאתר הניהול.`)) return;
+  btn.disabled = true; btn.textContent = 'מסירה…';
+  try { await call('adminRemoveAdmin', { phone: a.phone }); toast('הוסרה מהמנהלות'); }
+  catch (e) { btn.disabled = false; btn.textContent = 'הסרה'; toast(e.message || 'ההסרה נכשלה'); }
+}
+
 function sellForm(uid) {
   const m = A.members.get(uid);
   const prods = A.products.filter((p) => p.active !== false);
@@ -462,6 +498,8 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
   if (t.id === 'logout' || t.id === 'logout2') { signOut(auth); return; }
+  if (t.id === 'addAdmin') { addAdminForm(); return; }
+  if (t.dataset.rmadmin) { removeAdmin(t); return; }
   if (t.dataset.open) { const [date, cid] = t.dataset.open.split('|'); openSession(date, cid); return; }
   if (t.id === 'prev' || t.id === 'next' || t.id === 'thisWk') { A.wk = t.id === 'thisWk' ? 0 : A.wk + (t.id === 'next' ? 1 : -1); watchWeek(); renderAll(); return; }
   if (t.id === 'oAll' || t.id === 'oPaid' || t.id === 'oBad') {

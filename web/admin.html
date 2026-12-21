@@ -123,8 +123,13 @@
       <label>מורות (מופרדות בפסיק)<input id="sTeach"></label>
       <div class="acts"><button class="pri" id="sSaveSet" type="submit">שמירה</button><span class="note" id="custLink"></span></div>
       <p class="msg" id="setMsg"></p>
-      <p class="note">מנהלות נוספות: מוסיפים מסמך באוסף admins במסוף Firebase, שהמזהה שלו הוא מספר הנייד בפורמט ‎+9725XXXXXXXX.</p>
     </form>
+    <div class="settings admins-box">
+      <h2>מנהלות</h2>
+      <p class="note">מי שברשימה יכולה להיכנס לאתר הניהול עם מספר הנייד שלה.</p>
+      <ul class="admins-list" id="adminsList"><li class="muted">טוען…</li></ul>
+      <button class="pri" type="button" id="addAdmin">הוספת מנהלת</button>
+    </div>
   </section>
 </main>
 <dialog id="dlg"></dialog>

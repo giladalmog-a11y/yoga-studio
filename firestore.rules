@@ -42,7 +42,7 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
     }
 
-    // Document id = admin phone in E.164 (+9725...). Created from the console or seed script.
+    // Document id = admin phone in E.164 (+9725...). Written only by the adminSetAdmin/adminRemoveAdmin functions (and the seed script).
     match /admins/{p} {
       allow read: if signedIn() && (p == phone() || isAdmin());
     }
