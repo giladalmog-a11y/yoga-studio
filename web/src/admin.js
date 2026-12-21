@@ -278,7 +278,7 @@ function openSession(date, classId) {
         <p class="msg" id="sMsg"></p>
         <h3>השיעור הקבוע (כל השבועות)</h3>
         <label>שם<input id="cName" value="${esc(c.name)}"></label>
-        <div class="grid2"><label>שעה<input id="cTime" type="time" value="${esc(c.time)}"></label><label>משך (דקות)<input id="cDur" type="number" min="15" max="240" step="5" value="${esc(c.dur)}"></label>
+        <div class="grid2"><label>שעה${timeSelect('cTime', c.time)}</label><label>משך (דקות)<input id="cDur" type="number" min="15" max="240" step="5" value="${esc(c.dur)}"></label>
         <label>מקומות<input id="cCap" type="number" min="1" max="60" value="${esc(c.cap)}"></label><label>מורה<select id="cTeacher">${teacherOpts(c.teacher)}</select></label>
         <label>אולם<select id="cRoom">${roomOpts(c.room)}</select></label></div>
         ${descFields('c', c)}
@@ -334,11 +334,20 @@ const descFields = (p, c = {}) => `<div class="grid2"><label>סגנון<select i
   <label>תיאור (מופיע בפרטי השיעור)<textarea id="${p}Desc" rows="3" maxlength="400" placeholder="כמה מילים על השיעור">${esc(c.desc || '')}</textarea></label>`;
 const readDesc = (p) => ({ style: $(p + 'Style').value, level: $(p + 'Level').value.trim().slice(0, 40), desc: $(p + 'Desc').value.trim().slice(0, 400) });
 
+/** Start time as a half-hour list (06:00–22:30). The browser's time field typed minutes into the hour in RTL
+ * (11:00 was saved as 00:11). An existing off-grid time stays in the list so nothing changes silently. */
+function timeSelect(id, value) {
+  const times = [];
+  for (let m = 6 * 60; m <= 22 * 60 + 30; m += 30) times.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  if (value && !times.includes(value)) times.push(value), times.sort();
+  return `<select id="${id}" dir="ltr">${times.map((t) => `<option${t === value ? ' selected' : ''}>${t}</option>`).join('')}</select>`;
+}
+
 function classForm() {
   const days = DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join('');
   openDialog('שיעור חדש', '', `<form id="ncF" class="db" style="padding:0" novalidate>
     <label>שם השיעור<input id="nName" required placeholder="למשל ויניאסה ערב"></label>
-    <div class="grid2"><label>יום<select id="nDay">${days}</select></label><label>שעה<input id="nTime" type="time" value="18:00"></label>
+    <div class="grid2"><label>יום<select id="nDay">${days}</select></label><label>שעה${timeSelect('nTime', '18:00')}</label>
     <label>משך (דקות)<input id="nDur" type="number" min="15" max="240" step="5" value="60"></label><label>מקומות<input id="nCap" type="number" min="1" max="60" value="14"></label>
     <label>מורה<select id="nTeacher">${teacherOpts('')}</select></label><label>אולם<select id="nRoom">${roomOpts('')}</select></label></div>
     ${descFields('n')}
@@ -498,10 +507,13 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (t.id === 'sSave') {
+    const label = t.innerHTML;
     busy(t, async () => {
+      t.innerHTML = '<span class="spin" aria-hidden="true"></span>שומרת…';
       const r = await call('adminEditSession', { classId, date, cap: +$('sCap').value, teacher: $('sTeacher').value });
+      closeDialog();
       toast(`נשמר לתאריך הזה: ${r.cap} מקומות${r.promoted.length ? ` · ${r.promoted.join(', ')} עברו מההמתנה` : ''}`);
-    }, $('sMsg')).catch(() => {});
+    }, $('sMsg')).catch(() => { t.innerHTML = label; });
     return;
   }
   if (t.id === 'sCancel') {
@@ -513,14 +525,17 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (t.id === 'cSave') {
+    const label = t.innerHTML;
     busy(t, async () => {
       const d = { name: $('cName').value.trim(), time: $('cTime').value, dur: +$('cDur').value || 60, cap: +$('cCap').value, teacher: $('cTeacher').value, room: $('cRoom').value, ...readDesc('c') };
       if (!d.name || !/^\d{2}:\d{2}$/.test(d.time)) throw new Error('צריך שם ושעה תקינה');
+      t.innerHTML = '<span class="spin" aria-hidden="true"></span>שומרת…';
       const r = await call('adminEditClass', { classId, data: d });
+      closeDialog();
       toast(['השיעור הקבוע עודכן' + (r.updated ? `, כולל ${r.updated} תאריכים קרובים שיש בהם הרשמות` : ''),
         r.kept ? `ב-${r.kept} תאריכים נשארו יותר מקומות כי כבר רשומות יותר` : '',
         r.promoted.length ? `${r.promoted.join(', ')} עברו מההמתנה` : ''].filter(Boolean).join(' · '));
-    }, $('eMsg')).catch(() => {});
+    }, $('eMsg')).catch(() => { t.innerHTML = label; });
     return;
   }
   if (t.id === 'cRemove') {

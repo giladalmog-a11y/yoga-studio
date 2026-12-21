@@ -260,7 +260,7 @@ function renderHeader() {
   const b = $('headerBtn');
   const label = !S.authReady ? `מצאו שיעור ${icon('arrowUpLeft')}` : !S.user ? `כניסה ${icon('arrowUpLeft')}` : ready() ? `האזור שלי ${icon('arrowUpLeft')}` : `השלמת הרשמה ${icon('arrowUpLeft')}`;
   if (b.innerHTML !== label) b.innerHTML = label;
-  $('navAdmin').hidden = !S.isAdmin;
+  $('headerAdmin').hidden = !S.isAdmin;
 }
 
 function renderWeek() {

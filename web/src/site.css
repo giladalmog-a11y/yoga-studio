@@ -83,7 +83,8 @@ svg{flex-shrink:0}
 .price-card .price{font-family:var(--font-display);color:var(--primary);font-size:34px;line-height:1.1;margin:4px 0}
 .price-card small{color:var(--muted-foreground);font-size:10px}
 .price-card .btn{margin-top:auto;border-color:var(--primary);color:var(--primary);height:34px;font-size:11px;border-radius:4px}
-.price-card .btn{margin-top:12px}
+.price-card .btn{margin-top:auto}
+.price-card>:nth-last-child(2):not(.btn){margin-bottom:12px}
 .price-note{color:var(--muted-foreground);font-size:10px;margin-top:16px;display:flex;gap:7px;align-items:center}
 .policy{background:var(--secondary);border-radius:6px;padding:18px;font-size:11px;margin-top:18px;line-height:1.8}
 .policy strong{color:var(--primary);display:block;margin-bottom:4px;font-size:12px}
@@ -245,3 +246,6 @@ svg{flex-shrink:0}
 .lg-wait{text-align:center;font-size:13px;margin:0}
 .login .loading{display:flex;align-items:center;justify-content:center}
 .class-dialog .login .lg-wait{color:var(--primary)}
+.only-narrow{display:none}
+.wordmark{white-space:nowrap}
+@media (width<=760px){.only-wide{display:none}.only-narrow{display:inline}.header-actions{gap:6px}}
