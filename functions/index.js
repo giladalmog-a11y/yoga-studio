@@ -357,7 +357,8 @@ export const adminEditClass = onCall(async (req) => {
   return { updated, kept, promoted };
 });
 
-/** Studio admins, managed from the admin site's settings. Document id = phone in E.164. */
+/** Studio admins, managed from the admin site's settings. Document id = phone in E.164.
+ *  Senior admins (owner: true) are set only outside the site and can't be removed; admins added here are regular. */
 export const adminSetAdmin = onCall(async (req) => {
   await requireAdmin(req);
   const phone = toE164(req.data?.phone);
@@ -376,9 +377,13 @@ export const adminRemoveAdmin = onCall(async (req) => {
   if (!phone) fail('invalid-argument', 'מספר נייד לא תקין');
   // Never lock the studio out: no removing yourself, and never the last admin.
   if (phone === req.auth.token.phone_number) fail('failed-precondition', 'אי אפשר להסיר את עצמך');
+  const ref = db.doc(`admins/${phone}`);
+  const a = await ref.get();
+  if (!a.exists) return { ok: true };
+  if (a.data().owner === true) fail('failed-precondition', 'אי אפשר להסיר מנהלת ראשית');
   const all = await db.collection('admins').get();
   if (all.size <= 1) fail('failed-precondition', 'חייבת להישאר לפחות מנהלת אחת');
-  await db.doc(`admins/${phone}`).delete();
+  await ref.delete();
   return { ok: true };
 });
 

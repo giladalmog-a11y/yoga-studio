@@ -64,7 +64,7 @@ const admin = val('--admin');
 if (admin) {
   const p = e164(admin);
   if (!p) { console.error('Invalid admin phone', admin); process.exit(1); }
-  if (await createIfMissing(`admins/${p}`, { addedAt: Date.now() })) n++;
+  if (await createIfMissing(`admins/${p}`, { addedAt: Date.now(), owner: true })) n++;
   console.log('Admin phone:', p);
 }
 console.log(`Seeded ${n} documents in ${projectId}${flag('--emulator') ? ' (emulator)' : ''}.`);

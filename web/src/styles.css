@@ -222,3 +222,4 @@ header.band{border-bottom:1px solid var(--line);padding-block:28px}
 .admins-list li span{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
 .admins-list li small[dir=ltr]{color:var(--muted);flex-basis:100%}
 .admins-box #addAdmin{justify-self:start}
+.owner-tag{font-size:11px;font-weight:600;color:var(--pri);border:1px solid var(--pri);border-radius:999px;padding:1px 8px;line-height:1.5}

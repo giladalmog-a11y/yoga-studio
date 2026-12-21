@@ -384,9 +384,9 @@ function renderAdmins() {
   const me = auth.currentUser?.phoneNumber;
   const memberName = (p) => [...A.members.values()].find((m) => m.phone === p)?.name;
   const list = (A.admins || []).map((a) => ({ ...a, label: a.name || memberName(a.phone) || '' }))
-    .sort((a, b) => (a.phone === me ? -1 : b.phone === me ? 1 : a.label.localeCompare(b.label, 'he')));
-  $('adminsList').innerHTML = list.map((a) => `<li><span><b>${esc(a.label || 'ללא שם')}</b>${a.phone === me ? ' <small class="muted">(את)</small>' : ''}<small dir="ltr">${esc(toLocal(a.phone))}</small></span>
-    ${a.phone === me || list.length <= 1 ? '' : `<button type="button" class="ghost" data-rmadmin="${esc(a.phone)}">הסרה</button>`}</li>`).join('');
+    .sort((a, b) => (b.owner === true) - (a.owner === true) || (a.phone === me ? -1 : b.phone === me ? 1 : a.label.localeCompare(b.label, 'he')));
+  $('adminsList').innerHTML = list.map((a) => `<li><span><b>${esc(a.label || 'ללא שם')}</b>${a.phone === me ? ' <small class="muted">(את)</small>' : ''}${a.owner === true ? '<span class="owner-tag">ראשית</span>' : ''}<small dir="ltr">${esc(toLocal(a.phone))}</small></span>
+    ${a.owner === true || a.phone === me || list.length <= 1 ? '' : `<button type="button" class="ghost" data-rmadmin="${esc(a.phone)}">הסרה</button>`}</li>`).join('');
 }
 
 function addAdminForm() {
