@@ -4,6 +4,8 @@ dist/
 functions/.env
 functions/.env.*
 !functions/.env.example
+# Production settings: kept in the (private) repo so they can't be lost. No secrets in it, see the file's header.
+!functions/.env.yoga-d9bd8
 *.log
 .firebase/
 firebase-debug.log
