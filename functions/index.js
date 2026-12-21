@@ -195,7 +195,8 @@ export const saveProfile = onCall(async (req) => {
   return db.runTransaction(async (tx) => {
     const m = await tx.get(ref);
     if (m.exists) {
-      tx.update(ref, { name, email });
+      // Email only when the form sent one (the first-time form asks for the name alone).
+      tx.update(ref, req.data?.email === undefined ? { name } : { name, email });
       return { created: false };
     }
     const trial = Math.max(0, Number(st.trialCredits) || 0);

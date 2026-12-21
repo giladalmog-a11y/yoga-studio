@@ -367,7 +367,7 @@ function renderAccount() {
   box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>שלום, ${esc(firstName(m.name))}</h3>
     <div class="account-figs">${f1}${f2}<div><b>${upcoming}</b><span>שיעורים קרובים</span></div></div>
     <h4>השיעורים הקרובים שלי</h4><ul class="my-list">${items}</ul>
-    <div class="account-links">${admin}<button type="button" id="logout">יציאה</button></div></div>`;
+    <div class="account-links">${admin}<button type="button" id="editDetails">עדכון פרטים</button><button type="button" id="logout">יציאה</button></div></div>`;
 }
 
 function renderShop() {
@@ -502,7 +502,7 @@ function needLogin(pending) {
 function openProfile() {
   if (S.modal === 'profile') return;
   openModal('profile', `<form class="login" id="pfF" novalidate><h2>נעים להכיר</h2><p>כדי להירשם לשיעורים נצטרך את שמך המלא.</p>
-    <div class="grid2"><label>שם מלא<input id="pfName" autocomplete="name" required></label><label>מייל (לא חובה, לקבלות)<input id="pfMail" type="email" autocomplete="email" dir="ltr"></label></div>
+    <label>שם מלא<input id="pfName" autocomplete="name" required></label>
     <button class="pri" id="pfOk" type="submit">המשך</button><p class="msg" id="pfMsg"></p>
     <button class="link" type="button" id="logout">יציאה</button></form>`);
   $('pfF').addEventListener('submit', (e) => {
@@ -511,9 +511,29 @@ function openProfile() {
     if (ok.disabled) return;
     busy(ok, async () => {
       ok.classList.add('is-busy'); ok.innerHTML = '<span class="spin" aria-hidden="true"></span>שומרת…';
-      const r = await call('saveProfile', { name: $('pfName').value, email: $('pfMail').value }).finally(() => { ok.classList.remove('is-busy'); ok.textContent = 'המשך'; });
+      const r = await call('saveProfile', { name: $('pfName').value }).finally(() => { ok.classList.remove('is-busy'); ok.textContent = 'המשך'; });
       if (r.created && r.trialCredits) toast(`ברוכה הבאה! קיבלת ${r.trialCredits === 1 ? 'שיעור ניסיון' : r.trialCredits + ' שיעורי ניסיון'}`);
     }, $('pfMsg')).catch(() => {});
+  });
+}
+
+/** "עדכון פרטים" from the personal area: her name and, if she wants receipts by email, an email.
+ *  Also opened when a purchase needs a first and last name (Grow's invoice). */
+function openDetails(why = '') {
+  const m = S.member || {};
+  openModal('details', `<form class="login" id="dtF" novalidate><h2>עדכון פרטים</h2>${why ? `<p>${esc(why)}</p>` : ''}
+    <label>שם מלא<input id="dtName" autocomplete="name" required value="${esc(m.name || '')}"></label>
+    <label>מייל לקבלות (לא חובה)<input id="dtMail" type="email" autocomplete="email" dir="ltr" value="${esc(m.email || '')}"></label>
+    <button class="pri" id="dtOk" type="submit">שמירה</button><p class="msg" id="dtMsg"></p>
+    <button class="link" type="button" data-dismiss>ביטול</button></form>`);
+  $('dtF').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const ok = $('dtOk');
+    busy(ok, async () => {
+      ok.innerHTML = '<span class="spin" aria-hidden="true"></span>שומרת…';
+      await call('saveProfile', { name: $('dtName').value, email: $('dtMail').value }).finally(() => { ok.textContent = 'שמירה'; });
+      closeModal(); toast('הפרטים עודכנו');
+    }, $('dtMsg')).catch(() => {});
   });
 }
 
@@ -563,6 +583,7 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'loginBtn') { needLogin(null); return; }
   if (t.id === 'profileBtn') { openProfile(); return; }
+  if (t.id === 'editDetails') { openDetails(); return; }
   if (t.id === 'logout') { S.pending = null; S.profileDismissed = false; closeModal(); signOut(auth); return; }
   if (t.id === 'reload') { location.reload(); return; }
   if (t.id === 'todayBtn') { S.day = today(); render(); return; }
@@ -598,7 +619,7 @@ document.addEventListener('click', (e) => {
       t.innerHTML = label;
     }).catch((e) => {
       t.innerHTML = label; sessionStorage.removeItem('afterPay');
-      if (e?.details?.needsFullName) { closeModal(); openProfile(); }
+      if (e?.details?.needsFullName) { closeModal(); openDetails('לחשבונית צריך שם פרטי ושם משפחה.'); }
     });
   }
 });
