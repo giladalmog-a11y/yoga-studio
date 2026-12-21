@@ -161,7 +161,9 @@ function applyMine(docs) {
   const m = new Map(docs.map((d) => [d.id, { id: d.id, ...d.data() }])), now = Date.now();
   for (const [id, o] of S.overrides) {
     const cur = m.get(id);
-    if (o.until < now || cur?.status === o.status) { S.overrides.delete(id); continue; } // server caught up
+    if (o.until < now) { S.overrides.delete(id); continue; }
+    // Kept for the full 30s even once the server agrees: on the live site an older answer ("booked")
+    // can still arrive after a fresh one ("cancelled"), and the card flashed green each time.
     m.set(id, { ...(cur || o.doc), status: o.status });
   }
   S.mine = m;
