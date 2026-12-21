@@ -128,7 +128,6 @@ function needs(m) {
 }
 const balText = (m) => { const { mon, credits } = balance(m); return mon ? `מנוי${credits ? ` + ${credits} כניסות` : ''}` : `${credits} כניסות`; };
 const teacherOpts = (cur) => [...new Set([...(A.settings.teachers || []), cur].filter(Boolean))].map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('');
-const roomOpts = (cur) => [...new Set([...(A.settings.rooms || []), cur].filter(Boolean))].map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('');
 function occ(date, c) {
   const s = A.sessions.get(`${date}_${c.id}`);
   return { s, cap: s?.cap ?? c.cap, count: s?.count ?? 0, wait: s?.waitCount ?? 0, cancelled: !!s?.cancelled, teacher: s?.teacher ?? c.teacher };
@@ -164,7 +163,7 @@ function renderWeek() {
       list.map((c) => {
         const o = occ(date, c), full = o.count >= o.cap;
         return `<button class="cls st-${styleKey(c)}${o.cancelled ? ' x' : ''}" data-open="${date}|${esc(c.id)}"><span class="t">${rng(c.time, endT(c.time, c.dur))}</span><span class="n">${esc(c.name)}</span>
-          <span class="who">${esc(o.teacher)}${c.room ? ' · ' + esc(c.room) : ''}</span>${o.cancelled ? '<span class="occ"><em>בוטל</em></span>'
+          <span class="who">${esc(o.teacher)}</span>${o.cancelled ? '<span class="occ"><em>בוטל</em></span>'
           : `<span class="meter${full ? ' full' : ''}"><i style="width:${Math.min(100, (o.count / o.cap) * 100)}%"></i></span><span class="occ"><span>${o.count}/${o.cap}</span>${full ? `<em>מלא${o.wait ? ` · ${o.wait} בהמתנה` : ''}</em>` : `<span>${o.cap - o.count} מקומות</span>`}</span>`}</button>`;
       }).join('') || '<div class="empty">אין שיעורים</div>'}</div>`;
   }).join('');
@@ -253,7 +252,7 @@ function renderSettings() {
   if (document.activeElement?.closest('#setF')) return;
   const s = A.settings;
   $('sName').value = s.name || ''; $('sAddr').value = s.address || ''; $('sCancelH').value = s.cancelHours; $('sBookD').value = s.bookDays; $('sTrial').value = s.trialCredits;
-  $('sOnline').checked = s.onlinePayments === true; $('sTeach').value = (s.teachers || []).join(', '); $('sRooms').value = (s.rooms || []).join(', ');
+  $('sOnline').checked = s.onlinePayments === true; $('sTeach').value = (s.teachers || []).join(', ');
   $('custLink').innerHTML = `דף ההרשמה ללקוחות: <bdi dir="ltr">${esc(location.origin)}/</bdi>`;
 }
 
@@ -264,7 +263,7 @@ function openSession(date, classId) {
   A.dlg = { date, classId, sid: `${date}_${classId}` };
   A.dlgBookings = [];
   const o = occ(date, c);
-  openDialog(c.name, `יום ${DAYS[dow(date)]} ${fmt(date)} · ${rng(c.time, endT(c.time, c.dur))} · ${esc(o.teacher)}${c.room ? ' · ' + esc(c.room) : ''}`, `
+  openDialog(c.name, `יום ${DAYS[dow(date)]} ${fmt(date)} · ${rng(c.time, endT(c.time, c.dur))} · ${esc(o.teacher)}`, `
     <div id="dTop"></div>
     <div class="add"><select id="addSel" aria-label="בחירת מתאמנת"></select><button class="pri" id="addBtn">רישום</button></div>
     <label class="chk"><input type="checkbox" id="addFree">בלי לחייב כניסה (אורחת, פיצוי)</label>
@@ -279,8 +278,7 @@ function openSession(date, classId) {
         <h3>השיעור הקבוע (כל השבועות)</h3>
         <label>שם<input id="cName" value="${esc(c.name)}"></label>
         <div class="grid2"><label>שעה${timeSelect('cTime', c.time)}</label><label>משך (דקות)<input id="cDur" type="number" min="15" max="240" step="5" value="${esc(c.dur)}"></label>
-        <label>מקומות<input id="cCap" type="number" min="1" max="60" value="${esc(c.cap)}"></label><label>מורה<select id="cTeacher">${teacherOpts(c.teacher)}</select></label>
-        <label>אולם<select id="cRoom">${roomOpts(c.room)}</select></label></div>
+        <label>מקומות<input id="cCap" type="number" min="1" max="60" value="${esc(c.cap)}"></label><label>מורה<select id="cTeacher">${teacherOpts(c.teacher)}</select></label></div>
         ${descFields('c', c)}
         <div class="acts"><button class="pri" id="cSave">שמירת השיעור הקבוע</button><button class="danger" id="cRemove">הסרה ממערכת השעות</button></div>
         <p class="msg" id="eMsg"></p>
@@ -349,17 +347,15 @@ function classForm() {
     <label>שם השיעור<input id="nName" required placeholder="למשל ויניאסה ערב"></label>
     <div class="grid2"><label>יום<select id="nDay">${days}</select></label><label>שעה${timeSelect('nTime', '18:00')}</label>
     <label>משך (דקות)<input id="nDur" type="number" min="15" max="240" step="5" value="60"></label><label>מקומות<input id="nCap" type="number" min="1" max="60" value="14"></label>
-    <label>מורה<select id="nTeacher">${teacherOpts('')}</select></label><label>אולם<select id="nRoom">${roomOpts('')}</select></label></div>
+    <label>מורה<select id="nTeacher">${teacherOpts('')}</select></label></div>
     ${descFields('n')}
     <button class="pri" id="nOk" type="submit">הוספה למערכת השעות</button><p class="msg" id="nMsg"></p></form>`);
   $('ncF').addEventListener('submit', (e) => {
     e.preventDefault();
     busy($('nOk'), async () => {
-      const c = { name: $('nName').value.trim(), day: +$('nDay').value, time: $('nTime').value, dur: +$('nDur').value || 60, cap: +$('nCap').value || 14, teacher: $('nTeacher').value, room: $('nRoom').value, ...readDesc('n'), active: true };
+      const c = { name: $('nName').value.trim(), day: +$('nDay').value, time: $('nTime').value, dur: +$('nDur').value || 60, cap: +$('nCap').value || 14, teacher: $('nTeacher').value, ...readDesc('n'), active: true };
       if (!c.name) throw new Error('צריך שם לשיעור');
       if (!/^\d{2}:\d{2}$/.test(c.time)) throw new Error('שעה לא תקינה');
-      const clash = activeClasses().find((x) => x.day === c.day && x.room && x.room === c.room && x.time < endT(c.time, c.dur) && c.time < endT(x.time, x.dur));
-      if (clash) throw new Error(`ה${c.room} תפוס בזמן הזה (${clash.name} ${clash.time})`);
       await addDoc(collection(db, 'classes'), c);
       closeDialog(); toast(`${c.name} נוסף ליום ${DAYS[c.day]}`);
     }, $('nMsg')).catch(() => {});
@@ -448,7 +444,7 @@ $('setF').addEventListener('submit', (e) => {
     const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean);
     await setDoc(doc(db, 'settings/studio'), {
       name: $('sName').value.trim() || 'לילנבלום 8 יוגה', address: $('sAddr').value.trim().slice(0, 120), cancelHours: Math.max(0, +$('sCancelH').value || 0), bookDays: Math.max(1, +$('sBookD').value || 14),
-      trialCredits: Math.max(0, +$('sTrial').value || 0), onlinePayments: $('sOnline').checked, teachers: list($('sTeach').value), rooms: list($('sRooms').value),
+      trialCredits: Math.max(0, +$('sTrial').value || 0), onlinePayments: $('sOnline').checked, teachers: list($('sTeach').value),
     }, { merge: true });
     document.activeElement?.blur();
     toast('ההגדרות נשמרו');
@@ -527,7 +523,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'cSave') {
     const label = t.innerHTML;
     busy(t, async () => {
-      const d = { name: $('cName').value.trim(), time: $('cTime').value, dur: +$('cDur').value || 60, cap: +$('cCap').value, teacher: $('cTeacher').value, room: $('cRoom').value, ...readDesc('c') };
+      const d = { name: $('cName').value.trim(), time: $('cTime').value, dur: +$('cDur').value || 60, cap: +$('cCap').value, teacher: $('cTeacher').value, ...readDesc('c') };
       if (!d.name || !/^\d{2}:\d{2}$/.test(d.time)) throw new Error('צריך שם ושעה תקינה');
       t.innerHTML = '<span class="spin" aria-hidden="true"></span>שומרת…';
       const r = await call('adminEditClass', { classId, data: d });

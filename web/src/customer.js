@@ -429,7 +429,6 @@ function openClass(classId, d = S.day) {
       <span>${icon('clock')}יום ${DAYS[dow(d)]}, ${esc(dayMonth(d))} · ${esc(o.time)}–${endOf(o.time, o.dur)}</span>
       <span>${icon('users')}${esc(o.teacher)} · ${esc(o.dur)} דקות</span>
       <span>${icon('leaf')}${esc(levelOf(c))}</span>
-      ${o.room ? `<span>${icon('mapPin')}${esc(o.room)}</span>` : ''}
     </div>
     <div class="dialog-notice"><strong>${esc(f.title)}</strong><p>${esc(f.text)}</p></div>
     <div class="dialog-actions">${f.btn.replace('class="btn"', 'class="btn btn-pri"').replace('btn btn-cancel', 'btn')}${cal}<button type="button" class="btn" data-dismiss>חזרה למערכת</button></div>`);

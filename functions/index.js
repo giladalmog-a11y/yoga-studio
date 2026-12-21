@@ -201,7 +201,7 @@ export const ics = onRequest(async (req, res) => {
     'BEGIN:VEVENT', `UID:${date}-${classId}@${PUBLIC_HOST() || 'yoga'}`, `DTSTAMP:${stamp(Date.now())}`,
     `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`,
     `SUMMARY:${esc(`${s.name} · ${st.name}`)}`,
-    `DESCRIPTION:${esc([s.teacher && `מורה: ${s.teacher}`, s.room, url && `ביטול או שינוי: ${url}`].filter(Boolean).join('\n'))}`,
+    `DESCRIPTION:${esc([s.teacher && `מורה: ${s.teacher}`, url && `ביטול או שינוי: ${url}`].filter(Boolean).join('\n'))}`,
     st.address ? `LOCATION:${esc(st.address)}` : null, url ? `URL:${url}` : null,
     s.cancelled ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED',
     'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(s.name)}`, 'TRIGGER:-PT1H', 'END:VALARM',
