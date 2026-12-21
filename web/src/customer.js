@@ -229,7 +229,7 @@ function occurrence(date, c) {
 }
 const ready = () => !!(S.user && S.member && S.member.name);
 const lastDay = () => addDays(today(), S.settings.bookDays || 14);
-const classesOn = (d) => [...S.classes.values()].filter((c) => c.day === dow(d)).sort((a, b) => a.time.localeCompare(b.time));
+const classesOn = (d) => [...S.classes.values()].filter((c) => c.day === dow(d) && (!c.date || c.date === d)).sort((a, b) => a.time.localeCompare(b.time));
 function nextClassDay(from) {
   for (let d = from; d <= lastDay(); d = addDays(d, 1)) if (classesOn(d).length) return d;
   return null;

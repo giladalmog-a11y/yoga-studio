@@ -99,8 +99,10 @@ function weekStart() {
   return addDays(t, (d === 6 ? 1 : -d) + A.wk * 7);
 }
 const activeClasses = () => [...A.classes.values()].filter((c) => c.active !== false);
+/** Weekly classes run on their weekday; one-time classes (date set) only on that date. */
+const onDate = (c, d) => c.day === dow(d) && (!c.date || c.date === d);
 function weekDates() {
-  const ws = weekStart(), hasSat = activeClasses().some((c) => c.day === 6);
+  const ws = weekStart(), hasSat = activeClasses().some((c) => c.day === 6 && (!c.date || (c.date >= ws && c.date <= addDays(ws, 6))));
   return Array.from({ length: hasSat ? 7 : 6 }, (_, i) => addDays(ws, i));
 }
 function watchWeek() {
@@ -144,7 +146,7 @@ function renderAll() {
 
 function renderStats() {
   let n = 0, booked = 0, cap = 0;
-  for (const d of weekDates()) for (const c of activeClasses().filter((c) => c.day === dow(d))) {
+  for (const d of weekDates()) for (const c of activeClasses().filter((c) => onDate(c, d))) {
     const o = occ(d, c);
     if (o.cancelled) continue;
     n++; booked += o.count; cap += o.cap;
@@ -159,11 +161,11 @@ function renderWeek() {
   $('wkTitle').innerHTML = (A.wk === 0 ? 'השבוע · ' : 'שבוע ') + rng(fmt(ds[0]), fmt(ds[ds.length - 1]));
   if (!loaded) { $('week').innerHTML = '<p class="loading">טוען את מערכת השעות…</p>'; return; }
   $('week').innerHTML = ds.map((date) => {
-    const list = activeClasses().filter((c) => c.day === dow(date)).sort((a, b) => a.time.localeCompare(b.time));
+    const list = activeClasses().filter((c) => onDate(c, date)).sort((a, b) => a.time.localeCompare(b.time));
     return `<div class="day${date === t ? ' today' : ''}${date < t ? ' past' : ''}"><h3>${DAYS[dow(date)]}<small>${fmt(date)}${date === t ? ' · היום' : ''}</small></h3>${
       list.map((c) => {
         const o = occ(date, c), full = o.count >= o.cap;
-        return `<button class="cls st-${styleKey(c)}${o.cancelled ? ' x' : ''}" data-open="${date}|${esc(c.id)}"><span class="t">${rng(c.time, endT(c.time, c.dur))}</span><span class="n">${esc(c.name)}</span>
+        return `<button class="cls st-${styleKey(c)}${o.cancelled ? ' x' : ''}" data-open="${date}|${esc(c.id)}"><span class="t">${rng(c.time, endT(c.time, c.dur))}</span><span class="n">${esc(c.name)}${c.date ? ' <small class="once">חד פעמי</small>' : ''}</span>
           <span class="who">${esc(o.teacher)}</span>${o.cancelled ? '<span class="occ"><em>בוטל</em></span>'
           : `<span class="meter${full ? ' full' : ''}"><i style="width:${Math.min(100, (o.count / o.cap) * 100)}%"></i></span><span class="occ"><span>${o.count}/${o.cap}</span>${full ? `<em>מלא${o.wait ? ` · ${o.wait} בהמתנה` : ''}</em>` : `<span>${o.cap - o.count} מקומות</span>`}</span>`}</button>`;
       }).join('') || '<div class="empty">אין שיעורים</div>'}</div>`;
@@ -263,7 +265,7 @@ function openSession(date, classId) {
   if (!c) return;
   A.dlg = { date, classId, sid: `${date}_${classId}` };
   A.dlgBookings = [];
-  const o = occ(date, c);
+  const o = occ(date, c), once = !!c.date;
   openDialog(c.name, `יום ${DAYS[dow(date)]} ${fmt(date)} · ${rng(c.time, endT(c.time, c.dur))} · ${esc(o.teacher)}`, `
     <div id="dTop"></div>
     <div class="add"><select id="addSel" aria-label="בחירת מתאמנת"></select><button class="pri" id="addBtn">רישום</button></div>
@@ -272,16 +274,18 @@ function openSession(date, classId) {
     <div id="dLists"></div>
     <details><summary style="cursor:pointer;font-weight:700;min-height:32px">עריכה וביטול</summary>
       <div class="db" style="padding:12px 0 0">
-        <h3>רק בתאריך הזה</h3>
+        ${once ? `<div class="acts"><button class="danger" id="sCancel">ביטול השיעור</button></div>
+        <p class="msg" id="sMsg"></p>
+        <h3>פרטי השיעור (חד פעמי)</h3>` : `<h3>רק בתאריך הזה</h3>
         <div class="grid2"><label>מקומות<input id="sCap" type="number" min="1" max="60" value="${esc(o.cap)}"></label><label>מורה<select id="sTeacher">${teacherOpts(o.teacher)}</select></label></div>
         <div class="acts"><button id="sSave">שמירה לתאריך הזה</button><button class="danger" id="sCancel">ביטול השיעור בתאריך הזה</button></div>
         <p class="msg" id="sMsg"></p>
-        <h3>השיעור הקבוע (כל השבועות)</h3>
+        <h3>השיעור הקבוע (כל השבועות)</h3>`}
         <label>שם<input id="cName" value="${esc(c.name)}"></label>
         <div class="grid2"><label>שעה${timeSelect('cTime', c.time)}</label><label>משך (דקות)<input id="cDur" type="number" min="15" max="240" step="5" value="${esc(c.dur)}"></label>
         <label>מקומות<input id="cCap" type="number" min="1" max="60" value="${esc(c.cap)}"></label><label>מורה<select id="cTeacher">${teacherOpts(c.teacher)}</select></label></div>
         ${descFields('c', c)}
-        <div class="acts"><button class="pri" id="cSave">שמירת השיעור הקבוע</button><button class="danger" id="cRemove">הסרה ממערכת השעות</button></div>
+        <div class="acts">${once ? '<button class="pri" id="cSave">שמירה</button>' : '<button class="pri" id="cSave">שמירת השיעור הקבוע</button><button class="danger" id="cRemove">הסרה ממערכת השעות</button>'}</div>
         <p class="msg" id="eMsg"></p>
       </div>
     </details>`, () => { dlgUnsub?.(); dlgUnsub = null; A.dlg = null; });
@@ -344,21 +348,34 @@ function timeSelect(id, value) {
 
 function classForm() {
   const days = DAYS.map((d, i) => `<option value="${i}">${d}</option>`).join('');
+  const dates = Array.from({ length: 120 }, (_, i) => addDays(today(), i)).map((d) => `<option value="${d}">יום ${DAYS[dow(d)]} ${fmt(d)}</option>`).join('');
   openDialog('שיעור חדש', '', `<form id="ncF" class="db" style="padding:0" novalidate>
     <label>שם השיעור<input id="nName" required placeholder="למשל ויניאסה ערב"></label>
-    <div class="grid2"><label>יום<select id="nDay">${days}</select></label><label>שעה${timeSelect('nTime', '18:00')}</label>
+    <div class="seg" role="radiogroup" aria-label="סוג השיעור"><label><input type="radio" name="nKind" value="weekly" checked>שבועי קבוע</label><label><input type="radio" name="nKind" value="once">חד פעמי</label></div>
+    <div class="grid2"><label id="nDayL">יום<select id="nDay">${days}</select></label><label id="nDateL" hidden>תאריך<select id="nDate">${dates}</select></label><label>שעה${timeSelect('nTime', '18:00')}</label>
     <label>משך (דקות)<input id="nDur" type="number" min="15" max="240" step="5" value="60"></label><label>מקומות<input id="nCap" type="number" min="1" max="60" value="14"></label>
     <label>מורה<select id="nTeacher">${teacherOpts('')}</select></label></div>
     ${descFields('n')}
     <button class="pri" id="nOk" type="submit">הוספה למערכת השעות</button><p class="msg" id="nMsg"></p></form>`);
+  for (const r of document.querySelectorAll('input[name=nKind]')) r.addEventListener('change', () => {
+    const once = document.querySelector('input[name=nKind]:checked').value === 'once';
+    $('nDayL').hidden = once; $('nDateL').hidden = !once;
+    $('nOk').textContent = once ? 'הוספת השיעור' : 'הוספה למערכת השעות';
+  });
   $('ncF').addEventListener('submit', (e) => {
     e.preventDefault();
     busy($('nOk'), async () => {
-      const c = { name: $('nName').value.trim(), day: +$('nDay').value, time: $('nTime').value, dur: +$('nDur').value || 60, cap: +$('nCap').value || 14, teacher: $('nTeacher').value, ...readDesc('n'), active: true };
+      const once = document.querySelector('input[name=nKind]:checked').value === 'once';
+      const c = { name: $('nName').value.trim(), day: once ? dow($('nDate').value) : +$('nDay').value, ...(once ? { date: $('nDate').value } : {}), time: $('nTime').value, dur: +$('nDur').value || 60, cap: +$('nCap').value || 14, teacher: $('nTeacher').value, ...readDesc('n'), active: true };
       if (!c.name) throw new Error('צריך שם לשיעור');
       if (!/^\d{2}:\d{2}$/.test(c.time)) throw new Error('שעה לא תקינה');
+      if (once && studioEpoch(c.date, c.time) <= Date.now()) throw new Error('השעה הזו כבר עברה');
       await addDoc(collection(db, 'classes'), c);
-      closeDialog(); toast(`${c.name} נוסף ליום ${DAYS[c.day]}`);
+      if (once) { // show the week it's in
+        const t = today(), ws0 = addDays(t, dow(t) === 6 ? 1 : -dow(t));
+        A.wk = Math.floor((Date.parse(c.date) - Date.parse(ws0)) / (7 * 864e5)); watchWeek(); renderAll();
+      }
+      closeDialog(); toast(once ? `${c.name} נוסף ליום ${DAYS[c.day]} ${fmt(c.date)}` : `${c.name} נוסף ליום ${DAYS[c.day]}`);
     }, $('nMsg')).catch(() => {});
   });
 }

@@ -223,3 +223,11 @@ header.band{border-bottom:1px solid var(--line);padding-block:28px}
 .admins-list li small[dir=ltr]{color:var(--muted);flex-basis:100%}
 .admins-box #addAdmin{justify-self:start}
 .owner-tag{font-size:11px;font-weight:600;color:var(--pri);border:1px solid var(--pri);border-radius:999px;padding:1px 8px;line-height:1.5}
+
+/* New class: weekly or one-time */
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px;background:var(--bg)}
+.seg label{flex:1;display:flex;align-items:center;justify-content:center;min-height:38px;border-radius:6px;cursor:pointer;font-weight:600;font-size:14px}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label:has(input:checked){background:var(--pri);color:#fff}
+.seg label:has(input:focus-visible){outline:2px solid var(--pri);outline-offset:2px}
+.cls .n .once{font-size:10px;font-weight:600;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:0 6px;white-space:nowrap}

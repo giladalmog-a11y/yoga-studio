@@ -68,7 +68,8 @@ async function bookFor(uid, { classId, date }, { admin = false, free = false } =
     ]);
     if (!cls.exists || cls.data().active === false) fail('not-found', 'השיעור לא נמצא');
     const c = cls.data();
-    if (T.dayOfWeek(date) !== c.day) fail('invalid-argument', 'השיעור לא מתקיים ביום הזה');
+    // A one-time class (date set) happens only on its date; a weekly one on its weekday.
+    if (T.dayOfWeek(date) !== c.day || (c.date && c.date !== date)) fail('invalid-argument', 'השיעור לא מתקיים ביום הזה');
     const s = ses.exists ? { ...ses.data() } : newSession(c, classId, date);
     if (s.cancelled) fail('failed-precondition', 'השיעור הזה בוטל');
     const now = Date.now();
