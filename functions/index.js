@@ -481,6 +481,8 @@ export const createCheckout = onCall(async (req) => {
   const order = {
     uid, memberName: m.name, productId, product: productSnapshot(p), sum: p.price, status: 'pending',
     provider: provider().name, keyHash: sha(key), createdAt: Date.now(),
+    // Sandbox / local mock: shown as "בדיקה" in the admin and left out of the income figures.
+    test: provider().name === 'mock' || String(process.env.GROW_BASE_URL || '').includes('sandbox'),
   };
   await orderRef.set(order);
 
@@ -501,6 +503,12 @@ export const createCheckout = onCall(async (req) => {
     await orderRef.update({ status: 'failed', error: String(e.message).slice(0, 300) });
     fail('unavailable', 'לא הצלחנו לפתוח את דף התשלום. נסי שוב בעוד רגע.');
   }
+});
+
+/** What the admin's payments list shows: how she paid and the card company's approval number. */
+const PAY_METHODS = { 1: 'אשראי', 5: 'PayBox', 6: 'ביט', 13: 'Apple Pay', 14: 'Google Pay', 15: 'העברה בנקאית' };
+const payDetails = (r = {}) => ({
+  payMethod: PAY_METHODS[Number(r.transactionTypeId)] || '', asmachta: str(String(r.asmachta ?? ''), 20), cardSuffix: str(String(r.cardSuffix ?? ''), 4),
 });
 
 /** Server-to-server notification from the payment provider. Idempotent. */
@@ -536,7 +544,7 @@ export const paymentNotify = onRequest(async (req, res) => {
     const m = await tx.get(memRef);
     if (!m.exists) throw new Error('member missing for paid order ' + orderId);
     applyProduct(tx, memRef, m.data(), o.product);
-    tx.update(orderRef, { status: 'paid', paidAt: Date.now(), transactionId: n.transactionId || '' });
+    tx.update(orderRef, { status: 'paid', paidAt: Date.now(), transactionId: n.transactionId || '', ...payDetails(n.raw) });
     applied = true;
   });
   if (applied) {

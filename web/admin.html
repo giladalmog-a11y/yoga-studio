@@ -86,6 +86,17 @@
   </section>
 
   <section id="v-orders" hidden>
+    <div class="bar">
+      <div class="tools">
+        <select id="ordMonth" aria-label="חודש" style="width:auto"></select>
+        <div class="chips">
+          <button class="ghost" id="oAll" aria-pressed="true">הכל</button>
+          <button class="ghost" id="oPaid" aria-pressed="false">שולמו</button>
+          <button class="ghost" id="oBad" aria-pressed="false">לא הושלמו</button>
+        </div>
+      </div>
+      <button class="ghost" id="ordCsv">ייצוא לאקסל</button>
+    </div>
     <div class="kpis" id="kpis"></div>
     <div class="scroll">
       <table class="stack">

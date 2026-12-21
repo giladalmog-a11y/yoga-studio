@@ -8,7 +8,7 @@ import { $, esc, DAYS, today, addDays, dow, fmt, fmtFull, endT, rng, money, stud
 const A = {
   settings: { name: 'סטודיו יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1, teachers: [], rooms: [] },
   classes: new Map(), sessions: new Map(), members: new Map(), products: [], orders: [],
-  wk: 0, filt: 'all', dlg: null, dlgBookings: [],
+  wk: 0, filt: 'all', dlg: null, dlgBookings: [], ordMonth: '', ordFilt: 'all',
 };
 let subs = [], weekUnsub = null, dlgUnsub = null;
 const stop = () => { subs.forEach((u) => u()); subs = []; weekUnsub?.(); weekUnsub = null; };
@@ -137,7 +137,7 @@ function occ(date, c) {
 /* ---------------------------------------------------------------- render -- */
 // One failing part must not leave the others (the week grid above all) blank.
 function renderAll() {
-  for (const f of [renderStats, renderWeek, renderMembers, renderProducts, () => A.dlg && renderSessionLists()]) {
+  for (const f of [renderStats, renderWeek, renderMembers, renderProducts, renderOrders, () => A.dlg && renderSessionLists()]) {
     try { f(); } catch (e) { console.error(e); }
   }
 }
@@ -181,26 +181,72 @@ function renderMembers() {
       <td>${esc(balText(m))}</td><td>${mon ? fmtFull(m.unlimitedUntil) : fmtFull(m.creditsExpire)}</td>
       <td><div class="row"><button data-sell="${esc(m.id)}">מכירה</button><button class="ghost" data-edit="${esc(m.id)}">עריכה</button></div></td></tr>`;
   }).join('') || `<tr><td colspan="5" class="empty">${A.members.size ? 'לא נמצאו מתאמנות' : 'עוד אין מתאמנות. הן נוספות כשהן נרשמות באתר, או בכפתור "+ מתאמנת".'}</td></tr>`;
+  labelRows($('memBody'));
 }
 
 function renderProducts() {
   $('prodBody').innerHTML = A.products.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${p.type === 'monthly' ? 'מנוי' : 'כרטיסייה'}</td><td>${money(p.price)}</td>
     <td>${p.type === 'monthly' ? 'ללא הגבלה' : esc(p.credits)}</td><td>${esc(p.validDays)} יום</td><td><span class="tag ${p.active ? 'ok' : 'bad'}">${p.active ? 'מוצג' : 'מוסתר'}</span></td>
     <td><button class="ghost" data-prod="${esc(p.id)}">עריכה</button></td></tr>`).join('') || '<tr><td colspan="7" class="empty">אין מוצרים עדיין</td></tr>';
+  labelRows($('prodBody'));
 }
 
+/* Payments: income per month (test payments left out), what was bought and how, and what didn't go through. */
+const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+const monthName = (ym) => `${MONTHS[Number(ym.slice(5)) - 1]} ${ym.slice(0, 4)}`;
+const ordMonthOf = (o) => dateOfTs(o.paidAt || o.createdAt).slice(0, 7);
+const ordMethod = (o) => o.provider === 'manual' ? (o.method || 'בקופה') : `באתר${o.payMethod ? ' · ' + o.payMethod : ''}`;
+const ordProblem = (o) => o.status === 'failed' ? (/pageCode|userId|701/.test(o.error || '') ? 'תקלה בחיבור לחברת הסליקה' : 'טופס התשלום לא נפתח')
+  : o.status !== 'paid' && Date.now() - o.createdAt > 3600e3 ? 'נפתח טופס תשלום ולא שולם' : '';
+function ordersOfMonth() { return A.orders.filter((o) => ordMonthOf(o) === A.ordMonth); }
+
 function renderOrders() {
-  const t = today(), month = t.slice(0, 7);
-  const paid = A.orders.filter((o) => o.status === 'paid');
-  const thisMonth = paid.filter((o) => dateOfTs(o.paidAt || o.createdAt).startsWith(month));
-  const online = thisMonth.filter((o) => o.provider !== 'manual');
+  const cur = today().slice(0, 7);
+  const months = [...new Set([cur, ...A.orders.map(ordMonthOf)])].sort().reverse();
+  if (!months.includes(A.ordMonth)) A.ordMonth = cur;
+  $('ordMonth').innerHTML = months.map((m) => `<option value="${m}"${m === A.ordMonth ? ' selected' : ''}>${monthName(m)}</option>`).join('');
+  const inMonth = ordersOfMonth();
+  const paid = inMonth.filter((o) => o.status === 'paid' && !o.test);
+  const online = paid.filter((o) => o.provider !== 'manual');
   const sum = (l) => l.reduce((a, o) => a + (o.sum || 0), 0);
-  $('kpis').innerHTML = `<div><b>${money(sum(thisMonth))}</b><span>הכנסות החודש</span></div><div><b>${thisMonth.length}</b><span>מכירות החודש</span></div>
-    <div><b>${money(sum(online))}</b><span>מתוכן באתר</span></div><div><b>${money(sum(thisMonth) - sum(online))}</b><span>בקופה</span></div>`;
+  const isCur = A.ordMonth === cur;
+  $('kpis').innerHTML = `<div><b>${money(sum(paid))}</b><span>הכנסות ${isCur ? 'החודש' : 'בחודש'}</span></div><div><b>${paid.length}</b><span>מכירות</span></div>
+    <div><b>${money(sum(online))}</b><span>מתוכן באתר</span></div><div><b>${money(sum(paid) - sum(online))}</b><span>בקופה</span></div>`;
+  const rows = inMonth.filter((o) => A.ordFilt === 'all' || (A.ordFilt === 'paid' ? o.status === 'paid' : o.status !== 'paid'));
   const label = (o) => o.status === 'paid' ? '<span class="tag ok">שולם</span>' : o.status === 'failed' ? '<span class="tag bad">נכשל</span>'
     : Date.now() - o.createdAt > 3600e3 ? '<span class="tag">לא הושלם</span>' : '<span class="tag">ממתין</span>';
-  $('ordBody').innerHTML = A.orders.map((o) => `<tr><td>${fmtFull(dateOfTs(o.createdAt))} ${timeOfTs(o.createdAt)}</td><td>${esc(o.memberName)}</td><td>${esc(o.product?.name)}</td>
-    <td>${money(o.sum)}</td><td>${o.provider === 'manual' ? esc(o.method || 'בקופה') : 'אונליין'}</td><td>${label(o)}</td></tr>`).join('') || '<tr><td colspan="6" class="empty">עוד אין תשלומים</td></tr>';
+  const note = (o) => {
+    const bits = [];
+    if (o.test) bits.push('<span class="tag">בדיקה</span>');
+    if (o.status === 'paid' && o.asmachta) bits.push(`<small class="muted">אסמכתא ${esc(o.asmachta)}${o.cardSuffix ? ` · כרטיס ${esc(o.cardSuffix)}` : ''}</small>`);
+    const p = ordProblem(o); if (p) bits.push(`<small class="muted">${esc(p)}</small>`);
+    return bits.length ? '<br>' + bits.join(' ') : '';
+  };
+  $('ordBody').innerHTML = rows.map((o) => {
+    const ph = toLocal(A.members.get(o.uid)?.phone);
+    return `<tr><td>${fmtFull(dateOfTs(o.createdAt))} ${timeOfTs(o.createdAt)}</td><td><b>${esc(o.memberName)}</b>${ph ? `<br><small class="muted" dir="ltr">${esc(ph)}</small>` : ''}</td><td>${esc(o.product?.name)}</td>
+    <td>${money(o.sum)}</td><td>${esc(ordMethod(o))}</td><td>${label(o)}${note(o)}</td></tr>`;
+  }).join('') || `<tr><td colspan="6" class="empty">${inMonth.length ? 'אין תשלומים שמתאימים לסינון' : `אין תשלומים ב${monthName(A.ordMonth)}`}</td></tr>`;
+  labelRows($('ordBody'));
+}
+
+/** The month's paid sales as a CSV that Excel opens in Hebrew (for the accountant). */
+function exportOrders() {
+  const rows = ordersOfMonth().filter((o) => o.status === 'paid' && !o.test).sort((a, b) => (a.paidAt || a.createdAt) - (b.paidAt || b.createdAt));
+  if (!rows.length) { toast(`אין מכירות ב${monthName(A.ordMonth)}`); return; }
+  const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = [['תאריך', 'שעה', 'מתאמנת', 'טלפון', 'מוצר', 'סכום', 'אמצעי תשלום', 'אסמכתא']]
+    .concat(rows.map((o) => { const t = o.paidAt || o.createdAt; return [fmtFull(dateOfTs(t)), timeOfTs(t), o.memberName, toLocal(A.members.get(o.uid)?.phone), o.product?.name, o.sum, ordMethod(o), o.asmachta || '']; }));
+  const blob = new Blob(['\ufeff' + lines.map((l) => l.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = `מכירות-${A.ordMonth}.csv`; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/** On phones the tables stack into cards; each cell shows its column name (from the table head). */
+function labelRows(tbody) {
+  const heads = [...tbody.closest('table').querySelectorAll('thead th')].map((th) => th.textContent.trim());
+  tbody.querySelectorAll('tr').forEach((tr) => [...tr.children].forEach((td, i) => { if (heads[i] && !td.hasAttribute('colspan')) td.dataset.l = heads[i]; }));
 }
 
 function renderSettings() {
@@ -400,6 +446,7 @@ $('setF').addEventListener('submit', (e) => {
   }, $('setMsg')).catch(() => {});
 });
 $('q').addEventListener('input', renderMembers);
+$('ordMonth').addEventListener('change', (e) => { A.ordMonth = e.target.value; renderOrders(); });
 
 document.addEventListener('change', (e) => {
   const t = e.target;
@@ -412,6 +459,12 @@ document.addEventListener('click', (e) => {
   if (t.id === 'logout' || t.id === 'logout2') { signOut(auth); return; }
   if (t.dataset.open) { const [date, cid] = t.dataset.open.split('|'); openSession(date, cid); return; }
   if (t.id === 'prev' || t.id === 'next' || t.id === 'thisWk') { A.wk = t.id === 'thisWk' ? 0 : A.wk + (t.id === 'next' ? 1 : -1); watchWeek(); renderAll(); return; }
+  if (t.id === 'oAll' || t.id === 'oPaid' || t.id === 'oBad') {
+    A.ordFilt = { oAll: 'all', oPaid: 'paid', oBad: 'bad' }[t.id];
+    ['oAll', 'oPaid', 'oBad'].forEach((id) => $(id).setAttribute('aria-pressed', id === t.id));
+    renderOrders(); return;
+  }
+  if (t.id === 'ordCsv') { exportOrders(); return; }
   if (t.id === 'goWarn' || t.id === 'fWarn' || t.id === 'fAll') {
     A.filt = t.id === 'fAll' ? 'all' : 'warn';
     $('fAll').setAttribute('aria-pressed', A.filt === 'all'); $('fWarn').setAttribute('aria-pressed', A.filt === 'warn');

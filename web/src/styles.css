@@ -208,3 +208,7 @@ header.band{border-bottom:1px solid var(--line);padding-block:28px}
 .login .loading{display:flex;align-items:center;justify-content:center}
 .login .lg-wait{color:var(--pri)}
 #week>.loading{grid-column:1/-1;color:var(--muted);padding:30px 0;text-align:center}
+.muted{color:var(--muted)}
+#ordBody small{font-size:12px}
+#ordBody .tag{font-size:11px}
+@media (max-width:640px){.kpis{grid-template-columns:1fr 1fr}.kpis div{padding:12px 14px}.kpis b{font-size:22px}}
