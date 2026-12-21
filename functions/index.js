@@ -90,13 +90,14 @@ async function bookFor(uid, { classId, date }, { admin = false, free = false } =
       s.waitCount += 1;
       tx.set(sesRef, s);
       tx.set(bkRef, { ...base, status: 'wait', paidWith: null });
-      return { status: 'wait', position: s.waitCount };
+      return { status: 'wait', position: s.waitCount, credits: m.credits || 0 };
     }
     s.count += 1;
     if (ent === 'credit') tx.update(memRef, { credits: FieldValue.increment(-1) });
     tx.set(sesRef, s);
     tx.set(bkRef, { ...base, status: 'booked', paidWith: ent });
-    return { status: 'booked' };
+    // Her balance after this booking: the page shows it at once instead of waiting for (possibly stale) reads.
+    return { status: 'booked', credits: (m.credits || 0) - (ent === 'credit' ? 1 : 0) };
   });
 }
 
@@ -113,14 +114,15 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
     // so report success instead of an error.
     if (!['booked', 'wait'].includes(b.status)) return { refunded: false, late: false, promoted: null, already: true };
     const sesRef = db.doc(`sessions/${b.sessionId}`);
-    const [ses, st] = await Promise.all([tx.get(sesRef), settings(tx)]);
+    const [ses, st, own] = await Promise.all([tx.get(sesRef), settings(tx), tx.get(db.doc(`members/${b.uid}`))]);
     const s = ses.data();
+    const ownCredits = own.exists ? own.data().credits || 0 : 0;
     const now = Date.now();
 
     if (b.status === 'wait') {
       tx.update(sesRef, { waitCount: FieldValue.increment(-1) });
       tx.update(bkRef, { status: 'cancelled', cancelledAt: now, wasWaiting: true });
-      return { refunded: false, late: false, promoted: null };
+      return { refunded: false, late: false, promoted: null, credits: ownCredits };
     }
 
     if (!admin && s.startAt <= now) fail('failed-precondition', 'השיעור כבר התחיל, אי אפשר לבטל');
@@ -162,7 +164,7 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
       }
     }
     tx.update(sesRef, promoted ? { waitCount: FieldValue.increment(-1) } : { count: FieldValue.increment(-1) });
-    return { refunded: giveBack, late, promoted };
+    return { refunded: giveBack, late, promoted, credits: ownCredits + (giveBack ? 1 : 0) };
   });
 }
 

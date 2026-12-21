@@ -137,13 +137,13 @@ document.addEventListener('visibilitychange', async () => {
 /* ------------------------------------------------------------------ auth -- */
 onAuthStateChanged(auth, (user) => {
   stop();
-  S.authReady = true; S.loadErr = false; S.user = user; S.member = undefined; S.mine = new Map(); S.overrides = new Map(); S.isAdmin = false;
+  S.authReady = true; S.loadErr = false; S.user = user; S.member = undefined; S.mine = new Map(); S.overrides = new Map(); S.memberOv = null; S.isAdmin = false;
   if (user?.phoneNumber) {
     getDoc(doc(db, `admins/${user.phoneNumber}`)).then((s) => { if (auth.currentUser?.uid === user.uid) { S.isAdmin = s.exists(); render(); } }).catch(() => {});
   }
   render();
   if (!user) return;
-  subs.push(onSnapshot(doc(db, `members/${user.uid}`), (s) => { S.member = s.exists() ? s.data() : null; render(); }, (err) => { console.error(err); S.loadErr = true; render(); }));
+  subs.push(onSnapshot(doc(db, `members/${user.uid}`), (s) => { applyMember(s.exists() ? s.data() : null); render(); }, (err) => { console.error(err); S.loadErr = true; render(); }));
   subs.push(onSnapshot(myBookingsQuery(user.uid), (q) => {
     applyMine(q.docs);
     render();
@@ -168,7 +168,21 @@ function applyMine(docs) {
   }
   S.mine = m;
 }
-if (import.meta.env.DEV) Object.assign(window, { __S: S, __applyMine: (docs) => { applyMine(docs); render(); }, __remember: (...a) => { remember(...a); render(); } }); // tests only
+if (import.meta.env.DEV) Object.assign(window, { __S: S, __applyMine: (docs) => { applyMine(docs); render(); }, __remember: (...a) => { remember(...a); render(); }, __applyMember: (d) => { applyMember(d); render(); } }); // tests only
+
+/** Her balance, with the one the server reported after her last booking/cancel laid on top for 30s.
+ *  Reads of her member doc can arrive late and out of order on the live site (1, 0, 1…), and the
+ *  "הרשמה" button switched between green (has entries) and white (none) with each one. */
+function applyMember(data) {
+  const ov = S.memberOv;
+  if (ov && ov.until < Date.now()) S.memberOv = null;
+  S.member = data && S.memberOv ? { ...data, credits: S.memberOv.credits } : data;
+}
+function rememberCredits(credits) {
+  if (typeof credits !== 'number' || !S.member) return;
+  S.memberOv = { credits, until: Date.now() + 30_000 };
+  S.member = { ...S.member, credits };
+}
 
 function remember(id, status, doc) {
   S.overrides.set(id, { status, doc: { ...doc, id, status }, until: Date.now() + 30_000 });
@@ -189,7 +203,7 @@ function refreshMine({ member = false } = {}) {
     .then(([q, m]) => {
       if (S.user?.uid !== u.uid) return;
       applyMine(q.docs);
-      if (m?.exists()) S.member = m.data();
+      if (m?.exists()) applyMember(m.data());
       render();
     }).catch(() => {}).finally(() => { refreshing = null; });
   return refreshing;
@@ -619,6 +633,7 @@ async function doBook(c, d) {
     // Show the result now; the live listener confirms it a moment later.
     const id = `${d}_${c.id}_${S.user.uid}`;
     remember(id, r.status === 'wait' ? 'wait' : 'booked', { ...(S.mine.get(id) || {}), uid: S.user.uid, sessionId: `${d}_${c.id}`, classId: c.id, date: d, time: c.time, className: c.name });
+    rememberCredits(r.credits);
     toast(bookedMsg(r, c, d));
   } catch (e) {
     if (e.details?.needsPlan) openBuy({ classId: c.id, date: d }); else toast(e.message);
@@ -642,6 +657,7 @@ function doCancel(btn, bookingId, acceptLate = false) {
       }
       // Flip the card back to "הרשמה" now instead of waiting for the listener.
       remember(bookingId, 'cancelled', S.mine.get(bookingId) || {});
+      rememberCredits(r.credits);
       toast(b?.status === 'wait' ? 'יצאת מרשימת ההמתנה' : `ההרשמה ל${b?.className || 'שיעור'} בוטלה${r.refunded ? ' והכניסה הוחזרה' : r.late ? ' (ללא החזר כניסה)' : ''}`);
     } catch (e) {
       if (!e.details?.late) { setTimeout(() => refreshMine(), 2000); throw e; } // it may have gone through anyway

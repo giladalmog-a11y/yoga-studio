@@ -20,10 +20,8 @@ svg{flex-shrink:0}
 
 /* shadcn-style button and select */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;border-radius:calc(var(--radius) - 2px);font-size:14px;font-weight:500;height:36px;padding:0 16px;border:1px solid var(--input);background:var(--background);transition:background-color .15s,color .15s}
-.btn:hover{background:var(--accent)}
 .btn svg{width:16px;height:16px;pointer-events:none}
 .btn-pri{background:var(--primary);color:var(--primary-foreground);border-color:var(--primary)}
-.btn-pri:hover{background:oklch(43% .055 127/.9)}
 .sel{appearance:none;-webkit-appearance:none;display:flex;height:36px;width:100%;border:1px solid var(--input);border-radius:calc(var(--radius) - 2px);padding:0 12px 0 32px;font-size:14px;cursor:pointer;background:transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23555' stroke-opacity='.5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat left 10px center}
 
 /* ---- design CSS (verbatim) ---- */
@@ -35,9 +33,7 @@ svg{flex-shrink:0}
 .class-card.is-off{opacity:.6}
 .class-card{cursor:pointer}
 .class-action .btn{border-color:var(--primary);height:32px;color:var(--primary);box-shadow:none;border-radius:4px;padding:0 11px;font-size:9px;background:transparent}
-.class-action .btn:hover{background:var(--accent)}
 .class-action .btn.btn-pri{background:var(--primary);color:var(--primary-foreground)}
-.class-action .btn.btn-pri:hover{background:oklch(43% .055 127/.9)}
 .class-action .btn.btn-cancel{border-color:var(--border);color:var(--muted-foreground)}
 .class-action>span.state{color:var(--primary);font-weight:500}
 .class-action>span.full{color:var(--hatha)}
@@ -198,14 +194,12 @@ svg{flex-shrink:0}
 
 /* not booked: plain white card, outlined "הרשמה" */
 .class-action .btn[data-book]{border-color:var(--primary);color:var(--primary);background:var(--card)}
-.class-action .btn[data-book]:hover{background:var(--primary);color:var(--primary-foreground)}
 /* booked: green card, green edge, filled "נרשמת" badge, quiet cancel */
 .class-card.is-booked{background:oklch(93% .045 125);border-color:var(--primary);box-shadow:inset -5px 0 0 var(--primary),var(--soft-shadow)}
 .class-card.is-booked .class-time{border-inline-end-color:oklch(80% .05 125)}
 .class-card.is-booked .class-time strong,.class-card.is-booked h4{color:var(--primary)}
 .class-card.is-booked .class-action>span.state{display:inline-flex;margin-top:9px;background:var(--primary);color:var(--primary-foreground);border-radius:20px;padding:4px 11px;font-size:12px;font-weight:500}
 .class-card.is-booked .class-action .btn.btn-cancel{background:transparent;border-color:oklch(72% .04 125);color:var(--foreground)}
-.class-card.is-booked .class-action .btn.btn-cancel:hover{background:oklch(97% .02 30);border-color:var(--destructive);color:var(--destructive)}
 .my-list li{border-color:oklch(80% .05 125);background:oklch(96% .03 125)}
 
 @media (width<=760px){
@@ -249,3 +243,7 @@ svg{flex-shrink:0}
 .only-narrow{display:none}
 .wordmark{white-space:nowrap}
 @media (width<=760px){.only-wide{display:none}.only-narrow{display:inline}.header-actions{gap:6px}}
+
+/* Hover colors only where there is a real pointer. On phones the last tapped spot keeps :hover, so the
+ * "הרשמה" button that replaced "ביטול" under her finger turned green, again on every re-render. */
+@media (hover:hover){.btn:hover{background:var(--accent)}.btn-pri:hover{background:oklch(43% .055 127/.9)}.class-action .btn:hover{background:var(--accent)}.class-action .btn.btn-pri:hover{background:oklch(43% .055 127/.9)}.class-action .btn[data-book]:hover{background:var(--primary);color:var(--primary-foreground)}.class-card.is-booked .class-action .btn.btn-cancel:hover{background:oklch(97% .02 30);border-color:var(--destructive);color:var(--destructive)}}
