@@ -181,49 +181,6 @@ export const sendNotification = onDocumentCreated('notifications/{id}', async (e
   if (!r.ok && !r.skipped) console.error('SMS failed', event.params.id, r.error);
 });
 
-/**
- * GET /api/ics?d=YYYY-MM-DD&c=classId → a calendar event for that class occurrence, with a
- * reminder an hour before. Only public class details, so it needs no sign-in, and a plain
- * link works in every browser (including in-app ones that can't open generated files).
- */
-export const ics = onRequest(async (req, res) => {
-  const date = String(req.query.d || ''), classId = String(req.query.c || '');
-  if (!T.isDate(date) || !/^[\w-]{1,100}$/.test(classId)) { res.status(400).send('bad request'); return; }
-  const [cls, ses, st] = await Promise.all([db.doc(`classes/${classId}`).get(), db.doc(`sessions/${sessionId(date, classId)}`).get(), settings()]);
-  if (!cls.exists) { res.status(404).send('not found'); return; }
-  const s = ses.exists ? ses.data() : newSession(cls.data(), classId, date);
-  const start = s.startAt || T.studioEpoch(date, s.time), end = start + (s.dur || 60) * 60e3;
-  const stamp = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const esc = (v) => String(v || '').replace(/[\\;,]/g, (m) => '\\' + m).replace(/\r?\n/g, '\\n');
-  const url = process.env.PUBLIC_URL || '';
-  const lines = [
-    'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//lili8yoga//booking//HE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    'BEGIN:VEVENT', `UID:${date}-${classId}@${PUBLIC_HOST() || 'yoga'}`, `DTSTAMP:${stamp(Date.now())}`,
-    `DTSTART:${stamp(start)}`, `DTEND:${stamp(end)}`,
-    `SUMMARY:${esc(`${s.name} · ${st.name}`)}`,
-    `DESCRIPTION:${esc([s.teacher && `מורה: ${s.teacher}`, url && `ביטול או שינוי: ${url}`].filter(Boolean).join('\n'))}`,
-    st.address ? `LOCATION:${esc(st.address)}` : null, url ? `URL:${url}` : null,
-    s.cancelled ? 'STATUS:CANCELLED' : 'STATUS:CONFIRMED',
-    'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${esc(s.name)}`, 'TRIGGER:-PT1H', 'END:VALARM',
-    'END:VEVENT', 'END:VCALENDAR',
-  ].filter(Boolean);
-  res.set('Content-Type', 'text/calendar; charset=utf-8');
-  res.set('Content-Disposition', `inline; filename="yoga-${date}.ics"`);
-  res.set('Cache-Control', 'public, max-age=300');
-  // RFC 5545: lines over 75 bytes are folded; never split inside a UTF-8 character.
-  const fold = (line) => {
-    const out = []; let cur = '', bytes = 0;
-    for (const ch of line) {
-      const n = Buffer.byteLength(ch);
-      if (bytes + n > (out.length ? 74 : 75)) { out.push(cur); cur = ''; bytes = 0; }
-      cur += ch; bytes += n;
-    }
-    out.push(cur);
-    return out.join('\r\n ');
-  };
-  res.send(lines.map(fold).join('\r\n') + '\r\n');
-});
-
 /* ------------------------------------------------------- member callables -- */
 
 export const saveProfile = onCall(async (req) => {

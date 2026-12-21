@@ -362,26 +362,12 @@ function renderAccount() {
   const f1 = mon ? `<div><b>חודשי</b><span>עד ${fmt(m.unlimitedUntil)}</span></div>` : `<div class="${credits <= 1 || credExp ? 'low' : ''}"><b>${credExp ? 0 : credits}</b><span>כניסות נותרו</span></div>`;
   const f2 = mon ? `<div><b>${credits}</b><span>בכרטיסייה</span></div>` : `<div class="${credExp ? 'low' : ''}"><b>${fmt(m.creditsExpire)}</b><span>בתוקף עד</span></div>`;
   const items = list.map((b) => `<li><span><b>${esc(b.className)}</b><small>יום ${DAYS[dow(b.date)]} ${fmt(b.date)} · ${esc(b.time)}${b.status === 'wait' ? ' · ברשימת המתנה' : ''}</small></span>
-    <span class="acts">${b.status === 'booked' ? `<a class="btn" href="${esc(calLink(b))}" target="_blank" rel="noopener">${icon('calendar')} ליומן</a>` : ''}${S.inflight.has(b.id) ? WAIT_BTN : `<button type="button" class="btn" data-cancel="${esc(b.id)}">${b.status === 'wait' ? 'יציאה מההמתנה' : 'ביטול'}</button>`}</span></li>`).join('')
+    <span class="acts">${S.inflight.has(b.id) ? WAIT_BTN : `<button type="button" class="btn" data-cancel="${esc(b.id)}">${b.status === 'wait' ? 'יציאה מההמתנה' : 'ביטול'}</button>`}</span></li>`).join('')
     || '<li class="empty">עוד לא נרשמת לשיעורים.<br>בחרי יום ושיעור במערכת.</li>';
   box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>שלום, ${esc(firstName(m.name))}</h3>
     <div class="account-figs">${f1}${f2}<div><b>${upcoming}</b><span>שיעורים קרובים</span></div></div>
     <h4>השיעורים הקרובים שלי</h4><ul class="my-list">${items}</ul>
     <div class="account-links">${admin}<button type="button" id="logout">יציאה</button></div></div>`;
-}
-
-// Straight into the phone's own calendar, no extra choice to make: Android opens Google
-// Calendar; iPhone and computers get a calendar file, which the system offers to add.
-const isAndroid = /Android/i.test(navigator.userAgent);
-function calLink(b) {
-  const q = `d=${encodeURIComponent(b.date)}&c=${encodeURIComponent(b.classId)}`;
-  if (!isAndroid) return `/api/ics?${q}`;
-  const s = S.sessions.get(b.sessionId), c = S.classes.get(b.classId) || {};
-  const start = s?.startAt ?? studioEpoch(b.date, b.time), end = start + (s?.dur || c.dur || 60) * 60e3;
-  const g = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
-  const p = new URLSearchParams({ action: 'TEMPLATE', text: `${b.className} · ${S.settings.name || ''}`, dates: `${g(start)}/${g(end)}`,
-    details: `ביטול או שינוי: ${location.origin}`, ...(S.settings.address ? { location: S.settings.address } : {}) });
-  return `https://calendar.google.com/calendar/render?${p}`;
 }
 
 function renderShop() {
@@ -421,7 +407,6 @@ function openClass(classId, d = S.day) {
   const c = S.classes.get(classId);
   if (!c) return;
   const o = occurrence(d, c), f = offer(d, c, o), st = styleOf(c);
-  const cal = f.booked ? `<a class="btn" href="${esc(calLink(f.booked))}" target="_blank" rel="noopener">${icon('calendar')} ליומן</a>` : '';
   openModal('class', `<span class="style-tag style-${st}" style="justify-self:start;font-size:10px"><span></span>${esc(STYLES[st].label)}</span>
     <h2 class="dialog-title">${esc(o.name)}</h2>
     <p class="muted">${esc(descOf(c))}</p>
@@ -431,7 +416,7 @@ function openClass(classId, d = S.day) {
       <span>${icon('leaf')}${esc(levelOf(c))}</span>
     </div>
     <div class="dialog-notice"><strong>${esc(f.title)}</strong><p>${esc(f.text)}</p></div>
-    <div class="dialog-actions">${f.btn.replace('class="btn"', 'class="btn btn-pri"').replace('btn btn-cancel', 'btn')}${cal}<button type="button" class="btn" data-dismiss>חזרה למערכת</button></div>`);
+    <div class="dialog-actions">${f.btn.replace('class="btn"', 'class="btn btn-pri"').replace('btn btn-cancel', 'btn')}<button type="button" class="btn" data-dismiss>חזרה למערכת</button></div>`);
 }
 
 const INFO = {
