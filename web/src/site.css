@@ -414,3 +414,9 @@ footer>span:first-child{font-size:21px}
   .class-action .btn{height:44px;min-width:92px;padding:0 11px}
   .class-action .btn svg{display:none}
 }
+/* The days scroll sideways, seven at a time. The padding keeps the focus ring from being cut. */
+.day-strip{--g:7px;display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc((100% - 6*var(--g))/7);gap:var(--g);overflow-x:auto;
+  overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:3px;margin-inline:-3px;scroll-padding-inline:3px}
+.day-strip::-webkit-scrollbar{display:none}
+.day{scroll-snap-align:start}
+@media (width<=760px){.day-strip{--g:5px}}

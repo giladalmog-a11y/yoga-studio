@@ -167,6 +167,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   fonts. **The button stands alone at the side, centred, nothing above or below it** (Gilad, 2026-12-22). The style comes after the name
   and is hidden when the name already contains it (`.in-name`); a status (`.phone-state`) takes its place. Last block of `site.css`;
   desktop is unchanged. Check at 360px too.
+- The day strip scrolls sideways (Gilad, 2026-12-23): all open weeks in one row, seven days showing. The date label and arrows follow what
+  is in view; scrolling alone doesn't change the chosen day. `renderWeek` rewrites the strip only when it changed, or a live update cuts a swipe.
 - Header subtitle: "סטודיו ליוגה בהשראת איינגר".
 
 ## Open items (update as they change)

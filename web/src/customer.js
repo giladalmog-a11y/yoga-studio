@@ -289,20 +289,49 @@ function renderHeader() {
   $('headerAdmin').hidden = !S.isAdmin;
 }
 
+// The day strip holds every open week side by side and scrolls sideways; seven days show at a time.
+const firstDay = () => weekStart(today());
+const dayStep = () => { const d = $('days').children; return d.length > 1 ? Math.abs(d[1].offsetLeft - d[0].offsetLeft) : 0; };
+/** The first day now in view (scrollLeft is negative in RTL). */
+const shownFrom = () => { const s = dayStep(); return addDays(firstDay(), s ? Math.round(Math.abs($('days').scrollLeft) / s) : 0); };
+let goingTo = null; // where a running scroll will end, so quick taps on the arrows add up
+function scrollDays(d, smooth) {
+  goingTo = { d, until: Date.now() + 700 };
+  const n = Math.round((Date.parse(d) - Date.parse(firstDay())) / 864e5);
+  $('days').scrollTo({ left: -n * dayStep(), behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' });
+}
+function renderWeekLabel(from = shownFrom()) {
+  const to = addDays(from, 6);
+  const label = monthName(from) === monthName(to)
+    ? `${+from.slice(8)} – ${+to.slice(8)} ב${monthName(from)} ${to.slice(0, 4)}`
+    : `${dayMonth(from)} – ${dayMonth(to)} ${to.slice(0, 4)}`;
+  if ($('weekLabel').textContent !== label) $('weekLabel').textContent = label;
+  $('prevWeek').disabled = from <= firstDay();
+  $('nextWeek').disabled = addDays(weekStart(from), 7) > lastDay();
+}
+
+let stripDay = null, stripHtml = '';
 function renderWeek() {
-  const ws = weekStart(S.day), t = today(), last = lastDay();
-  const we = addDays(ws, 6);
-  $('weekLabel').textContent = monthName(ws) === monthName(we)
-    ? `${+ws.slice(8)} – ${+we.slice(8)} ב${monthName(ws)} ${we.slice(0, 4)}`
-    : `${dayMonth(ws)} – ${dayMonth(we)} ${we.slice(0, 4)}`;
-  $('prevWeek').disabled = ws <= weekStart(t);
-  $('nextWeek').disabled = addDays(ws, 7) > last;
+  const t = today(), last = lastDay(), first = firstDay();
+  const count = Math.round((Date.parse(weekStart(last)) - Date.parse(first)) / 864e5) + 7;
   const mineOn = (d) => [...S.mine.values()].some((b) => b.date === d && b.status === 'booked');
-  $('days').innerHTML = Array.from({ length: 7 }, (_, i) => addDays(ws, i)).map((d) => {
+  const html = Array.from({ length: count }, (_, i) => addDays(first, i)).map((d) => {
     const off = d < t || d > last, has = classesOn(d).length > 0;
     return `<button type="button" class="day${d === S.day ? ' selected' : ''}" data-day="${d}" aria-pressed="${d === S.day}" aria-label="יום ${DAYS[dow(d)]}, ${dayMonth(d)}"${off ? ' disabled' : ''}>
       <span>${d === t ? 'היום' : SHORT[dow(d)]}</span><strong>${+d.slice(8)}</strong><span class="day-dot${mineOn(d) ? ' mine' : has ? '' : ' none'}"></span></button>`;
   }).join('');
+  // Live updates re-render often: leave the strip alone while nothing in it changed, so a swipe isn't cut off.
+  if (html !== stripHtml) {
+    const at = $('days').scrollLeft;
+    $('days').innerHTML = stripHtml = html;
+    if ($('days').scrollLeft !== at) $('days').scrollTo({ left: at, behavior: 'instant' });
+  }
+  if (S.day !== stripDay) {
+    const from = shownFrom();
+    if (S.day < from || S.day > addDays(from, 6)) { scrollDays(weekStart(S.day), stripDay !== null); }
+    stripDay = S.day;
+  }
+  renderWeekLabel();
 }
 
 function renderFilters() {
@@ -598,6 +627,10 @@ async function runPending() {
 $('fStyle').addEventListener('change', (e) => { S.fStyle = e.target.value; render(); });
 $('fTeacher').addEventListener('change', (e) => { S.fTeacher = e.target.value; render(); });
 
+$('days').addEventListener('scroll', () => renderWeekLabel(), { passive: true });
+$('days').addEventListener('pointerdown', () => { goingTo = null; });
+addEventListener('resize', () => renderWeekLabel());
+
 document.addEventListener('click', (e) => {
   if (e.target.matches('[data-back]')) { closeModal(); render(); return; }
   const t = e.target.closest('button, [data-card]');
@@ -619,12 +652,12 @@ document.addEventListener('click', (e) => {
   if (t.id === 'editDetails') { openDetails(); return; }
   if (t.id === 'logout') { S.pending = null; S.profileDismissed = false; closeModal(); signOut(auth); return; }
   if (t.id === 'reload') { location.reload(); return; }
-  if (t.id === 'todayBtn') { S.day = today(); render(); return; }
+  if (t.id === 'todayBtn') { S.day = today(); render(); scrollDays(firstDay(), true); return; }
   if (t.id === 'prevWeek' || t.id === 'nextWeek') {
-    const ws = addDays(weekStart(S.day), t.id === 'nextWeek' ? 7 : -7);
+    const from = goingTo && Date.now() < goingTo.until ? goingTo.d : shownFrom(), ws = t.id === 'nextWeek' ? addDays(weekStart(from), 7) : weekStart(addDays(from, -1));
     S.day = nextClassDay(ws < today() ? today() : ws) || (ws < today() ? today() : ws);
     if (S.day > lastDay()) S.day = lastDay();
-    render(); return;
+    render(); scrollDays(weekStart(S.day), true); return;
   }
   if (t.dataset.day) { S.day = t.dataset.day; render(); return; }
   if (t.dataset.clear !== undefined) { S.fStyle = 'all'; S.fTeacher = 'all'; render(); return; }
