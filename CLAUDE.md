@@ -180,7 +180,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      `notify()` in `functions/index.js` queues each one in the same transaction as the action; nothing is sent about a class that
      already started, or when she leaves a waitlist herself.
    - **Nothing is live.** Each template is sent only if its name is in `WHATSAPP_TEMPLATES` (`functions/.env.yoga-d9bd8`, empty now).
-     `welcome` was submitted to Meta on 2026-12-22 (PENDING). The other seven wait for Gilad's approval of the texts.
+     `welcome` was submitted to Meta on 2026-12-22 as UTILITY; the same evening **Meta moved it to MARKETING**, still PENDING. The other seven wait for Gilad's approval of the texts.
      Status, and submitting what is missing: `npx firebase functions:secrets:access D360_API_KEY@2 --project prod | node scripts/wa-templates.mjs [submit]`.
      An approved text can't just be edited in the file: Meta has to approve the change. If Meta moves one to MARKETING, tell
      Gilad before switching it on (it costs more).
