@@ -45,7 +45,6 @@ const dayMonth = (d) => new Intl.DateTimeFormat('he-IL', { day: 'numeric', month
 const monthName = (d) => new Intl.DateTimeFormat('he-IL', { month: 'long', timeZone: 'UTC' }).format(utc(d));
 const endOf = (time, dur) => { const [h, m] = time.split(':').map(Number), t = h * 60 + m + (+dur || 60); return `${String(Math.floor(t / 60) % 24).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`; };
 const period = (time) => { const h = +time.slice(0, 2); return h < 12 ? 'בוקר' : h < 17 ? 'צהריים' : 'ערב'; };
-const initials = (name = '') => { const p = name.trim().split(/\s+/); return p.length > 1 ? p[0][0] + p[1][0] : p[0].slice(0, 2); };
 const weekStart = (d) => addDays(d, -dow(d));
 const firstName = (n = '') => n.split(' ')[0];
 
@@ -342,7 +341,7 @@ function renderClasses() {
     return `<article class="class-card${f.booked ? ' is-booked' : ''}${o.cancelled ? ' is-off' : ''}" data-card="${esc(c.id)}" tabindex="0" aria-label="${esc(o.name)}, ${esc(o.time)}">
       <div class="class-time"><strong>${esc(o.time)}</strong><span>${endOf(o.time, o.dur)}</span><span class="time-period">${period(o.time)}</span></div>
       <div class="class-info style-${st}"><span class="style-tag"><span></span>${esc(STYLES[st].label)}</span><h4>${esc(o.name)}</h4>
-        <div class="class-meta"><span class="teacher-avatar">${esc(initials(o.teacher))}</span><span>${esc(o.teacher)}</span><span class="meta-divider">·</span><span>${icon('clock', 11)}${esc(o.dur)} דק׳</span></div>
+        <div class="class-meta">${o.teacher ? `<span>${esc(o.teacher)}</span><span class="meta-divider">·</span>` : ''}<span>${icon('clock', 11)}${esc(o.dur)} דק׳</span></div>
         <span class="level">${esc(levelOf(c))}</span></div>
       <div class="class-action">${f.btn}${f.state}</div>
       ${f.why ? `<p class="class-why">${esc(f.why)}</p>` : ''}</article>`;
