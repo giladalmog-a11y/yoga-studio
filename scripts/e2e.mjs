@@ -3,6 +3,7 @@
 // Covers booking, waitlist promotion, late cancellation, payment notification
 // security (wrong key, wrong sum, replay) and Firestore rules.
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
@@ -46,7 +47,7 @@ ok((await member(A.uid)).name === 'אביב אלף', 'profile saved');
 ok((await rejects(call(A, 'saveProfile', { name: 'אחת' })))?.status === 'INVALID_ARGUMENT', 'single-word name rejected');
 
 console.log('WhatsApp welcome');
-// Stands in for 360dialog (functions/.env.local: WHATSAPP_PROVIDER=360dialog, D360_BASE_URL=http://127.0.0.1:5999).
+// Stands in for 360dialog (functions/.env.local: WHATSAPP_TEMPLATES with every template, D360_BASE_URL=http://127.0.0.1:5999).
 const waSent = [];
 const wa = createServer((req, res) => {
   let b = ''; req.on('data', (c) => { b += c; }).on('end', () => {
@@ -64,7 +65,16 @@ ok(w0?.template?.name === 'welcome' && w0.template.language.code === 'he' && w0.
 await call(N, 'saveProfile', { name: 'נועה אחרת' });
 await new Promise((r) => setTimeout(r, 1500));
 ok(waSent.filter((m) => m.to === newPhone.slice(1)).length === 1, 'changing the name sends nothing more');
-wa.close();
+
+/** Waits for a template to reach a phone (n-th time), and returns its parameters. */
+async function waTo(phone, template, n = 1) {
+  for (let i = 0; i < 40; i++) {
+    const hits = waSent.filter((m) => m.to === phone.slice(1) && m.template.name === template);
+    if (hits.length >= n) return hits[n - 1].template.components[0].parameters.map((p) => p.text);
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return null;
+}
 
 console.log('Admin desk sale');
 for (const u of [A, B, C]) await db.doc(`members/${u.uid}`).update({ credits: 0, creditsExpire: null, unlimitedUntil: null });
@@ -97,12 +107,13 @@ ok(r.refunded && r.promoted === 'בת בית', 'A cancels early: refunded, B pro
 }
 ok((await member(A.uid)).credits === 5 && (await member(B.uid)).credits === 4, 'credits: A refunded, B charged on promotion');
 {
-  const nq = await db.collection('notifications').where('uid', '==', B.uid).get();
-  const n = nq.docs.map((d) => d.data()).find((x) => x.bookingId === `${sid}_${B.uid}`);
-  ok(n && n.type === 'waitlist-promoted' && n.phone === phones.b && n.text.includes('התפנה מקום'), 'promotion queues an SMS', JSON.stringify(n));
-  await new Promise((r) => setTimeout(r, 1500));
-  const st = (await db.collection('notifications').doc(nq.docs.find((d) => d.data().bookingId === `${sid}_${B.uid}`).id).get()).data().status;
-  ok(st === 'skipped', 'SMS trigger ran (no provider locally → skipped)', st);
+  const when = `יום ${['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'][dow(date)]} ${+date.slice(8)}.${+date.slice(5, 7)} בשעה 10:00`;
+  const [bk, wl, cx, pr, buy] = await Promise.all([waTo(phones.a, 'class_booked'), waTo(phones.b, 'waitlist_joined'), waTo(phones.a, 'booking_cancelled'), waTo(phones.b, 'waitlist_promoted'), waTo(phones.a, 'purchase_received')]);
+  ok(bk?.[0] === 'אביב' && bk[1] === 'בדיקה' && bk[2] === when && +bk[3] > 0, 'WhatsApp: booking confirmed', JSON.stringify(bk));
+  ok(wl?.[2] === when, 'WhatsApp: on the waitlist', JSON.stringify(wl));
+  ok(cx?.[3] === 'חזרה לכרטיסייה שלך', 'WhatsApp: cancelled, entry returned', JSON.stringify(cx));
+  ok(pr?.[0] === 'בת' && pr[2] === when, 'WhatsApp: moved in from the waitlist', JSON.stringify(pr));
+  ok(buy?.length === 4 && /^\d+\.\d+\.\d\d$/.test(buy[3]), 'WhatsApp: purchase received', JSON.stringify(buy));
 }
 s = await session(sid);
 ok(s.count === 1 && s.waitCount === 1, 'session counts after promotion', JSON.stringify(s));
@@ -123,6 +134,7 @@ console.log('Late cancellation');
     ok(e?.details?.late === true, 'late cancel asks for confirmation');
     const before = (await member(A.uid)).credits;
     const lr = await call(A, 'cancel', { bookingId: bid, acceptLate: true });
+    ok((await waTo(phones.a, 'booking_cancelled', 2))?.[3].startsWith('לא חזרה'), 'WhatsApp: late cancel says the entry was not returned');
     ok(lr.late && !lr.refunded && (await member(A.uid)).credits === before, 'confirmed late cancel: no refund');
     await call(C, 'book', { classId: lid, date: ld });
     const lc = await call(C, 'cancel', { bookingId: `${ld}_${lid}_${C.uid}` });
@@ -163,6 +175,8 @@ console.log('Admin edits seats');
   const r2 = await call(admin, 'adminEditClass', { classId: c3, data: { name: 'קיבולת', time: '11:30', dur: 60, cap: 1, teacher: 'יעל', room: '' } });
   const s4 = await session(s3);
   ok((await db.doc(`classes/${c3}`).get()).data().cap === 1 && s4.cap === 2 && s4.teacher === 'יעל' && s4.time === '11:30' && r2.kept === 1, 'weekly edit reaches booked dates, keeps seats >= bookings', JSON.stringify(r2));
+  const tc = await Promise.all([phones.a, phones.b].map((p) => waTo(p, 'class_time_changed')));
+  ok(tc.every((x) => x?.[2].endsWith('11:30')), 'WhatsApp: new time sent to those registered', JSON.stringify(tc));
   const r3 = await call(admin, 'adminEditClass', { classId: c3, data: { name: 'קיבולת', time: '11:30', dur: 60, cap: 8, teacher: 'יעל', room: '' } });
   ok((await session(s3)).cap === 8 && r3.updated === 1, 'weekly seat increase reaches booked dates');
   ok((await rejects(call(A, 'adminEditClass', { classId: c3, data: { name: 'x', time: '10:00', cap: 5 } })))?.status === 'PERMISSION_DENIED', 'members cannot edit classes');
@@ -175,6 +189,7 @@ await call(B, 'book', { classId: cid2, date: d2 });
 const bBefore = (await member(B.uid)).credits;
 const cs = await call(admin, 'adminCancelSession', { classId: cid2, date: d2 });
 ok(cs.refunded === 1 && (await member(B.uid)).credits === bBefore + 1, 'cancelled occurrence refunds entries');
+ok((await waTo(phones.b, 'class_called_off'))?.[1] === 'יבוטל', 'WhatsApp: studio cancelled the class');
 ok((await rejects(call(A, 'book', { classId: cid2, date: d2 })))?.status === 'FAILED_PRECONDITION', 'cannot book a cancelled occurrence');
 
 console.log('Admin cancels a one-time class');
@@ -203,6 +218,17 @@ ok((await notify(key, { status: '1', processId: pid, sum: 320 })).status === 200
 ok((await notify(key, { status: '1', processId: pid, sum: 320 })).status === 200, 'replay accepted (idempotent)');
 ok((await member(A.uid)).credits === credits0 + 5, 'credited exactly once', `${credits0} -> ${(await member(A.uid)).credits}`);
 ok((await db.doc(`orders/${order}`).get()).data().status === 'paid', 'order marked paid');
+
+console.log('WhatsApp templates');
+{
+  await waTo(phones.a, 'purchase_received', 2);
+  await new Promise((r) => setTimeout(r, 1500));
+  const vars = Object.fromEntries(JSON.parse(readFileSync(new URL('../docs/whatsapp-templates.json', import.meta.url))).map((t) => [t.name, new Set(t.text.match(/\{\{\d\}\}/g)).size]));
+  const bad = waSent.filter((m) => vars[m.template.name] !== m.template.components[0].parameters.length);
+  ok(!bad.length && Object.keys(vars).every((n) => waSent.some((m) => m.template.name === n)), 'every template was sent, with the number of values its text has', JSON.stringify(bad.slice(0, 2)));
+  ok(waSent.filter((m) => m.to === phones.a.slice(1) && m.template.name === 'purchase_received').length === 2, 'a repeated payment notice sends one message');
+  wa.close();
+}
 
 console.log('Firestore rules');
 const rest = (user, method, path, body) => fetch(`${FS}/${path}`, { method, headers: { authorization: `Bearer ${user.token}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });

@@ -260,9 +260,9 @@ function offer(d, c, o = occurrence(d, c)) {
   };
   if (b?.status === 'wait') return {
     btn: cancelBtn('יציאה מההמתנה'), state: '<span class="state">ברשימת ההמתנה</span>',
-    title: 'את ברשימת ההמתנה', text: 'אם יתפנה מקום תירשמי אוטומטית ותקבלי SMS.',
+    title: 'את ברשימת ההמתנה', text: 'אם יתפנה מקום תירשמי אוטומטית ותקבלי הודעת וואטסאפ.',
   };
-  if (left <= 0) return { btn: book('להמתנה'), state: '<span class="full">השיעור מלא</span>', title: 'השיעור מלא', text: 'אפשר להיכנס לרשימת ההמתנה. אם יתפנה מקום תירשמי אוטומטית ותקבלי SMS.' };
+  if (left <= 0) return { btn: book('להמתנה'), state: '<span class="full">השיעור מלא</span>', title: 'השיעור מלא', text: 'אפשר להיכנס לרשימת ההמתנה. אם יתפנה מקום תירשמי אוטומטית ותקבלי הודעת וואטסאפ.' };
   const trial = +S.settings.trialCredits || 0;
   const text = !S.user ? `בלחיצה על הרשמה נבקש מספר נייד לאימות.${trial ? ' בפעם הראשונה מחכה לך שיעור ניסיון.' : ''}`
     : !entitlement(m, d) ? 'אין לך כרטיסייה בתוקף לתאריך הזה. בלחיצה על הרשמה אפשר לבחור כרטיסייה.'
@@ -394,7 +394,7 @@ function renderShop() {
 
 function renderPolicy() {
   const h = esc(S.settings.cancelHours);
-  $('policy').innerHTML = `<strong>מדיניות ביטולים</strong><p>ביטול עד ${h} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, הראשונה ברשימת ההמתנה נרשמת אוטומטית ומקבלת SMS. מי שנכנסה מרשימת ההמתנה פחות מ-${h} שעות לפני השיעור יכולה לבטל בלי לאבד כניסה.</p>`;
+  $('policy').innerHTML = `<strong>מדיניות ביטולים</strong><p>ביטול עד ${h} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, הראשונה ברשימת ההמתנה נרשמת אוטומטית ומקבלת הודעת וואטסאפ. מי שנכנסה מרשימת ההמתנה פחות מ-${h} שעות לפני השיעור יכולה לבטל בלי לאבד כניסה.</p>`;
 }
 
 /* ---------------------------------------------------------------- dialog -- */
@@ -533,7 +533,7 @@ function needLogin(pending) {
 
 function openProfile() {
   if (S.modal === 'profile') return;
-  openModal('profile', `<form class="login" id="pfF" novalidate><h2>נעים להכיר</h2><p>כדי להירשם לשיעורים נצטרך את שמך המלא. נשלח לך הודעת ברוכה הבאה בוואטסאפ.</p>
+  openModal('profile', `<form class="login" id="pfF" novalidate><h2>נעים להכיר</h2><p>כדי להירשם לשיעורים נצטרך את שמך המלא. עדכונים על ההרשמות שלך יגיעו בוואטסאפ.</p>
     <label>שם מלא<input id="pfName" autocomplete="name" required></label>
     <button class="pri" id="pfOk" type="submit">המשך</button><p class="msg" id="pfMsg"></p>
     <button class="link" type="button" id="logout">יציאה</button></form>`);
@@ -570,7 +570,7 @@ function openDetails(why = '') {
 }
 
 const bookedMsg = (r, c, d) => (r.status === 'wait'
-  ? `נכנסת לרשימת ההמתנה ל${c.name}. אם יתפנה מקום תירשמי אוטומטית ותקבלי SMS`
+  ? `נכנסת לרשימת ההמתנה ל${c.name}. אם יתפנה מקום תירשמי אוטומטית ותקבלי הודעת וואטסאפ`
   : `נרשמת ל${c.name}, יום ${DAYS[dow(d)]} ב-${c.time}`);
 
 async function runPending() {

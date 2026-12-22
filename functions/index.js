@@ -95,12 +95,14 @@ async function bookFor(uid, { classId, date }, { admin = false, free = false } =
       s.waitCount += 1;
       tx.set(sesRef, s);
       tx.set(bkRef, { ...base, status: 'wait', paidWith: null });
+      if (s.startAt > now) notify(tx, 'waitlist_joined', uid, m, [s.name, whenOf(s)], { bookingId: bkRef.id });
       return { status: 'wait', position: s.waitCount, credits: m.credits || 0 };
     }
     s.count += 1;
     if (ent === 'credit') tx.update(memRef, { credits: FieldValue.increment(-1) });
     tx.set(sesRef, s);
     tx.set(bkRef, { ...base, status: 'booked', paidWith: ent });
+    if (s.startAt > now) notify(tx, 'class_booked', uid, m, [s.name, whenOf(s), st.cancelHours], { bookingId: bkRef.id });
     // Her balance after this booking: the page shows it at once instead of waiting for (possibly stale) reads.
     return { status: 'booked', credits: (m.credits || 0) - (ent === 'credit' ? 1 : 0) };
   });
@@ -147,6 +149,11 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
 
     tx.update(bkRef, { status: 'cancelled', cancelledAt: now, late, refunded: giveBack, cancelledBy: admin ? 'admin' : 'member' });
     if (giveBack) tx.update(db.doc(`members/${b.uid}`), { credits: FieldValue.increment(1) });
+    if (s.startAt > now && own.exists) {
+      const entry = giveBack ? 'חזרה לכרטיסייה שלך' : b.paidWith !== 'credit' ? 'אין שינוי בחשבון שלך'
+        : late ? `לא חזרה, כי הביטול היה פחות מ-${st.cancelHours} שעות לפני השיעור` : 'לא חזרה לכרטיסייה';
+      notify(tx, 'booking_cancelled', b.uid, own.data(), [s.name, whenOf(s), entry], { bookingId });
+    }
 
     let promoted = null;
     if (s.startAt > now) {
@@ -157,14 +164,7 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
         tx.update(w.ref, { status: 'booked', paidWith: ent, promotedAt: now });
         if (ent === 'credit') tx.update(mems[i].ref, { credits: FieldValue.increment(-1) });
         promoted = w.data().memberName;
-        const phone = mems[i].data().phone;
-        if (phone) {
-          const when = `יום ${DAYS_HE[T.dayOfWeek(s.date)]} ${+s.date.slice(8, 10)}.${+s.date.slice(5, 7)} ב-${s.time}`;
-          tx.set(db.collection('notifications').doc(), {
-            type: 'waitlist-promoted', uid: w.data().uid, phone, bookingId: w.id, createdAt: now, status: 'pending',
-            text: `${st.name}: התפנה מקום! נרשמת מרשימת ההמתנה ל${s.name}, ${when}. אם לא תוכלי להגיע אפשר לבטל באתר: ${PUBLIC_HOST()}`,
-          });
-        }
+        notify(tx, 'waitlist_promoted', w.data().uid, mems[i].data(), [s.name, whenOf(s)], { bookingId: w.id });
         break;
       }
     }
@@ -174,7 +174,20 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
 }
 
 const DAYS_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
-const PUBLIC_HOST = () => (process.env.PUBLIC_URL || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
+/** 'יום רביעי 24.12 בשעה 18:00' */
+const whenOf = (s) => `יום ${DAYS_HE[T.dayOfWeek(s.date)]} ${+s.date.slice(8, 10)}.${+s.date.slice(5, 7)} בשעה ${s.time}`;
+const dayOf = (d) => `${+d.slice(8, 10)}.${+d.slice(5, 7)}.${d.slice(2, 4)}`;
+
+/** Queues a WhatsApp message in the same transaction as the action it reports: both happen or neither.
+ *  The first parameter of every template is her first name. Call it after the transaction's reads. */
+function notify(tx, template, uid, m, params, { id, ...extra } = {}) {
+  if (!m?.phone) return;
+  const col = db.collection('notifications');
+  tx.set(id ? col.doc(id) : col.doc(), {
+    type: template, template, uid, phone: m.phone, params: [String(m.name || '').trim().split(/\s+/)[0], ...params.map(String)],
+    ...extra, createdAt: Date.now(), status: 'pending',
+  });
+}
 
 /** Sends the message for each notification doc (WhatsApp if it names a template, else SMS) and records the outcome on it. */
 export const sendNotification = onDocumentCreated({ document: 'notifications/{id}', secrets: [D360_API_KEY] }, async (event) => {
@@ -210,11 +223,7 @@ export const saveProfile = onCall(async (req) => {
       unlimitedUntil: null, trialGiven: trial > 0, createdAt: Date.now(),
     });
     // Welcome on WhatsApp, once per person: the profile is created only once.
-    if (phone) {
-      tx.set(db.doc(`notifications/welcome_${uid}`), {
-        type: 'welcome', uid, phone, template: 'welcome', params: [name.split(/\s+/)[0]], createdAt: Date.now(), status: 'pending',
-      });
-    }
+    notify(tx, 'welcome', uid, { name, phone }, [], { id: `welcome_${uid}` });
     return { created: true, trialCredits: trial };
   });
 });
@@ -256,14 +265,16 @@ export const adminCancelSession = onCall(async (req) => {
     // is how members learn of it (also on a second cancel, when their bookings are already 'cancelled by session').
     const removed = !!cls.data().date && !list.length && !all.docs.some((d) => d.data().cancelledBy === 'session');
     const now = Date.now();
+    const mems = await Promise.all(list.map((d) => tx.get(db.doc(`members/${d.data().uid}`))));
+    const s = ses.exists ? ses.data() : newSession(cls.data(), classId, date);
     let refunded = 0;
-    for (const d of list) {
+    for (const [i, d] of list.entries()) {
       const b = d.data();
       const back = b.status === 'booked' && b.paidWith === 'credit';
       if (back) { tx.update(db.doc(`members/${b.uid}`), { credits: FieldValue.increment(1) }); refunded++; }
       tx.update(d.ref, { status: 'cancelled', cancelledAt: now, refunded: back, cancelledBy: 'session' });
+      if (s.startAt > now) notify(tx, 'class_called_off', b.uid, mems[i].data(), [s.name, whenOf(s)], { bookingId: d.id });
     }
-    const s = ses.exists ? ses.data() : newSession(cls.data(), classId, date);
     tx.set(sesRef, { ...s, cancelled: true, count: 0, waitCount: 0 });
     if (removed) tx.update(clsRef, { active: false });
     return { affected: list.length, refunded, removed };
@@ -272,8 +283,8 @@ export const adminCancelSession = onCall(async (req) => {
 
 /** Seats opened up (capacity raised): move people in from the waitlist, in order, while they can pay.
  *  All reads first (transaction rule), then writes. Returns the names promoted. */
-async function fillFromWaitlist(tx, sid, s, slots, st, now) {
-  if (slots <= 0 || !s.waitCount || s.startAt <= now) return { names: [], writes: () => {} };
+async function fillFromWaitlist(tx, sid, s, slots, now) {
+  if (slots <= 0 || !s.waitCount || s.startAt <= now) return { names: [], ids: [], writes: () => {} };
   const waitQ = await tx.get(db.collection('bookings').where('sessionId', '==', sid)
     .where('status', '==', 'wait').orderBy('createdAt').limit(20));
   const mems = await Promise.all(waitQ.docs.map((d) => tx.get(db.doc(`members/${d.data().uid}`))));
@@ -284,18 +295,12 @@ async function fillFromWaitlist(tx, sid, s, slots, st, now) {
   }
   return {
     names: picks.map((p) => p.w.data().memberName),
+    ids: picks.map((p) => p.w.id),
     writes: () => {
       for (const { w, m, ent } of picks) {
         tx.update(w.ref, { status: 'booked', paidWith: ent, promotedAt: now });
         if (ent === 'credit') tx.update(m.ref, { credits: FieldValue.increment(-1) });
-        const phone = m.data().phone;
-        if (phone) {
-          const when = `יום ${DAYS_HE[T.dayOfWeek(s.date)]} ${+s.date.slice(8, 10)}.${+s.date.slice(5, 7)} ב-${s.time}`;
-          tx.set(db.collection('notifications').doc(), {
-            type: 'waitlist-promoted', uid: w.data().uid, phone, bookingId: w.id, createdAt: now, status: 'pending',
-            text: `${st.name}: התפנה מקום! נרשמת מרשימת ההמתנה ל${s.name}, ${when}. אם לא תוכלי להגיע אפשר לבטל באתר: ${PUBLIC_HOST()}`,
-          });
-        }
+        notify(tx, 'waitlist_promoted', w.data().uid, m.data(), [s.name, whenOf(s)], { bookingId: w.id });
       }
     },
   };
@@ -314,13 +319,13 @@ export const adminEditSession = onCall(async (req) => {
   if (!cls.exists) fail('not-found', 'השיעור לא נמצא');
   const sid = sessionId(date, classId), sesRef = db.doc(`sessions/${sid}`);
   return db.runTransaction(async (tx) => {
-    const [ses, st] = await Promise.all([tx.get(sesRef), settings(tx)]);
+    const ses = await tx.get(sesRef);
     const s = ses.exists ? ses.data() : newSession(cls.data(), classId, date);
     if (s.cancelled) fail('failed-precondition', 'השיעור בתאריך הזה בוטל');
     const cap = newCap ?? s.cap;
     if (cap < s.count) fail('failed-precondition', `כבר רשומות ${s.count}. אי אפשר להוריד את מספר המקומות מתחת לזה; אפשר לבטל הרשמות קודם.`);
     const now = Date.now();
-    const fill = await fillFromWaitlist(tx, sid, s, cap - s.count, st, now);
+    const fill = await fillFromWaitlist(tx, sid, s, cap - s.count, now);
     fill.writes();
     const n = fill.names.length;
     tx.set(sesRef, { ...s, cap, teacher: teacher || s.teacher, count: s.count + n, waitCount: s.waitCount - n });
@@ -354,13 +359,18 @@ export const adminEditClass = onCall(async (req) => {
   for (const f of future.docs) {
     if (f.data().cancelled || f.data().startAt <= now) continue;
     await db.runTransaction(async (tx) => {
-      const [ses, st] = await Promise.all([tx.get(f.ref), settings(tx)]);
-      const s = ses.data();
+      const s = (await tx.get(f.ref)).data();
       if (s.cancelled || s.startAt <= now) return;
       const cap = Math.max(upd.cap, s.count);
       if (cap > upd.cap) kept++;
-      const fill = await fillFromWaitlist(tx, f.id, s, cap - s.count, st, now);
+      const next = { ...s, name, time };
+      const fill = await fillFromWaitlist(tx, f.id, next, cap - s.count, now);
+      // A new time: tell everyone registered or waiting, except those moved in just now (their message has the new time).
+      const told = s.time === time || T.studioEpoch(s.date, time) <= now ? [] : (await tx.get(db.collection('bookings').where('sessionId', '==', f.id))).docs
+        .filter((d) => ['booked', 'wait'].includes(d.data().status) && !fill.ids.includes(d.id));
+      const mems = await Promise.all(told.map((d) => tx.get(db.doc(`members/${d.data().uid}`))));
       fill.writes();
+      told.forEach((d, i) => notify(tx, 'class_time_changed', d.data().uid, mems[i].data(), [name, whenOf(next)], { bookingId: d.id }));
       const n = fill.names.length;
       promoted.push(...fill.names);
       tx.update(f.ref, {
@@ -422,18 +432,19 @@ export const adminAddMember = onCall(async (req) => {
 /* --------------------------------------------------------------- payments -- */
 
 /** Adds a product's entries or membership days to a member document (inside a transaction). */
+/** Adds the product to her balance. Returns the date it is valid until. */
 function applyProduct(tx, memRef, m, product) {
   const today = T.studioToday();
   if (product.type === 'monthly') {
     const from = m.unlimitedUntil && m.unlimitedUntil >= today ? T.addDays(m.unlimitedUntil, 1) : today;
-    tx.update(memRef, { unlimitedUntil: T.addDays(from, product.validDays - 1) });
-  } else {
-    const exp = T.addDays(today, product.validDays);
-    tx.update(memRef, {
-      credits: FieldValue.increment(product.credits),
-      creditsExpire: m.creditsExpire && m.creditsExpire > exp ? m.creditsExpire : exp,
-    });
+    const until = T.addDays(from, product.validDays - 1);
+    tx.update(memRef, { unlimitedUntil: until });
+    return until;
   }
+  const exp = T.addDays(today, product.validDays);
+  const creditsExpire = m.creditsExpire && m.creditsExpire > exp ? m.creditsExpire : exp;
+  tx.update(memRef, { credits: FieldValue.increment(product.credits), creditsExpire });
+  return creditsExpire;
 }
 
 function productSnapshot(p) {
@@ -453,7 +464,8 @@ export const adminGrant = onCall(async (req) => {
   await db.runTransaction(async (tx) => {
     const m = await tx.get(memRef);
     if (!m.exists) fail('not-found', 'המתאמנת לא נמצאה');
-    applyProduct(tx, memRef, m.data(), p);
+    const until = applyProduct(tx, memRef, m.data(), p);
+    notify(tx, 'purchase_received', uid, m.data(), [p.name, p.price, dayOf(until)], { orderId: orderRef.id });
     tx.set(orderRef, {
       uid, memberName: m.data().name, productId, product: productSnapshot(p), sum: p.price, status: 'paid',
       provider: 'manual', method: str(method, 30) || 'בקופה', createdAt: Date.now(), paidAt: Date.now(), by: req.auth.token.phone_number,
@@ -550,7 +562,8 @@ export const paymentNotify = onRequest(async (req, res) => {
     const memRef = db.doc(`members/${o.uid}`);
     const m = await tx.get(memRef);
     if (!m.exists) throw new Error('member missing for paid order ' + orderId);
-    applyProduct(tx, memRef, m.data(), o.product);
+    const until = applyProduct(tx, memRef, m.data(), o.product);
+    notify(tx, 'purchase_received', o.uid, m.data(), [o.product.name, o.sum, dayOf(until)], { orderId });
     tx.update(orderRef, { status: 'paid', paidAt: Date.now(), transactionId: n.transactionId || '', ...payDetails(n.raw) });
     applied = true;
   });

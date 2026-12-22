@@ -43,12 +43,12 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `functions/index.js` | All server functions (booking, cancel, admin actions, payments, notifications) |
 | `functions/payments.js` | Grow (Meshulam) integration: createPaymentProcess, notify parsing, approveTransaction |
 | `functions/sms.js` | Waitlist SMS (InforU supported; `SMS_PROVIDER=none` now) |
-| `functions/whatsapp.js` | WhatsApp templates through 360dialog (`WHATSAPP_PROVIDER=none` now) |
+| `functions/whatsapp.js` | WhatsApp templates through 360dialog (`WHATSAPP_TEMPLATES` empty now) |
 | `functions/time.js`, `functions/phone.js` | Studio time zone (Asia/Jerusalem) helpers, E.164 phone helpers |
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (60 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (68 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -75,11 +75,11 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 60 passed
+node scripts/e2e.mjs                                  # must stay 68 passed
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
-`WHATSAPP_PROVIDER=360dialog`, `D360_BASE_URL=http://127.0.0.1:5999`. `functions/.secret.local`: `D360_API_KEY=local-test`.
+`WHATSAPP_TEMPLATES=` all eight names, `D360_BASE_URL=http://127.0.0.1:5999`. `functions/.secret.local`: `D360_API_KEY=local-test`.
 
 SMS codes in the emulator: `curl http://127.0.0.1:9099/emulator/v1/projects/demo-yoga/verificationCodes`.
 
@@ -166,7 +166,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    `onlinePayments` has been **on for everyone since 2026-12-22, still on the sandbox**. Gilad knows and chose to leave it: anyone
    with the test card gets real entries for free, and Bit / Apple Pay / Google Pay may charge real money. Don't send the
    site to customers before production.
-3. **SMS provider**: not chosen yet (only the waitlist SMS uses it; sign-in codes go through Firebase). `sms.js` supports
+3. **SMS provider**: probably not needed: every message now goes by WhatsApp and sign-in codes go through Firebase. `sms.js` supports
    InforU; Global SMS or TextMe are cheaper options that need a small adapter. The token goes to Secret Manager.
 4. **Domain lili8.yoga** (bought 2026-12-21): after Grow is live, make it the main address. It must cover the Grow notify
    URL (keep `lili8yoga.com/api/paymentNotify` serving without a redirect, or give Grow the new one), Apple Pay
@@ -174,22 +174,27 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 5. **WhatsApp**. The studio's own number, 050-2405854 (eSIM in Gilad's phone, account opened 2026-12-22), works both in the
    WhatsApp Business app (Shira answers there) and through the API ("coexistence"), via **360dialog** (€49 a month). Connected and
    checked 2026-12-22: the app still works and the API key is accepted.
-   - **Scope (Gilad, 2026-12-22): only a welcome message at the first sign-up. No bot.** He stopped the Claude agent; don't build it,
-     or the other automatic messages (booking, cancellation, waitlist, purchase), unless he asks.
-   - Built, **not live yet**: `saveProfile` creates `notifications/welcome_{uid}` with the first name, and `sendNotification` sends
-     the template `welcome` (`functions/whatsapp.js`). Members added by an admin don't get it. The sign-up popup and the
-     privacy section mention WhatsApp.
-     Template `welcome` (`he`, UTILITY, one variable: first name) **submitted 2026-12-22 with Gilad's approval, status PENDING**.
-     Check with `GET /message_templates`; if Meta moved it to MARKETING, tell Gilad before switching on (it costs more).
-     **To go live:** Meta approves → `WHATSAPP_PROVIDER=360dialog` in `functions/.env.yoga-d9bd8` → deploy
-     hosting and `saveProfile`, `sendNotification` → one real sign-up as a test.
+   - **Scope (Gilad, 2026-12-22): automatic messages only. No bot**: he stopped the Claude agent; don't build it unless he asks.
+   - Eight templates, texts in `docs/whatsapp-templates.json` (Hebrew, UTILITY): `welcome`, `class_booked`, `booking_cancelled`,
+     `waitlist_joined`, `waitlist_promoted`, `class_called_off` (by the studio), `class_time_changed`, `purchase_received` (site or desk).
+     `notify()` in `functions/index.js` queues each one in the same transaction as the action; nothing is sent about a class that
+     already started, or when she leaves a waitlist herself.
+   - **Nothing is live.** Each template is sent only if its name is in `WHATSAPP_TEMPLATES` (`functions/.env.yoga-d9bd8`, empty now).
+     `welcome` was submitted to Meta on 2026-12-22 (PENDING). The other seven wait for Gilad's approval of the texts.
+     Status, and submitting what is missing: `npx firebase functions:secrets:access D360_API_KEY@2 --project prod | node scripts/wa-templates.mjs [submit]`.
+     An approved text can't just be edited in the file: Meta has to approve the change. If Meta moves one to MARKETING, tell
+     Gilad before switching it on (it costs more).
+     **To go live:** add the approved names to `WHATSAPP_TEMPLATES` → deploy hosting and all functions → test with a real sign-up.
+     The site's texts (sign-up popup, waitlist, policy box, privacy) already say WhatsApp in git, so don't deploy hosting before
+     `waitlist_promoted` is on.
+   - Suggested to Gilad, not built: a reminder the evening before a class, and "your card is about to expire".
    - API facts (docs.360dialog.com): `https://waba-v2.360dialog.io`, header `D360-API-KEY`. The key is the secret `D360_API_KEY`
      (version 2; version 1 is junk; it ends with a newline, so trim it); a new key in the Hub revokes it. No webhook is set.
      New numbers: 250 people a day. An empty balance returns 403 `insufficient_balance`.
    - Open the app at least every 13 days and never uninstall it, or the connection drops.
    - Marketing messages would need opt-in and opt-out.
-6. **Wrong text on the site**: the "מדיניות ביטולים" box (`renderPolicy`) says someone moved in from the waitlist gets an SMS, but
-   `SMS_PROVIDER=none`, so nobody is told. Offered to Gilad: replace with "כדאי לבדוק באזור האישי" until WhatsApp works. No answer yet.
+6. **Wrong text on the live site**: it says someone moved in from the waitlist gets an SMS, but nobody is told. Fixed in git to say
+   WhatsApp; goes live with item 5.
 7. **Contact phone** on the site (footer in `web/index.html`; `web/terms.html`, including its WhatsApp cancellation link) is the
    studio's WhatsApp Business number, 050-2405854, since 2026-12-22. Someone must watch it: cancellation requests arrive there.
 8. **Leftovers**: test classes on the live timetable (`גד`, `גדדגגד`, `נסיון`) are Gilad's to remove. A 70 ₪ Bit payment from testing
