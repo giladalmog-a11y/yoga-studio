@@ -127,6 +127,20 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 4. **Domain lili8.yoga** (bought 2026-12-21): after Grow is live, make it the main address. It must cover the Grow notify
    URL (keep `lili8yoga.com/api/paymentNotify` serving without a redirect, or give Grow the new one), Apple Pay
    verification for the new domain, Firebase Auth authorized domains, and `PUBLIC_URL`.
+5. **WhatsApp** (planned with Gilad 2026-12-22, nothing built). A **new number**, not Shira's, used both in the WhatsApp
+   Business app (Shira answers customers there) and through the API ("coexistence").
+   - Phase 1: automatic messages: welcome, booking confirmation with what to bring, cancellation, waitlist entry, moved in
+     from the waitlist, purchase. Proposed by Claude, not confirmed: a message when the studio cancels a class.
+   - Phase 2: our own Claude agent on our functions: answers questions, books and cancels by phone number under the same
+     rules as the site, hands over to Shira. Not Instinct or Muse: those are customers' personal assistants.
+   - Phase 3: proactive nudges to regulars who haven't booked. Marketing messages: need opt-in and opt-out.
+   - Coexistence needs a Meta partner (Solution Partner or Tech Provider), so a provider is required. Leading
+     candidate: Telnyx ($0.004 per message on top of Meta's fees, no monthly minimum). Fallback: 360dialog (€49 a month).
+     Before choosing, get written confirmation that coexistence works for an Israeli number bought elsewhere; no page says so.
+   - The number must be active in the Business app first (360dialog: at least 7 days, 30 recommended) and opened at least
+     every 13 days. Don't connect it to an Instagram account, Facebook Page, Meta Business Suite inbox or Business AI, and
+     don't enable marketing messages in the app, before onboarding. WhatsApp for Windows is not supported.
+   - This probably replaces the SMS provider (item 3).
 
 ## Backups
 
