@@ -176,12 +176,13 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      active in the Business app, and numbers not bought from them are accepted. Israel isn't mentioned either way, so Gilad is asking
      them (https://telnyx.com/contact-us). Start from "Add Account" with coexistence ticked, not "Add Number"; needs admin access to a
      Meta business portfolio and app 2.24.17+. Don't deregister the number from the app.
-   - **Provider: 360dialog** (Gilad says he connected everything on 2026-12-22; still to confirm: the channel is active, and the
-     Business app still works on the phone, i.e. it was connected with "Yes, Business App"). Telnyx gave only a generic answer.
+   - **Provider: 360dialog** (Gilad says he connected everything on 2026-12-22; the API key is accepted, no templates or webhook
+     yet; still to confirm: the Business app still works on the phone). Telnyx gave only a generic answer.
      Facts from docs.360dialog.com: `POST https://waba-v2.360dialog.io/messages`, header `D360-API-KEY`; templates via the Hub or
      `POST /message_templates`; webhook via `POST /v1/configs/webhook` with custom headers (use one as the secret; no signature is
      documented), answer 200 within 5 s. App messages arrive as `smb_message_echoes`. The key is shown once and a new key revokes
-     the old one: Gilad stores it with `functions:secrets:set D360_API_KEY`. New numbers: 250 people a day. Open the app at
+     the old one: it is in Secret Manager as `D360_API_KEY` (version 2 works, checked
+     2026-12-22; version 1 is junk; trim the value, it ends with a newline). New numbers: 250 people a day. Open the app at
      least every 13 days and never uninstall it, or the connection drops. An empty balance returns 403 `insufficient_balance`.
      When it goes live: add 360dialog and Meta to the privacy section of `web/terms.html`, and tell customers at sign-up that
      they'll get WhatsApp messages.
