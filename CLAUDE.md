@@ -50,7 +50,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (85 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (87 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -66,7 +66,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   site (Gilad and Shira). Admins added from the settings page are regular and removable.
 - `orders/{id}`: purchases (`provider` grow | manual, `status`, `test`, `payDetails`). `products/{id}`: price list.
 - `settings/studio`: name, address, cancelHours, bookDays, trialCredits, onlinePayments, teachers.
-- `bot/config`: the assistant's `{on, info}`. `chats/{+972…}`: `{pausedUntil, needsReply, needsReplyText, …}` with `messages/{id}` (server only,
+- `bot/config`: the assistant's `{on, info, alerts}`. `chats/{+972…}`: `{pausedUntil, needsReply, needsReplyText, …}` with `messages/{id}` (server only,
   deleted after 30 days by TTL on `expireAt`). `botUsage/{date}`: daily limits.
 - `notifications/{id}`: triggers a message: WhatsApp when it has `template`, else SMS.
 
@@ -79,11 +79,11 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 85 passed
+node scripts/e2e.mjs                                  # must stay 87 passed
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
-`WHATSAPP_TEMPLATES=` all nine names, `D360_BASE_URL=http://127.0.0.1:5999`,
+`WHATSAPP_TEMPLATES=` all ten names, `D360_BASE_URL=http://127.0.0.1:5999`,
 `ANTHROPIC_BASE_URL=http://127.0.0.1:5999`, `BOT_DEBOUNCE_MS=1200`. `functions/.secret.local`: `D360_API_KEY=local-test`,
 `ANTHROPIC_API_KEY=local-claude`, `WA_WEBHOOK_TOKEN=local-hook`.
 
@@ -229,7 +229,11 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      was live for a short while; he disliked it and asked for the earlier rules back (the freer ones are in git, 'speaks more freely'). General yoga questions (food
      before class, styles, poses) it answers itself, at his request; facts about the studio come only from its data. **Not confirmed**: that Shira's reply from the app
      silences it (the shape of `smb_message_echoes` is from docs only). If a fresh key is stored, redeploy `answerWhatsApp`.
-   - Nine templates, texts in `docs/whatsapp-templates.json` (Hebrew, UTILITY): `welcome`, `class_booked`, `booking_cancelled`,
+   - **Alert to Shira**: when the assistant hands a chat over, `passToShira` queues the template `staff_question` to the numbers in `bot/config.alerts`
+     (Shira's private one; editable in the admin site), once per wait and again after 2 hours. Submitted to Meta 2026-12-23, PENDING. **Until it is approved
+     and added to `WHATSAPP_TEMPLATES` (then deploy `sendNotification`) nothing is sent**: Shira has only the list in the admin site.
+     The Business app is on Gilad's phone; Shira needs it as a linked device to see the chats.
+   - Nine templates for customers, texts in `docs/whatsapp-templates.json` (Hebrew, UTILITY): `welcome`, `class_booked`, `booking_cancelled`,
      `waitlist_joined`, `waitlist_promoted`, `class_called_off` (by the studio), `class_time_changed`, `purchase_received` (site or desk), `class_reminder`
      (`eveningReminders`, daily at 19:00 for tomorrow's classes; skips anyone registered in the last 3 hours).
      `notify()` in `functions/index.js` queues each one in the same transaction as the action; nothing is sent about a class that

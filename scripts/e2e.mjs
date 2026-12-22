@@ -254,7 +254,7 @@ console.log('WhatsApp templates');
   await new Promise((r) => setTimeout(r, 1500));
   const vars = Object.fromEntries(JSON.parse(readFileSync(new URL('../docs/whatsapp-templates.json', import.meta.url))).map((t) => [t.name, new Set(t.text.match(/\{\{\d\}\}/g)).size]));
   const bad = waSent.filter((m) => vars[m.template.name] !== m.template.components[0].parameters.length);
-  ok(!bad.length && Object.keys(vars).every((n) => waSent.some((m) => m.template.name === n)), 'every template was sent, with the number of values its text has', JSON.stringify(bad.slice(0, 2)));
+  ok(!bad.length && Object.keys(vars).filter((n) => n !== 'staff_question').every((n) => waSent.some((m) => m.template.name === n)), 'every template was sent, with the number of values its text has', JSON.stringify(bad.slice(0, 2)));
   ok(waSent.filter((m) => m.to === phones.a.slice(1) && m.template.name === 'purchase_received').length === 2, 'a repeated payment notice sends one message');
 }
 
@@ -275,7 +275,7 @@ console.log('WhatsApp assistant');
   await say(Q, 'היי').send(); await quiet();
   ok(!claude.length && !waText.length, 'switched off: no answer');
 
-  await db.doc('bot/config').set({ on: true }, { merge: true });
+  await db.doc('bot/config').set({ on: true, alerts: '054-9990000, junk' }, { merge: true });
   const one = say(phones.a, 'כמה כניסות נשארו לי? תז 038217618');
   ok(await one.send() === 200, 'webhook accepts a message');
   await one.send(); await say(phones.a, 'ויש מקום מחר?').send();
@@ -289,6 +289,10 @@ console.log('WhatsApp assistant');
   claudeSays = { reply: 'שירה תחזור אלייך.', needs_shira: true };
   await say(Q, 'אפשר לתרגל אחרי ניתוח?').send();
   ok(await until(async () => (await chat(Q)).needsReply), 'a question for Shira is listed for her');
+  const alerts = () => waSent.filter((m) => m.template.name === 'staff_question' && m.template.components[0].parameters[1].text.includes('ניתוח'));
+  ok(await until(() => alerts().length === 1) && alerts()[0].to === '972549990000' && alerts()[0].template.components[0].parameters.length === 2 && alerts()[0].template.components[0].parameters[0].text === '0' + Q.slice(4), 'Shira gets a WhatsApp alert with the number and the question', JSON.stringify(alerts()));
+  const sentAlerts = waSent.length; await say(Q, 'ואחרי חודש?').send(); await quiet();
+  ok(waSent.length === sentAlerts, 'a second question while waiting sends no second alert');
   ok(claude.at(-1).system[1].text.includes('לא רשום באתר'), 'an unknown number gets no balance');
 
   const n = waText.length;

@@ -289,11 +289,11 @@ lockSettings(true);
 
 /** The WhatsApp assistant's switch and notes. Locked until loaded, for the same reason as the settings form. */
 let botIn = false, botShown = {};
-const readBot = () => ({ on: $('botOn').checked, info: $('botInfo').value.trim() });
-const lockBot = (on) => ['botOn', 'botInfo', 'botSave'].forEach((id) => { $(id).disabled = on; });
+const readBot = () => ({ on: $('botOn').checked, info: $('botInfo').value.trim(), alerts: $('botAlerts').value.split(',').map((x) => x.trim()).filter(Boolean).join(', ') });
+const lockBot = (on) => ['botOn', 'botInfo', 'botAlerts', 'botSave'].forEach((id) => { $(id).disabled = on; });
 function renderBot(b) {
   if (botIn && (document.activeElement?.closest('#botF') || Object.keys(changes(botShown, readBot())).length)) return; // being edited
-  $('botOn').checked = b.on === true; $('botInfo').value = b.info || '';
+  $('botOn').checked = b.on === true; $('botInfo').value = b.info || ''; $('botAlerts').value = b.alerts || '';
   botShown = readBot(); botIn = true; lockBot(false);
 }
 lockBot(true);
@@ -302,6 +302,8 @@ $('botF').addEventListener('submit', (e) => {
   if (!botIn) return;
   busy($('botSave'), async () => {
     const now = readBot(), upd = changes(botShown, now);
+    const bad = now.alerts.split(', ').find((p) => p && !/^(05\d{8}|\+\d{9,15})$/.test(p.replace(/[ -]/g, '')));
+    if (bad) throw new Error(`המספר ${bad} לא נראה תקין`);
     if (Object.keys(upd).length) await setDoc(doc(db, 'bot/config'), upd, { merge: true });
     botShown = now;
     document.activeElement?.blur();

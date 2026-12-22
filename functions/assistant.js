@@ -3,10 +3,10 @@
 // balance) and sends it along with the conversation. So it can't book, cancel or charge, whatever a message asks for.
 //
 // Flow: 360dialog → whatsappWebhook (index.js) → saveIncoming() stores chats/{phone}/messages/{id} → answerWhatsApp → answer().
-// Switch and notes: bot/config { on, info }, edited in the admin site's settings.
+// Switch and notes: bot/config { on, info, alerts }, edited in the admin site's settings. alerts: whom to tell when Shira has to answer.
 import Anthropic from '@anthropic-ai/sdk';
 import * as T from './time.js';
-import { toE164 } from './phone.js';
+import { toE164, toLocal } from './phone.js';
 import { sendText } from './whatsapp.js';
 
 const MODEL = 'claude-opus-5-6';
@@ -164,6 +164,20 @@ export function turns(list) {
   return out;
 }
 
+/** Marks the chat as waiting for Shira, and tells her on WhatsApp (template staff_question): once per wait, again after 2 hours. */
+async function passToShira({ db, auth, chat, phone, alerts, text }) {
+  const c = (await chat.get()).data() || {}, now = Date.now(), again = c.needsReply && c.alertedAt > now - 2 * HOUR;
+  text = (text || 'הודעה שאינה טקסט').slice(0, 200);
+  await chat.update({ needsReply: true, needsReplyAt: now, needsReplyText: text, ...(!again && { alertedAt: now }) });
+  const to = [...new Set(String(alerts || '').split(',').map((p) => toE164(p)).filter(Boolean))].slice(0, 3);
+  if (again || !to.length) return;
+  const user = await auth.getUserByPhoneNumber(phone).catch(() => null);
+  const name = user && (await db.doc(`members/${user.uid}`).get()).data()?.name;
+  await Promise.all(to.map((p) => db.collection('notifications').add({
+    type: 'staff_question', template: 'staff_question', phone: p, params: [[name, toLocal(phone) || phone].filter(Boolean).join(', '), text], createdAt: now, status: 'pending',
+  })));
+}
+
 async function takeQuota(db, phone, now) {
   const ref = db.doc(`botUsage/${T.studioToday(now)}`);
   return db.runTransaction(async (tx) => {
@@ -187,10 +201,12 @@ export async function answer({ db, auth, phone, id, m, claudeKey, waKey }) {
   const mine = async (q) => q.docs.find((d) => d.data().from === 'customer')?.id === id && !((await chat.get()).data()?.pausedUntil > Date.now());
   const q = await recent();
   if (!(await mine(q))) return 'newer message, or Shira is in the chat';
-  if (!(await takeQuota(db, phone, Date.now()))) { await chat.update({ needsReply: true }); return 'daily limit'; }
+  const pass = (text) => passToShira({ db, auth, chat, phone, alerts: cfg.alerts, text });
+  if (!(await takeQuota(db, phone, Date.now()))) { await pass(m.text); return 'daily limit'; }
 
   const list = q.docs.map((d) => d.data()).filter((x) => x.at > Date.now() - 7 * DAY).reverse();
   const since = list.slice(list.findLastIndex((x) => x.from !== 'customer') + 1);
+  const asked = since.map((x) => x.text).filter(Boolean).join(' ');
   let a;
   if (!since.some((x) => x.text)) a = { reply: NOT_TEXT, needsShira: true };
   else {
@@ -205,9 +221,9 @@ export async function answer({ db, auth, phone, id, m, claudeKey, waKey }) {
 
   await chat.update({ lastBotText: redact(a.reply).slice(0, 2000) }); // before sending: an echo may arrive at once
   const r = await sendText(phone, a.reply, waKey);
-  if (!r.ok) { await chat.update({ needsReply: true }); throw new Error(`WhatsApp answer failed: ${r.error}`); }
+  if (!r.ok) { await pass(asked); throw new Error(`WhatsApp answer failed: ${r.error}`); }
   const at = Date.now();
   await chat.collection('messages').doc(r.id.replace(/[^\w.=-]/g, '_').slice(0, 300)).set({ from: 'bot', type: 'text', text: redact(a.reply).slice(0, 2000), at, sentAt: at, expireAt: new Date(at + KEEP) });
-  if (a.needsShira) await chat.update({ needsReply: true, needsReplyAt: at, needsReplyText: since.map((x) => x.text).filter(Boolean).join(' ').slice(0, 200) || 'הודעה שאינה טקסט' });
+  if (a.needsShira) await pass(asked);
   return a.needsShira ? 'answered, passed to Shira' : 'answered';
 }
