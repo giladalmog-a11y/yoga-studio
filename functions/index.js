@@ -236,15 +236,18 @@ export const adminCancelSession = onCall(async (req) => {
   const { classId, date } = req.data || {};
   if (!T.isDate(date) || typeof classId !== 'string') fail('invalid-argument', 'פרטי שיעור לא תקינים');
   const sid = sessionId(date, classId);
-  const cls = await db.doc(`classes/${classId}`).get();
-  if (!cls.exists) fail('not-found', 'השיעור לא נמצא');
+  const clsRef = db.doc(`classes/${classId}`);
   return db.runTransaction(async (tx) => {
     const sesRef = db.doc(`sessions/${sid}`);
-    const ses = await tx.get(sesRef);
-    const list = await tx.get(db.collection('bookings').where('sessionId', '==', sid).where('status', 'in', ['booked', 'wait']));
+    const [cls, ses, all] = await Promise.all([tx.get(clsRef), tx.get(sesRef), tx.get(db.collection('bookings').where('sessionId', '==', sid))]);
+    if (!cls.exists) fail('not-found', 'השיעור לא נמצא');
+    const list = all.docs.filter((d) => ['booked', 'wait'].includes(d.data().status));
+    // A one-time class nobody was registered to leaves the timetable. Otherwise it stays, marked cancelled: that mark
+    // is how members learn of it (also on a second cancel, when their bookings are already 'cancelled by session').
+    const removed = !!cls.data().date && !list.length && !all.docs.some((d) => d.data().cancelledBy === 'session');
     const now = Date.now();
     let refunded = 0;
-    for (const d of list.docs) {
+    for (const d of list) {
       const b = d.data();
       const back = b.status === 'booked' && b.paidWith === 'credit';
       if (back) { tx.update(db.doc(`members/${b.uid}`), { credits: FieldValue.increment(1) }); refunded++; }
@@ -252,7 +255,8 @@ export const adminCancelSession = onCall(async (req) => {
     }
     const s = ses.exists ? ses.data() : newSession(cls.data(), classId, date);
     tx.set(sesRef, { ...s, cancelled: true, count: 0, waitCount: 0 });
-    return { affected: list.size, refunded };
+    if (removed) tx.update(clsRef, { active: false });
+    return { affected: list.length, refunded, removed };
   });
 });
 

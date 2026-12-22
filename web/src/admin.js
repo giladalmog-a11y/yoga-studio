@@ -609,8 +609,9 @@ document.addEventListener('click', (e) => {
       // Show it as cancelled in the week at once; the live update can lag.
       const sid = `${date}_${classId}`;
       A.sessions.set(sid, { ...A.sessions.get(sid), cancelled: true, count: 0, waitCount: 0 });
+      if (r.removed) A.classes.set(classId, { ...A.classes.get(classId), active: false });
       closeDialog(); renderAll();
-      toast(`השיעור בוטל${r.refunded ? `, ${r.refunded} כניסות הוחזרו` : ''}`);
+      toast(r.removed ? 'השיעור בוטל והוסר ממערכת השעות' : `השיעור בוטל${r.refunded ? `, ${r.refunded} כניסות הוחזרו` : ''}`);
     }, $('sMsg')).catch(() => { if (t.isConnected) { delete t.dataset.armed; t.textContent = label; } });
     return;
   }

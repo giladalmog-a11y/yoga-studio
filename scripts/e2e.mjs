@@ -153,6 +153,18 @@ const cs = await call(admin, 'adminCancelSession', { classId: cid2, date: d2 });
 ok(cs.refunded === 1 && (await member(B.uid)).credits === bBefore + 1, 'cancelled occurrence refunds entries');
 ok((await rejects(call(A, 'book', { classId: cid2, date: d2 })))?.status === 'FAILED_PRECONDITION', 'cannot book a cancelled occurrence');
 
+console.log('Admin cancels a one-time class');
+const once = async (id) => { await db.doc(`classes/${id}`).set({ day: dow(d2), date: d2, time: '11:00', dur: 60, name: 'חד פעמי', teacher: 'יעל', cap: 5, active: true }); return id; };
+const active = async (id) => (await db.doc(`classes/${id}`).get()).data().active;
+const o1 = await once('o1' + run), o2 = await once('o2' + run);
+ok((await rejects(call(B, 'book', { classId: o1, date: addDays(d2, 7) })))?.status === 'INVALID_ARGUMENT', 'one-time class cannot be booked a week later');
+ok((await call(admin, 'adminCancelSession', { classId: o1, date: d2 })).removed === true && (await active(o1)) === false, 'with nobody registered it leaves the timetable');
+await call(B, 'book', { classId: o2, date: d2 });
+const c2 = await call(admin, 'adminCancelSession', { classId: o2, date: d2 });
+ok(c2.removed === false && c2.refunded === 1 && (await active(o2)) === true, 'with someone registered it stays, marked cancelled');
+ok((await call(admin, 'adminCancelSession', { classId: o2, date: d2 })).removed === false && (await active(o2)) === true, 'cancelling it again keeps it');
+ok(cs.removed === false && (await active(cid2)) === true, 'cancelling one date of a weekly class keeps the class');
+
 console.log('Payment notification security');
 const co = await call(A, 'createCheckout', { productId: 'card5' });
 const u = new URL(co.url), order = u.searchParams.get('order'), key = u.searchParams.get('key'), pid = u.searchParams.get('pid');
