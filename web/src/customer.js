@@ -4,6 +4,7 @@ import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { $, esc, DAYS, today, addDays, dow, fmt, money, studioEpoch, toast, busy } from './util.js';
 import { icon } from './icons.js';
+import { openWallet } from './grow.js';
 
 const S = {
   authReady: false, user: null, member: undefined, loadErr: false, isAdmin: false,
@@ -434,37 +435,16 @@ function openInfo(key) {
 const canBuyOnline = () => S.settings.onlinePayments === true || S.isAdmin;
 
 /* ------------------------------------------------------- Grow wallet -- */
-// The payment form opens over the site (Grow's Wallet SDK): no redirect. The server opens the
+// The payment form opens over the site (grow.js): no redirect. The server opens the
 // payment (createCheckout -> authCode); Grow then notifies the server, which loads the credits,
 // and the page waits for the order to turn "paid".
-let growLoading = null, growEnv = '', growOrder = null;
-function loadGrow(env) {
-  if (!growLoading) growLoading = new Promise((res, rej) => {
-    const sc = document.createElement('script');
-    sc.src = 'https://cdn.meshulam.co.il/sdk/gs.min.js'; sc.async = true;
-    sc.onload = () => res(); sc.onerror = () => { growLoading = null; rej(new Error('לא הצלחנו לטעון את טופס התשלום. נסי שוב.')); };
-    document.head.appendChild(sc);
-  });
-  return growLoading.then(() => {
-    if (growEnv === env) return;
-    growEnv = env;
-    window.growPayment.init({ environment: env, version: 1, events: {
-      onSuccess: () => { const id = growOrder; growOrder = null; if (id) watchOrder(id); },
-      onFailure: (r) => toast(r?.message || 'התשלום נכשל'),
-      onError: (r) => toast(r?.message || 'התשלום נכשל'),
-      onTimeout: () => { growOrder = null; toast('פג תוקף טופס התשלום. אפשר לנסות שוב.'); },
-    } });
-  });
-}
 
 /** Opens the payment for a product: Grow's wallet over the page, or (non-wallet setups) a redirect. */
 async function startPayment(productId, btn) {
   const r = await call('createCheckout', { productId });
   if (r.authCode) {
-    await loadGrow(r.env || 'DEV');
-    growOrder = r.orderId;
     if (S.modal) closeModal(true);
-    window.growPayment.renderPaymentOptions(r.authCode);
+    await openWallet({ authCode: r.authCode, orderId: r.orderId, environment: r.env || 'DEV', on: { success: watchOrder, fail: toast } });
   } else location.href = r.url;
 }
 

@@ -37,6 +37,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | --- | --- |
 | `web/index.html`, `web/src/customer.js`, `web/src/site.css` | Customer site |
 | `web/admin.html`, `web/src/admin.js`, `web/src/styles.css` | Admin site |
+| `web/src/grow.js` | Opens Grow's payment wallet over the site (waits until their SDK is ready) |
 | `web/src/login.js`, `phone.js`, `fb.js`, `util.js`, `icons.js` | Shared: SMS sign-in, Israeli phone field, Firebase init, helpers, icons |
 | `functions/index.js` | All server functions (booking, cancel, admin actions, payments, notifications) |
 | `functions/payments.js` | Grow (Meshulam) integration: createPaymentProcess, notify parsing, approveTransaction |
@@ -96,6 +97,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   (`dlgOv` / `dlgAdd`). Keep this pattern for any new action.
 - **Native `<input type=time>` and `<input type=date>` flip in RTL** (11:00 was saved as 00:11). Use the dropdown helpers
   `timeSelect` and `dateSelect`/`readDate` in `admin.js`.
+- **Grow's `growPayment.init()` returns before the SDK is ready** (about 2s later on a cold load). Calling
+  `renderPaymentOptions` early fails at once with a technical error. `grow.js` waits and retries; keep that.
 - A `<dialog>` opened with `showModal` hides page-level toasts; `toast()` moves itself into an open dialog.
 - Hover colors live inside `@media (hover:hover)`, or phones show a sticky hover after a tap.
 - On phones the admin members, prices and payments tables are cards (`.cards`, `c-main` / `c-end` / `c-end2` / `c-act`,
