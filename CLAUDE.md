@@ -46,7 +46,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (55 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (56 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -73,7 +73,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 55 passed
+node scripts/e2e.mjs                                  # must stay 56 passed
 ```
 
 SMS codes in the emulator: `curl http://127.0.0.1:9099/emulator/v1/projects/demo-yoga/verificationCodes`.
@@ -100,6 +100,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   Same for the admin check: a failed read is "unknown", not "not an admin" (the admin button used to vanish).
 - **Never let a form save before its saved values are in it.** On 2026-12-22 the settings form was saved while still empty on a
   slow connection: it wiped the teachers and address, set cancelHours and trialCredits to 0. It is now locked until loaded.
+- **Forms save only the fields that were changed** (`changes()` in `admin.js`), and a balance edit is applied as a difference in a
+  transaction, so a purchase or booking made while the form is open isn't overwritten. An emptied number is an error (`numOf`),
+  not a 0. Keep this for any new form. The weekly class form still sends all its fields (last save wins between two admins).
 - **Native `<input type=time>` and `<input type=date>` flip in RTL** (11:00 was saved as 00:11). Use the dropdown helpers
   `timeSelect` and `dateSelect`/`readDate` in `admin.js`.
 - **Grow's `growPayment.init()` returns before the SDK is ready** (about 2s later on a cold load). Calling

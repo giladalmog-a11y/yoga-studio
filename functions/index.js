@@ -299,7 +299,7 @@ export const adminEditSession = onCall(async (req) => {
   await requireAdmin(req);
   const { classId, date } = req.data || {};
   if (!T.isDate(date) || typeof classId !== 'string') fail('invalid-argument', 'פרטי שיעור לא תקינים');
-  const cap = capOf(req.data?.cap), teacher = str(req.data?.teacher ?? '', 60);
+  const newCap = req.data?.cap === undefined ? null : capOf(req.data.cap), teacher = str(req.data?.teacher ?? '', 60); // left out = unchanged
   const cls = await db.doc(`classes/${classId}`).get();
   if (!cls.exists) fail('not-found', 'השיעור לא נמצא');
   const sid = sessionId(date, classId), sesRef = db.doc(`sessions/${sid}`);
@@ -307,6 +307,7 @@ export const adminEditSession = onCall(async (req) => {
     const [ses, st] = await Promise.all([tx.get(sesRef), settings(tx)]);
     const s = ses.exists ? ses.data() : newSession(cls.data(), classId, date);
     if (s.cancelled) fail('failed-precondition', 'השיעור בתאריך הזה בוטל');
+    const cap = newCap ?? s.cap;
     if (cap < s.count) fail('failed-precondition', `כבר רשומות ${s.count}. אי אפשר להוריד את מספר המקומות מתחת לזה; אפשר לבטל הרשמות קודם.`);
     const now = Date.now();
     const fill = await fillFromWaitlist(tx, sid, s, cap - s.count, st, now);

@@ -125,6 +125,8 @@ console.log('Admin edits seats');
   // a date nobody booked yet can be edited (it used to say "only after the first booking")
   const r0 = await call(admin, 'adminEditSession', { classId: c3, date: d3, cap: 3, teacher: 'נועה' });
   ok(r0.cap === 3 && (await session(s3)).cap === 3, 'seats changed on a date with no bookings yet', JSON.stringify(r0));
+  const r9 = await call(admin, 'adminEditSession', { classId: c3, date: d3, teacher: 'מיכל' });
+  ok(r9.cap === 3 && (await session(s3)).cap === 3 && (await session(s3)).teacher === 'מיכל', 'changing only the teacher keeps the seats', JSON.stringify(r9));
   await call(admin, 'adminEditSession', { classId: c3, date: d3, cap: 1, teacher: 'נועה' });
   for (const u of [A, B]) await db.doc(`members/${u.uid}`).update({ credits: 5, creditsExpire: null });
   await call(A, 'book', { classId: c3, date: d3 });

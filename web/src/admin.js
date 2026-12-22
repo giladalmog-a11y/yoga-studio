@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { collection, doc, getDocFromServer, getDocsFromServer, disableNetwork, enableNetwork, onSnapshot, query, where, orderBy, limit, updateDoc, addDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, getDocsFromServer, disableNetwork, enableNetwork, onSnapshot, query, where, orderBy, limit, updateDoc, addDoc, setDoc, runTransaction } from 'firebase/firestore';
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { phoneField, bindPhone, readPhone, formatPhone as toLocal } from './phone.js';
@@ -143,7 +143,7 @@ function needs(m) {
   return '';
 }
 const balText = (m) => { const { mon, credits } = balance(m); return mon ? `מנוי${credits ? ` + ${credits} כניסות` : ''}` : `${credits} כניסות`; };
-const teacherOpts = (cur) => [...new Set([...(A.settings.teachers || []), cur].filter(Boolean))].map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('') || '<option value="">אין מורות ברשימה. מוסיפים בהגדרות</option>';
+const teacherOpts = (cur) => [...new Set([...(A.settings.teachers || []), cur].filter(Boolean))].map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('') || `<option value="">${settingsIn ? 'אין מורות ברשימה. מוסיפים בהגדרות' : 'הרשימה עוד נטענת, נסי שוב בעוד רגע'}</option>`;
 function occ(date, c) {
   const s = A.sessions.get(`${date}_${c.id}`);
   return { s, cap: s?.cap ?? c.cap, count: s?.count ?? 0, wait: s?.waitCount ?? 0, cancelled: !!s?.cancelled, teacher: s?.teacher ?? c.teacher };
@@ -268,7 +268,12 @@ function labelRows(tbody) {
 
 /** The form is locked until the saved settings are in it. Otherwise, on a slow connection, ticking one box and
  *  saving wrote the still-empty fields over everything else (it happened: teachers, address, cancel hours). */
-let settingsIn = false;
+let settingsIn = false, settingsShown = {};
+const readSettings = () => ({
+  name: $('sName').value.trim() || 'לילנבלום 8 יוגה', address: $('sAddr').value.trim().slice(0, 120), cancelHours: Math.max(0, +$('sCancelH').value || 0),
+  bookDays: Math.max(1, +$('sBookD').value || 14), trialCredits: Math.max(0, +$('sTrial').value || 0), onlinePayments: $('sOnline').checked,
+  teachers: $('sTeach').value.split(',').map((x) => x.trim()).filter(Boolean),
+});
 const lockSettings = (on) => $('setF').querySelectorAll('input, select, textarea, button').forEach((el) => { el.disabled = on; });
 function renderSettings() {
   if (settingsIn && document.activeElement?.closest('#setF')) return;
@@ -276,7 +281,7 @@ function renderSettings() {
   $('sName').value = s.name || ''; $('sAddr').value = s.address || ''; $('sCancelH').value = s.cancelHours; $('sBookD').value = s.bookDays; $('sTrial').value = s.trialCredits;
   $('sOnline').checked = s.onlinePayments === true; $('sTeach').value = (s.teachers || []).join(', ');
   $('custLink').innerHTML = `דף ההרשמה ללקוחות: <bdi dir="ltr">${esc(location.origin)}/</bdi>`;
-  settingsIn = true; lockSettings(false);
+  settingsShown = readSettings(); settingsIn = true; lockSettings(false);
 }
 lockSettings(true);
 
@@ -337,10 +342,11 @@ function renderSessionLists() {
     .sort((a, b) => a.name.localeCompare(b.name, 'he')).map((m) => `<option value="${esc(m.id)}">${esc(m.name)} · ${esc(balText(m))}</option>`).join('');
   sel.value = keep;
   $('addBtn').textContent = booked.length >= o.cap ? 'לרשימת המתנה' : 'רישום';
+  const refund = $('refund')?.checked !== false; // keep her choice when the list refreshes
   const paid = (b) => b.paidWith === 'monthly' ? 'מנוי' : b.paidWith === 'free' ? 'ללא חיוב' : 'כרטיסייה';
   $('dLists').innerHTML = `<h3>רשומות</h3><ul class="list" style="margin-top:8px">${booked.map((b) => `<li><span class="nm">${esc(b.memberName)}<br><small>${paid(b)}${b.bookedBy === 'admin' ? ' · נרשמה בסטודיו' : ''}</small></span>
       <label class="chk"><input type="checkbox" data-att="${esc(b.id)}" ${b.attended ? 'checked' : ''}>הגיעה</label><button class="danger" data-acancel="${esc(b.id)}">ביטול</button></li>`).join('') || '<li class="empty">עוד אין רשומות</li>'}</ul>
-    ${booked.some((b) => b.paidWith === 'credit') ? '<label class="chk" style="margin-top:8px"><input type="checkbox" id="refund" checked>להחזיר כניסה כשמבטלים</label>' : ''}
+    ${booked.some((b) => b.paidWith === 'credit') ? `<label class="chk" style="margin-top:8px"><input type="checkbox" id="refund" ${refund ? 'checked' : ''}>להחזיר כניסה כשמבטלים</label>` : ''}
     ${wait.length ? `<h3 style="margin-top:14px">רשימת המתנה</h3><ul class="list" style="margin-top:8px">${wait.map((b, i) => `<li><span class="nm">${i + 1}. ${esc(b.memberName)}</span><button class="danger" data-acancel="${esc(b.id)}">הסרה</button></li>`).join('')}</ul>` : ''}`;
 }
 
@@ -354,6 +360,15 @@ function confirmClick(btn, text) {
 }
 
 /* ---------------------------------------------------------------- forms -- */
+// Forms save only what was changed in them. Saving every field wrote old values over whatever had changed
+// meanwhile (a purchase, a booking, another admin), or over data that hadn't finished loading.
+const changes = (was, now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => JSON.stringify(v ?? null) !== JSON.stringify(was[k] ?? null)));
+/** A number field; an emptied one is a mistake to report, not a 0 to save. */
+function numOf(id, label, min = 0) {
+  const v = $(id).value.trim();
+  if (v === '' || !Number.isFinite(+v)) throw new Error(`חסר מספר ב"${label}"`);
+  return Math.max(min, Math.round(+v));
+}
 // Descriptive fields shown on the customer site (style colour, level line, details text).
 const STYLE_OPTS = [['', 'לפי שם השיעור'], ['vinyasa', 'ויניאסה'], ['hatha', 'האטה'], ['yin', 'יין'], ['restorative', 'משקם'], ['other', 'אחר']];
 const descFields = (p, c = {}) => `<div class="grid2"><label>סגנון<select id="${p}Style">${STYLE_OPTS.map(([v, l]) => `<option value="${v}"${(c.style || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -506,8 +521,16 @@ function editForm(uid) {
     busy($('eOk'), async () => {
       const name = $('eName').value.trim();
       if (name.split(/\s+/).length < 2) throw new Error('צריך שם פרטי ושם משפחה');
-      const exp = readDate('eExp', 'כרטיסייה בתוקף עד'), unl = readDate('eUnl', 'מנוי בתוקף עד');
-      await updateDoc(doc(db, `members/${uid}`), { name, credits: Math.max(0, parseInt($('eCred').value, 10) || 0), creditsExpire: exp || null, unlimitedUntil: unl || null, note: $('eNote').value.trim() });
+      const was = { name: m.name, credits: m.credits || 0, creditsExpire: m.creditsExpire || null, unlimitedUntil: m.unlimitedUntil || null, note: m.note || '' };
+      const upd = changes(was, { name, credits: numOf('eCred', 'כניסות בכרטיסייה'), creditsExpire: readDate('eExp', 'כרטיסייה בתוקף עד') || null, unlimitedUntil: readDate('eUnl', 'מנוי בתוקף עד') || null, note: $('eNote').value.trim() });
+      const ref = doc(db, `members/${uid}`);
+      // The balance moves by what was added or removed here, so entries she bought or used meanwhile stay counted.
+      if ('credits' in upd) {
+        await runTransaction(db, async (tx) => {
+          const cur = (await tx.get(ref)).data()?.credits || 0;
+          tx.update(ref, { ...upd, credits: Math.max(0, cur + upd.credits - was.credits) });
+        });
+      } else if (Object.keys(upd).length) await updateDoc(ref, upd);
       closeDialog(); toast('הפרטים נשמרו');
     }, $('eMsg2')).catch(() => {});
   });
@@ -520,16 +543,18 @@ function productForm(id) {
     <div class="grid2"><label>סוג<select id="pType"><option value="card" ${p.type !== 'monthly' ? 'selected' : ''}>כרטיסייה</option><option value="monthly" ${p.type === 'monthly' ? 'selected' : ''}>מנוי ללא הגבלה</option></select></label>
     <label>מחיר (₪)<input id="pPrice" type="number" min="0" step="1" value="${esc(p.price)}"></label>
     <label>כניסות<input id="pCred" type="number" min="0" max="200" value="${esc(p.credits)}"></label><label>תוקף (ימים)<input id="pDays" type="number" min="1" max="730" value="${esc(p.validDays)}"></label></div>
-    <label class="chk"><input type="checkbox" id="pActive" ${p.active ? 'checked' : ''}>מוצג לרכישה באתר</label>
+    <label class="chk"><input type="checkbox" id="pActive" ${p.active !== false ? 'checked' : ''}>מוצג לרכישה באתר</label>
     <button class="pri" id="pOk" type="submit">שמירה</button><p class="msg" id="pMsg"></p></form>`);
   $('pdF').addEventListener('submit', (e) => {
     e.preventDefault();
     busy($('pOk'), async () => {
       const type = $('pType').value;
-      const d = { name: $('pName').value.trim(), type, price: +$('pPrice').value || 0, credits: type === 'monthly' ? 0 : +$('pCred').value || 0, validDays: +$('pDays').value || 30, active: $('pActive').checked };
+      const d = { name: $('pName').value.trim(), type, price: Math.max(0, +$('pPrice').value || 0), credits: type === 'monthly' ? 0 : +$('pCred').value || 0, validDays: numOf('pDays', 'תוקף (ימים)', 1), active: $('pActive').checked };
       if (!d.name) throw new Error('צריך שם למוצר');
       if (type === 'card' && d.credits < 1) throw new Error('לכרטיסייה צריכה להיות לפחות כניסה אחת');
-      if (id) await updateDoc(doc(db, `products/${id}`), d); else await addDoc(collection(db, 'products'), { ...d, order: A.products.length + 1 });
+      if ($('pPrice').value.trim() === '') throw new Error('צריך מחיר למוצר');
+      if (id) { const upd = changes({ ...p, active: p.active !== false }, d); if (Object.keys(upd).length) await updateDoc(doc(db, `products/${id}`), upd); }
+      else await addDoc(collection(db, 'products'), { ...d, order: A.products.length + 1 });
       closeDialog(); toast('המוצר נשמר');
     }, $('pMsg')).catch(() => {});
   });
@@ -540,11 +565,10 @@ $('setF').addEventListener('submit', (e) => {
   e.preventDefault();
   if (!settingsIn) return;
   busy($('sSaveSet'), async () => {
-    const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean);
-    await setDoc(doc(db, 'settings/studio'), {
-      name: $('sName').value.trim() || 'לילנבלום 8 יוגה', address: $('sAddr').value.trim().slice(0, 120), cancelHours: Math.max(0, +$('sCancelH').value || 0), bookDays: Math.max(1, +$('sBookD').value || 14),
-      trialCredits: Math.max(0, +$('sTrial').value || 0), onlinePayments: $('sOnline').checked, teachers: list($('sTeach').value),
-    }, { merge: true });
+    for (const [id, label] of [['sCancelH', 'ביטול עם החזר'], ['sBookD', 'הרשמה פתוחה'], ['sTrial', 'שיעורי ניסיון']]) numOf(id, label);
+    const now = readSettings(), upd = changes(settingsShown, now);
+    if (Object.keys(upd).length) await setDoc(doc(db, 'settings/studio'), upd, { merge: true });
+    settingsShown = now;
     document.activeElement?.blur();
     toast('ההגדרות נשמרו');
   }, $('setMsg')).catch(() => {});
@@ -614,7 +638,9 @@ document.addEventListener('click', (e) => {
     const label = t.innerHTML;
     busy(t, async () => {
       t.innerHTML = '<span class="spin" aria-hidden="true"></span>שומרת…';
-      const r = await call('adminEditSession', { classId, date, cap: +$('sCap').value, teacher: $('sTeacher').value });
+      // Only what was changed: the shown value may be the weekly one if this date's own hadn't loaded.
+      const v = $('sCap'), tch = $('sTeacher'), was = [...tch.options].find((x) => x.defaultSelected)?.value ?? '';
+      const r = await call('adminEditSession', { classId, date, ...(v.value !== v.defaultValue ? { cap: +v.value } : {}), ...(tch.value !== was ? { teacher: tch.value } : {}) });
       closeDialog();
       toast(`נשמר לתאריך הזה: ${r.cap} מקומות${r.promoted.length ? ` · ${r.promoted.join(', ')} עברו מההמתנה` : ''}`);
     }, $('sMsg')).catch(() => { t.innerHTML = label; });
@@ -638,7 +664,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'cSave') {
     const label = t.innerHTML;
     busy(t, async () => {
-      const d = { name: $('cName').value.trim(), time: $('cTime').value, dur: +$('cDur').value || 60, cap: +$('cCap').value, teacher: $('cTeacher').value, ...readDesc('c') };
+      const d = { name: $('cName').value.trim(), time: $('cTime').value, dur: numOf('cDur', 'משך (דקות)', 15), cap: +$('cCap').value, teacher: $('cTeacher').value, ...readDesc('c') };
       if (!d.name || !/^\d{2}:\d{2}$/.test(d.time)) throw new Error('צריך שם ושעה תקינה');
       t.innerHTML = '<span class="spin" aria-hidden="true"></span>שומרת…';
       const r = await call('adminEditClass', { classId, data: d });
