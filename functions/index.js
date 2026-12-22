@@ -12,6 +12,7 @@ import { toE164, toLocal } from './phone.js';
 import { send as sendSms } from './sms.js';
 import { sendTemplate } from './whatsapp.js';
 import { message, queueReminders, whenOf, dayOf } from './messages.js';
+import { saveIncoming, answer } from './assistant.js';
 import * as T from './time.js';
 
 initializeApp();
@@ -20,6 +21,8 @@ export const REGION = 'europe-west1';
 setGlobalOptions({ region: REGION, maxInstances: 10 });
 
 const D360_API_KEY = defineSecret('D360_API_KEY');
+const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
+const WA_WEBHOOK_TOKEN = defineSecret('WA_WEBHOOK_TOKEN');
 
 const DEFAULTS = { name: 'לילנבלום 8 יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1 };
 const fail = (code, msg, details) => { throw new HttpsError(code, msg, details); };
@@ -196,6 +199,24 @@ export const sendNotification = onDocumentCreated({ document: 'notifications/{id
   await event.data.ref.update(r.ok ? { status: 'sent', sentAt: Date.now(), providerId: r.id || null }
     : r.skipped ? { status: 'skipped' } : { status: 'failed', error: r.error || 'unknown' });
   if (!r.ok && !r.skipped) console.error('Message failed', event.params.id, r.error);
+});
+
+/* ----------------------------------------------------- WhatsApp assistant -- */
+
+/** 360dialog posts everything that happens in the studio's WhatsApp here. It wants a 200 within 5 seconds, so this only
+ *  stores the messages; answerWhatsApp does the slow part. The header is set together with the webhook address. */
+export const whatsappWebhook = onRequest({ secrets: [WA_WEBHOOK_TOKEN] }, async (req, res) => {
+  const hash = (v) => createHash('sha256').update(v).digest(), token = WA_WEBHOOK_TOKEN.value().trim();
+  if (!token || !timingSafeEqual(hash(req.get('authorization') || ''), hash(`Bearer ${token}`))) { res.status(401).send('no'); return; }
+  if (req.method !== 'POST') { res.status(405).send('POST only'); return; }
+  try { await saveIncoming(db, req.body); res.status(200).send('ok'); } catch (e) { console.error('whatsapp webhook', e); res.status(500).send('retry'); }
+});
+
+export const answerWhatsApp = onDocumentCreated({ document: 'chats/{phone}/messages/{id}', secrets: [D360_API_KEY, ANTHROPIC_API_KEY], timeoutSeconds: 180, memory: '512MiB' }, async (event) => {
+  const m = event.data?.data();
+  if (!m || m.from !== 'customer') return;
+  const { phone, id } = event.params;
+  console.log('assistant:', await answer({ db, auth: getAuth(), phone, id, m, claudeKey: ANTHROPIC_API_KEY.value(), waKey: D360_API_KEY.value() }));
 });
 
 /* ------------------------------------------------------- member callables -- */

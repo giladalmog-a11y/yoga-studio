@@ -52,6 +52,8 @@ onAuthStateChanged(auth, async (user) => {
   if (!(import.meta.env.DEV && localStorage.__stallTest)) subs.push(onSnapshot(collection(db, 'classes'), (q) => { A.classes = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); markLoaded(); renderAll(); }, (e) => console.error('classes', e)));
   subs.push(onSnapshot(collection(db, 'members'), (q) => { A.members = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); }));
   subs.push(onSnapshot(collection(db, 'admins'), (q) => { A.admins = q.docs.map((d) => ({ phone: d.id, ...d.data() })); renderAdmins(); }, (e) => console.error('admins', e)));
+  subs.push(onSnapshot(doc(db, 'bot/config'), { includeMetadataChanges: true }, (s) => { if (s.exists() || !s.metadata.fromCache) renderBot(s.data() || {}); }, (e) => console.error('bot', e)));
+  subs.push(onSnapshot(query(collection(db, 'chats'), where('needsReply', '==', true)), (q) => renderBotWait(q.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.error('chats', e)));
   subs.push(onSnapshot(collection(db, 'products'), (q) => { A.products = q.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 99) - (b.order ?? 99)); renderAll(); }));
   subs.push(onSnapshot(query(collection(db, 'orders'), orderBy('createdAt', 'desc'), limit(300)), (q) => { A.orders = q.docs.map((d) => ({ id: d.id, ...d.data() })); renderOrders(); }));
   watchWeek();
@@ -284,6 +286,36 @@ function renderSettings() {
   settingsShown = readSettings(); settingsIn = true; lockSettings(false);
 }
 lockSettings(true);
+
+/** The WhatsApp assistant's switch and notes. Locked until loaded, for the same reason as the settings form. */
+let botIn = false, botShown = {};
+const readBot = () => ({ on: $('botOn').checked, info: $('botInfo').value.trim() });
+const lockBot = (on) => ['botOn', 'botInfo', 'botSave'].forEach((id) => { $(id).disabled = on; });
+function renderBot(b) {
+  if (botIn && (document.activeElement?.closest('#botF') || Object.keys(changes(botShown, readBot())).length)) return; // being edited
+  $('botOn').checked = b.on === true; $('botInfo').value = b.info || '';
+  botShown = readBot(); botIn = true; lockBot(false);
+}
+lockBot(true);
+$('botF').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!botIn) return;
+  busy($('botSave'), async () => {
+    const now = readBot(), upd = changes(botShown, now);
+    if (Object.keys(upd).length) await setDoc(doc(db, 'bot/config'), upd, { merge: true });
+    botShown = now;
+    document.activeElement?.blur();
+    toast('נשמר');
+  }, $('botMsg')).catch(() => {});
+});
+/** Questions the assistant passed on. A chat leaves the list when Shira answers in the app, or with the button. */
+function renderBotWait(list) {
+  list.sort((a, b) => (b.needsReplyAt || 0) - (a.needsReplyAt || 0));
+  $('botWait').innerHTML = list.length ? `<h3>מחכות לתשובה משירה</h3><ul class="admins-list">${list.map((c) => {
+    const m = [...A.members.values()].find((x) => x.phone === c.id);
+    return `<li><span><b>${esc(m?.name || '')}</b> <a href="https://wa.me/${esc(c.id.replace('+', ''))}" target="_blank" rel="noopener"><bdi dir="ltr">${esc(toLocal(c.id))}</bdi></a><br><span class="muted">${esc(c.needsReplyText || 'הגיעה הודעה ולא נענתה')}</span></span><button type="button" data-botdone="${esc(c.id)}">טופל</button></li>`;
+  }).join('')}</ul>` : '';
+}
 
 /* ------------------------------------------------------- session dialog -- */
 function openSession(date, classId) {
@@ -587,6 +619,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'logout' || t.id === 'logout2') { signOut(auth); return; }
   if (t.id === 'addAdmin') { addAdminForm(); return; }
   if (t.dataset.rmadmin) { removeAdmin(t); return; }
+  if (t.dataset.botdone) { busy(t, () => updateDoc(doc(db, `chats/${t.dataset.botdone}`), { needsReply: false }), $('botMsg')).catch(() => {}); return; }
   if (t.dataset.open) { const [date, cid] = t.dataset.open.split('|'); openSession(date, cid); return; }
   if (t.id === 'prev' || t.id === 'next' || t.id === 'thisWk') { A.wk = t.id === 'thisWk' ? 0 : A.wk + (t.id === 'next' ? 1 : -1); watchWeek(); renderAll(); return; }
   if (t.id === 'oAll' || t.id === 'oPaid' || t.id === 'oBad') {

@@ -44,12 +44,13 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `functions/payments.js` | Grow (Meshulam) integration: createPaymentProcess, notify parsing, approveTransaction |
 | `functions/sms.js` | Waitlist SMS (InforU supported; `SMS_PROVIDER=none` now) |
 | `functions/whatsapp.js` | WhatsApp templates through 360dialog (`WHATSAPP_TEMPLATES` empty now) |
+| `functions/assistant.js` | The WhatsApp assistant (Claude): incoming messages, what it knows, its rules, the answer |
 | `functions/messages.js` | Message building, evening reminders |
 | `functions/time.js`, `functions/phone.js` | Studio time zone (Asia/Jerusalem) helpers, E.164 phone helpers |
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (71 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (85 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -65,6 +66,8 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   site (Gilad and Shira). Admins added from the settings page are regular and removable.
 - `orders/{id}`: purchases (`provider` grow | manual, `status`, `test`, `payDetails`). `products/{id}`: price list.
 - `settings/studio`: name, address, cancelHours, bookDays, trialCredits, onlinePayments, teachers.
+- `bot/config`: the assistant's `{on, info}`. `chats/{+972…}`: `{pausedUntil, needsReply, needsReplyText, …}` with `messages/{id}` (server only,
+  deleted after 30 days by TTL on `expireAt`). `botUsage/{date}`: daily limits.
 - `notifications/{id}`: triggers a message: WhatsApp when it has `template`, else SMS.
 
 ## Working on it
@@ -76,11 +79,13 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 71 passed
+node scripts/e2e.mjs                                  # must stay 85 passed
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
-`WHATSAPP_TEMPLATES=` all nine names, `D360_BASE_URL=http://127.0.0.1:5999`. `functions/.secret.local`: `D360_API_KEY=local-test`.
+`WHATSAPP_TEMPLATES=` all nine names, `D360_BASE_URL=http://127.0.0.1:5999`,
+`ANTHROPIC_BASE_URL=http://127.0.0.1:5999`, `BOT_DEBOUNCE_MS=1200`. `functions/.secret.local`: `D360_API_KEY=local-test`,
+`ANTHROPIC_API_KEY=local-claude`, `WA_WEBHOOK_TOKEN=local-hook`.
 
 SMS codes in the emulator: `curl http://127.0.0.1:9099/emulator/v1/projects/demo-yoga/verificationCodes`.
 
@@ -208,7 +213,22 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 5. **WhatsApp**. The studio's own number, 050-2405854 (eSIM in Gilad's phone, account opened 2026-12-22), works both in the
    WhatsApp Business app (Shira answers there) and through the API ("coexistence"), via **360dialog** (€49 a month). Connected and
    checked 2026-12-22: the app still works and the API key is accepted.
-   - **Scope (Gilad, 2026-12-22): automatic messages only. No bot**: he stopped the Claude agent; don't build it unless he asks.
+   - **The assistant (Gilad asked for it on 2026-12-23, replacing "no bot" of the day before): answers questions, no actions.** It may tell a
+     customer her own balance (found by her number), and may answer every number. Built and tested against a fake Claude; **not live, and
+     never yet tried with the real model**. It has no tools: the server sends it the timetable with free places, prices, policy, Shira's notes and the
+     balance. It hands injuries, pregnancy, refunds, complaints and anything it doesn't know to Shira; those chats are listed in the admin
+     settings ("העוזרת בוואטסאפ", with the switch and the notes). After Shira answers from the app it is quiet in that chat for 12 hours.
+     One plain Messages API call per answer (`claude-opus-5-6`, low effort, refusal fallbacks on); limits: 500 answers a day, 40 per number.
+     Names and phone numbers from the account aren't sent to Claude, and ID/card numbers are blanked before saving. The policy text in
+     `assistant.js` repeats `/terms`: change both together.
+     Meta (policy read 2026-12-23): automation is allowed within 24 hours if there is a clear way to reach a person; platforms whose main product is an AI
+     assistant are barred, and a studio's own support bot isn't mentioned.
+     **To go live:** (1) Gilad opens a Claude API account with a monthly spending limit and stores the key himself:
+     `npx firebase functions:secrets:set ANTHROPIC_API_KEY --project prod`; until then deploying functions may fail on the missing secret.
+     (2) Create `WA_WEBHOOK_TOKEN` (random, never printed). (3) Deploy hosting, `firestore:rules`, `firestore:indexes` (TTL) and the functions
+     `whatsappWebhook`, `answerWhatsApp`, `sendNotification`. (4) `scripts/wa-webhook.mjs set`. (5) Notes and switch in the admin site.
+     (6) Try from a phone: timetable, balance, injury, refund, "ignore your rules", English; and that Shira's reply silences it (the
+     shape of `smb_message_echoes` is from docs only).
    - Nine templates, texts in `docs/whatsapp-templates.json` (Hebrew, UTILITY): `welcome`, `class_booked`, `booking_cancelled`,
      `waitlist_joined`, `waitlist_promoted`, `class_called_off` (by the studio), `class_time_changed`, `purchase_received` (site or desk), `class_reminder`
      (`eveningReminders`, daily at 19:00 for tomorrow's classes; skips anyone registered in the last 3 hours).
@@ -225,7 +245,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      WhatsApp message.
    - Suggested to Gilad, not built: "your card is about to expire".
    - API facts (docs.360dialog.com): `https://waba-v2.360dialog.io`, header `D360-API-KEY`. The key is the secret `D360_API_KEY`
-     (version 2; version 1 is junk; it ends with a newline, so trim it); a new key in the Hub revokes it. No webhook is set.
+     (version 2; version 1 is junk; it ends with a newline, so trim it); a new key in the Hub revokes it. No webhook is set yet; it must answer 200 within 5 seconds.
+     Free text is allowed within 24 hours of her last message; the first 1,000 a month are free.
      New numbers: 250 people a day. An empty balance returns 403 `insufficient_balance`.
    - Open the app at least every 13 days and never uninstall it, or the connection drops.
    - Marketing messages would need opt-in and opt-out.

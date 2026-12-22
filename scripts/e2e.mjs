@@ -3,6 +3,7 @@
 // Covers booking, waitlist promotion, late cancellation, payment notification
 // security (wrong key, wrong sum, replay) and Firestore rules.
 import { createServer } from 'node:http';
+import { redact } from '../functions/assistant.js';
 import { readFileSync } from 'node:fs';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
@@ -49,11 +50,20 @@ ok((await rejects(call(A, 'saveProfile', { name: 'אחת' })))?.status === 'INVA
 
 console.log('WhatsApp welcome');
 // Stands in for 360dialog (functions/.env.local: WHATSAPP_TEMPLATES with every template, D360_BASE_URL=http://127.0.0.1:5999).
-const waSent = [];
+const waSent = [], waText = [], claude = [];
+let claudeSays = {};
 const wa = createServer((req, res) => {
   let b = ''; req.on('data', (c) => { b += c; }).on('end', () => {
-    waSent.push({ path: req.url, key: req.headers['d360-api-key'], ...JSON.parse(b) });
-    res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ messages: [{ id: 'wamid.test' }] }));
+    res.setHeader('content-type', 'application/json');
+    if (req.url.startsWith('/v1/messages')) { // Claude
+      claude.push({ key: req.headers.authorization, ...JSON.parse(b) });
+      if (claudeSays.status) { res.statusCode = claudeSays.status; res.end('{"type":"error","error":{"type":"invalid_request_error","message":"no"}}'); return; }
+      res.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify(claudeSays) }] }));
+      return;
+    }
+    const m = JSON.parse(b);
+    (m.type === 'text' ? waText : waSent).push({ path: req.url, key: req.headers['d360-api-key'], ...m });
+    res.end(JSON.stringify({ messages: [{ id: m.type === 'text' ? `wamid.bot${run}${waText.length}` : 'wamid.test' }] }));
   });
 }).listen(5999, '127.0.0.1');
 const newPhone = '+97254' + String(Date.now()).slice(-7), N = await signIn(newPhone);
@@ -246,6 +256,54 @@ console.log('WhatsApp templates');
   const bad = waSent.filter((m) => vars[m.template.name] !== m.template.components[0].parameters.length);
   ok(!bad.length && Object.keys(vars).every((n) => waSent.some((m) => m.template.name === n)), 'every template was sent, with the number of values its text has', JSON.stringify(bad.slice(0, 2)));
   ok(waSent.filter((m) => m.to === phones.a.slice(1) && m.template.name === 'purchase_received').length === 2, 'a repeated payment notice sends one message');
+}
+
+console.log('WhatsApp assistant');
+{
+  const hook = (body, token = 'local-hook') => fetch(`${FN}/whatsappWebhook`, { method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` }, body: JSON.stringify(body) }).then((r) => r.status);
+  const wrap = (field, value) => ({ object: 'whatsapp_business_account', entry: [{ id: '1', changes: [{ field, value }] }] });
+  let k = 0;
+  const say = (phone, body, extra = {}) => { const m = { from: phone.slice(1), id: `wamid.${run}${k++}`, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body }, ...extra }; return { m, send: () => hook(wrap('messages', { messages: [m] })) }; };
+  const until = async (f) => { for (let i = 0; i < 48; i++) { if (await f()) return true; await new Promise((r) => setTimeout(r, 250)); } return false; };
+  const quiet = () => new Promise((r) => setTimeout(r, 3500));
+  const chat = async (p) => (await db.doc(`chats/${p}`).get()).data() || {};
+  const Q = '+97253' + String(Date.now()).slice(-7), Z = '+97255' + String(Date.now()).slice(-7);
+  claudeSays = { reply: 'שלום, אני העוזרת האוטומטית.', needs_shira: false };
+
+  await db.doc('bot/config').set({ on: false, info: 'חניה: ברחוב' });
+  ok(await hook(wrap('messages', {}), 'wrong') === 401, 'webhook refuses a wrong key');
+  await say(Q, 'היי').send(); await quiet();
+  ok(!claude.length && !waText.length, 'switched off: no answer');
+
+  await db.doc('bot/config').set({ on: true }, { merge: true });
+  const one = say(phones.a, 'כמה כניסות נשארו לי? תז 038217618');
+  ok(await one.send() === 200, 'webhook accepts a message');
+  await one.send(); await say(phones.a, 'ויש מקום מחר?').send();
+  await until(() => waText.length); await quiet();
+  const c0 = claude[0], sys = c0?.system.map((x) => x.text).join('\n') || '', left = (await member(A.uid)).credits;
+  ok(claude.length === 1 && waText.length === 1 && waText[0].to === phones.a.slice(1) && waText[0].text.body === claudeSays.reply, 'two messages in a row (one delivered twice) get one answer', JSON.stringify([claude.length, waText]));
+  ok(c0?.key === 'Bearer local-claude' && c0.model === 'claude-opus-5-6' && !c0.tools, 'asks Claude, with no tools it could act with');
+  ok(sys.includes(`נשארו לה ${left} כניסות`) && sys.includes('חניה: ברחוב') && /₪/.test(sys) && /מקומות פנויים/.test(sys), 'knows her balance, the notes, prices and free places', sys.slice(-500));
+  ok(!sys.includes('בת בית') && !sys.includes('אביב אלף') && !JSON.stringify(c0).includes('038217618') && JSON.stringify(c0.messages).includes('ויש מקום מחר'), 'no names and no ID number are sent to Claude');
+
+  claudeSays = { reply: 'שירה תחזור אלייך.', needs_shira: true };
+  await say(Q, 'אפשר לתרגל אחרי ניתוח?').send();
+  ok(await until(async () => (await chat(Q)).needsReply), 'a question for Shira is listed for her');
+  ok(claude.at(-1).system[1].text.includes('לא רשום באתר'), 'an unknown number gets no balance');
+
+  const n = waText.length;
+  await hook(wrap('smb_message_echoes', { message_echoes: [{ from: '972502405854', to: Q.slice(1), id: `wamid.echo${run}`, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: 'היי, כאן שירה' } }] }));
+  await say(Q, 'תודה!').send(); await quiet();
+  ok(waText.length === n && (await chat(Q)).needsReply === false, 'after Shira answers herself it stays quiet, and the chat leaves the list');
+
+  claudeSays = { status: 400 };
+  await say(Z, 'יש שיעור היום?').send();
+  ok(await until(() => waText.some((m) => m.to === Z.slice(1) && m.text.body.includes('שירה תחזור'))) && await until(async () => (await chat(Z)).needsReply), 'when Claude fails she is told Shira will answer');
+  await say(Z, '', { type: 'audio', text: undefined, audio: { id: '1' } }).send();
+  const calls = claude.length;
+  ok(await until(() => waText.some((m) => m.to === Z.slice(1) && m.text.body.includes('רק הודעות כתובות'))) && claude.length === calls, 'a voice message gets a fixed answer');
+  ok(redact('0501234567 +972501234567 4580 4580 4580 4580') === '0501234567 +972501234567 [מספר הוסתר]', 'card numbers are hidden, phone numbers are not');
+  await db.doc('bot/config').delete();
   wa.close();
 }
 
@@ -253,6 +311,7 @@ console.log('Firestore rules');
 const rest = (user, method, path, body) => fetch(`${FS}/${path}`, { method, headers: { authorization: `Bearer ${user.token}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
 ok((await rest(A, 'PATCH', `classes/hack${run}`, { fields: { name: { stringValue: 'x' } } })).status === 403, 'member cannot write the timetable');
 ok((await rest(A, 'GET', `members/${B.uid}`)).status === 403, "member cannot read another member's balance");
+ok((await rest(A, 'GET', `chats/${phones.a}`)).status === 403 && (await rest(A, 'GET', 'bot/config')).status === 403 && (await rest(admin, 'GET', `chats/${phones.a}`)).status === 200, 'WhatsApp chats are readable by admins only');
 ok((await rest(A, 'GET', `members/${A.uid}`)).status === 200, 'member can read own balance');
 ok((await rest(A, 'PATCH', `members/${A.uid}?updateMask.fieldPaths=credits`, { fields: { credits: { integerValue: '999' } } })).status === 403, 'member cannot change own credits');
 ok((await rest(A, 'GET', `orders/${order}`)).status === 200, 'member can read own order');

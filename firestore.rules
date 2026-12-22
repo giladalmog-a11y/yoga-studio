@@ -42,6 +42,13 @@ service cloud.firestore {
       allow read: if signedIn() && (resource.data.uid == request.auth.uid || isAdmin());
     }
 
+    // The WhatsApp assistant: its switch and notes, and who is waiting for Shira. The messages themselves stay on the server.
+    match /bot/config { allow read, write: if isAdmin(); }
+    match /chats/{p} {
+      allow read: if isAdmin();
+      allow update: if isAdmin() && onlyChanges(['needsReply']);
+    }
+
     // Document id = admin phone in E.164 (+9725...). Written only by the adminSetAdmin/adminRemoveAdmin functions (and the seed script).
     match /admins/{p} {
       allow read: if signedIn() && (p == phone() || isAdmin());
