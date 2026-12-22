@@ -117,8 +117,18 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   `.mob` lines); desktop tables are unchanged.
 - Date and time in mixed Hebrew text flip; write "21.12.26, בשעה 23:06" or wrap in `<bdi dir="ltr">`.
 
+- **Settings that vanish can be read back**: point-in-time recovery lets a REST read of a document take `?readTime=` (whole minutes,
+  last 7 days). That is how the wiped settings were restored on 2026-12-22.
+- If Google Pay doesn't show in Grow's form, it isn't necessarily a fault: Grow shows it only when Google says the browser is ready.
+
 ## Decisions (with Gilad)
 
+- **Refunds** (`web/terms.html`, section 5): Gilad asked for none; the consumer law doesn't allow that online. Card or single
+  class: 14 days, unused entries only, fee of 5% or 100 ₪ (the lower), then nothing. Monthly: any time, pro rata. Purchase age 18.
+  Written from an unofficial copy of the law; a lawyer should review it. If the policy changes, update the page and its date.
+- Every online purchase goes through `openCheckout` (summary and terms checkbox). The server refuses without `terms: true` and
+  saves `termsAt` on the order.
+- The teacher's initials on class cards were removed. A class with no teacher shows only its length.
 - SMS sign-in and SMS sending: **Israel only**.
 - First sign-in asks for the **full name only** (no email). Email is optional in "עדכון פרטים" in the personal area.
 - Payments: Grow API plan with the in-site Growin Wallet SDK (best customer experience over cost).
@@ -134,18 +144,24 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    message isn't known. Our side looks right (the dev domain file is served unchanged with a 200), so ask Grow whether they
    registered lili8yoga.com for Apple Pay. Apple Pay, Bit and Google Pay charge real money even in the sandbox.
    **PayBox can't be completed in the sandbox** (Grow's docs: production only); on a phone its button opens a `test-app.link`
-   address that leads nowhere useful. Not a bug of ours. Test it after go-live, on a phone and on a computer (QR code).
+   address (PayBox's test app). Not a bug of ours. Test it after go-live, on a phone and on a computer (QR code).
    A Bit payment also went through (2026-12-22, order `paid`, 70 ₪).
-2. **Grow production**, after Grow's review: production userId and pageCode, `GROW_BASE_URL=https://secure.meshulam.co.il`, `VITE_GROW_ENV=PRODUCTION` in `.env.production`,
-   the production Apple Pay file from `docs/apple-pay/`, then switch on `onlinePayments` in settings. (It was switched on on 2026-12-22,
-   still on the sandbox, and Gilad chose to leave it on.)
-   Gilad asked to move to production on 2026-12-22. Grow issues the production identifiers only after a review (support@grow.business,
-   several business days) that also checks the site (https://developers.grow.business/reference/live-environment.md). Live since 2026-12-22 (Gilad
-   approved): `web/terms.html` (/terms), footer with phone, terms and "ביטול עסקה" (the
-   consumer law wants that link on the home page), and a purchase summary with a terms checkbox before every payment (`openCheckout`;
-   the server refuses without `terms: true` and saves `termsAt`). Gilad wanted no refunds at all; the law gives 14 days on online
-   purchases (fee: the lower of 5% or 100 ₪) and can't be waived, so the text says that. A lawyer should review it.
-   Next: Gilad sends Grow the review request; then the production identifiers.
+2. **Grow production: waiting for Grow** (as of 2026-12-22). They issue the production identifiers only after a review of the
+   integration and the site, "several business days" (https://developers.grow.business/reference/live-environment.md). Gilad has
+   the request text for support@grow.business; check with him that it was sent. What the review needs from the site is live:
+   `/terms`, footer with phone, terms and "ביטול עסקה", and the approval checkbox.
+   **When the identifiers arrive:**
+   1. `functions/.env.yoga-d9bd8`: production `GROW_USER_ID` and `GROW_PAGE_CODE`, `GROW_BASE_URL=https://secure.meshulam.co.il`.
+      If they also give an apiKey: the code doesn't send one yet; it goes in Secret Manager, never in chat or git.
+   2. `.env.production`: `VITE_GROW_ENV=PRODUCTION`.
+   3. Copy `docs/apple-pay/production-…` over `web/public/.well-known/apple-developer-merchantid-domain-association`.
+   4. Build, run e2e, deploy hosting and functions together (`createCheckout`, `paymentNotify`).
+   5. Gilad makes one small real purchase per method: card, Bit, Apple Pay (Safari), Google Pay (Chrome on a computer works,
+      no Android needed), PayBox (phone and computer). Then he cancels them with Grow. A temporary cheap product is the easy
+      way; hide it afterwards, since customers see it too.
+   `onlinePayments` has been **on for everyone since 2026-12-22, still on the sandbox**. Gilad knows and chose to leave it: anyone
+   with the test card gets real entries for free, and Bit / Apple Pay / Google Pay may charge real money. Don't send the
+   site to customers before production.
 3. **SMS provider**: not chosen yet (only the waitlist SMS uses it; sign-in codes go through Firebase). `sms.js` supports
    InforU; Global SMS or TextMe are cheaper options that need a small adapter. The token goes to Secret Manager.
 4. **Domain lili8.yoga** (bought 2026-12-21): after Grow is live, make it the main address. It must cover the Grow notify
@@ -165,6 +181,12 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      every 13 days. Don't connect it to an Instagram account, Facebook Page, Meta Business Suite inbox or Business AI, and
      don't enable marketing messages in the app, before onboarding. WhatsApp for Windows is not supported.
    - This probably replaces the SMS provider (item 3).
+6. **Wrong text on the site**: the "מדיניות ביטולים" box (`renderPolicy`) says someone moved in from the waitlist gets an SMS, but
+   `SMS_PROVIDER=none`, so nobody is told. Offered to Gilad: replace with "כדאי לבדוק באזור האישי" until WhatsApp works. No answer yet.
+7. **Contact phone** on the site (footer in `web/index.html`, and `web/terms.html`, also its WhatsApp cancellation link) is
+   Gilad's own mobile. Replace it when the WhatsApp business number exists.
+8. **Leftovers**: test classes on the live timetable (`גד`, `גדדגגד`, `נסיון`) are Gilad's to remove. A 70 ₪ Bit payment from testing
+   (2026-12-22, asmachta 184370756) was probably a real charge; Gilad was told to check and ask Grow to cancel it.
 
 ## Backups
 
