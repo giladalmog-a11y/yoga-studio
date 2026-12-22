@@ -136,8 +136,12 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    address that leads nowhere useful. Not a bug of ours. Test it after go-live, on a phone and on a computer (QR code).
    A Bit payment also went through (2026-12-22, order `paid`, 70 ₪).
 2. **Grow production**, after Grow's review: production userId and pageCode, `GROW_BASE_URL=https://secure.meshulam.co.il`, `VITE_GROW_ENV=PRODUCTION` in `.env.production`,
-   the production Apple Pay file from `docs/apple-pay/`, then switch on `onlinePayments` in settings. Until then customers
-   can't buy online; admins can (to test).
+   the production Apple Pay file from `docs/apple-pay/`, then switch on `onlinePayments` in settings. (It was switched on on 2026-12-22,
+   still on the sandbox, and Gilad chose to leave it on.)
+   Gilad asked to move to production on 2026-12-22. Grow issues the production identifiers only after a review (support@grow.business,
+   several business days) that also checks the site (https://developers.grow.business/reference/live-environment.md). **Missing on our site:**
+   a contact phone, terms linked from the home page (service delivery, liability, minimum age, cancellation, privacy), and a
+   terms checkbox with a link in the purchase dialog. The address is there. Waiting for the details from Gilad and Shira.
 3. **SMS provider**: not chosen yet (only the waitlist SMS uses it; sign-in codes go through Firebase). `sms.js` supports
    InforU; Global SMS or TextMe are cheaper options that need a small adapter. The token goes to Secret Manager.
 4. **Domain lili8.yoga** (bought 2026-12-21): after Grow is live, make it the main address. It must cover the Grow notify
