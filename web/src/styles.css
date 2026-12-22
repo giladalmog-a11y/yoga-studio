@@ -1,4 +1,4 @@
-/* Admin site. Same design language as the customer site (site.css): Heebo + Frank Ruhl Libre,
+/* Admin site. Same design language as the customer site (site.css): Heebo (Frank Ruhl Libre in the logo only),
    olive on cream, thin borders, small radii. Sizes are a little larger: this is a working tool. */
 :root{color-scheme:light;
 --bg:oklch(98.1% .009 85);--ink:oklch(30% .025 100);--muted:oklch(52% .018 100);
@@ -6,7 +6,7 @@
 --pri:oklch(43% .055 127);--priInk:oklch(99% .009 85);--soft:oklch(93.5% .028 110);--hover:oklch(95.5% .02 110);
 --rose:oklch(56% .14 30);--roseBg:oklch(95% .03 30);--ok:oklch(50% .08 145);--okBg:oklch(94% .035 140);
 --warmBg:oklch(95.6% .012 85);--shadow:0 8px 25px oklch(30% .02 100/.04);
---display:"Frank Ruhl Libre",serif;--sans:"Heebo",sans-serif;
+--display:"Heebo",sans-serif;--logo:"Frank Ruhl Libre",serif;--sans:"Heebo",sans-serif;
 --vinyasa:oklch(53% .066 130);--vinyasa-bg:oklch(94% .03 120);--hatha:oklch(52% .065 55);--hatha-bg:oklch(94.7% .035 70);
 --yin:oklch(53% .04 310);--yin-bg:oklch(95% .017 310);--restorative:oklch(52% .05 230);--restorative-bg:oklch(95% .018 230)}
 *{box-sizing:border-box;min-width:0}
@@ -49,7 +49,7 @@ a.btnlink.ghost:hover{background:var(--hover)}
 
 /* top bar: the customer site's header */
 .topbar-in{display:flex;align-items:center;justify-content:space-between;gap:16px;height:96px;border-bottom:1px solid var(--line)}
-.wordmark{font-family:var(--display);color:var(--pri);display:flex;align-items:center;gap:10px;font-size:25px;line-height:1.05;text-decoration:none}
+.wordmark{font-family:var(--logo);color:var(--pri);display:flex;align-items:center;gap:10px;font-size:25px;line-height:1.05;text-decoration:none}
 .brand-symbol{border:1px solid var(--pri);border-radius:50%;place-items:center;width:43px;height:43px;display:grid}
 .wordmark-sub{display:block;font-family:var(--sans);letter-spacing:1.5px;margin-top:7px;font-size:9px}
 .topbar .acts{flex-wrap:nowrap}
@@ -61,11 +61,11 @@ a.btnlink.ghost:hover{background:var(--hover)}
 .hero-row{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap}
 .eyebrow{color:var(--pri);letter-spacing:.8px;display:flex;align-items:center;gap:9px;font-size:11px;font-weight:600}
 .eyebrow>span:first-child{background:var(--pri);border-radius:50%;width:5px;height:5px;flex:none}
-.hero h1{font-family:var(--display);font-size:42px;margin-top:12px}
+.hero h1{font-family:var(--display);font-weight:700;font-size:36px;margin-top:12px}
 .stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:26px}
 .stat{display:grid;gap:4px;justify-items:start;text-align:start;padding:16px 18px;min-height:0;border-radius:6px;background:var(--card);box-shadow:var(--shadow);font-weight:400;cursor:default}
 .stat:hover{background:var(--card)}
-.stat b{font:500 30px/1.1 var(--display);color:var(--pri)}
+.stat b{font:700 27px/1.1 var(--display);color:var(--pri)}
 .stat span{font-size:12px;color:var(--muted)}
 #goWarn{cursor:pointer}
 #goWarn:hover{border-color:var(--pri)}
@@ -78,7 +78,7 @@ nav.tabs a[aria-current=page]{color:var(--pri);font-weight:500}
 nav.tabs a[aria-current=page]::after{content:"";position:absolute;inset-inline:0;bottom:-1px;height:2px;background:var(--pri)}
 main.admin{padding-block:26px 56px}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:18px}
-.bar h2,form.settings h2{font-family:var(--display);font-size:26px;margin:0}
+.bar h2,form.settings h2{font-family:var(--display);font-weight:700;font-size:23px;margin:0}
 .weeknav{display:flex;gap:5px;align-items:center}
 .weeknav button{min-height:34px;font-size:13px;padding:0 12px}
 .weeknav #prev,.weeknav #next{width:34px;padding:0}
@@ -87,7 +87,7 @@ main.admin{padding-block:26px 56px}
 .me{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:28px;display:grid;gap:12px;max-width:460px;box-shadow:var(--shadow)}
 .me p{margin:0}
 .login{display:grid;gap:12px}
-.login h2{font-family:var(--display);font-size:28px}
+.login h2{font-family:var(--display);font-weight:700;font-size:25px}
 .login p{margin:0;color:var(--muted);line-height:1.7}
 .login .code{font-size:24px;letter-spacing:.3em;text-align:center}
 .loading{color:var(--muted)}
@@ -134,7 +134,7 @@ td button{min-height:32px;padding:0 11px;font-size:12px}
 .tag.bad{background:var(--roseBg);color:var(--rose)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:18px}
 .kpis div{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px 18px;box-shadow:var(--shadow)}
-.kpis b{display:block;font:500 28px/1.1 var(--display);color:var(--pri)}
+.kpis b{display:block;font:700 25px/1.1 var(--display);color:var(--pri)}
 .kpis span{font-size:12px;color:var(--muted)}
 .list{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .list li{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:8px 12px;border:1px solid var(--line);border-radius:6px;flex-wrap:wrap;background:var(--card)}
@@ -149,7 +149,7 @@ form.settings{display:grid;gap:16px;max-width:640px;background:var(--card);borde
 dialog{border:0;border-radius:12px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--card);color:var(--ink);box-shadow:0 20px 60px oklch(30% .02 100/.18)}
 dialog::backdrop{background:oklch(25% .02 100/.45)}
 .dh{padding:26px 28px 6px;display:flex;justify-content:space-between;gap:10px;align-items:start}
-.dh h2{font-family:var(--display);font-size:28px;margin:0}
+.dh h2{font-family:var(--display);font-weight:700;font-size:25px;margin:0}
 .dh p{margin:6px 0 0;color:var(--muted);font-size:13px}
 .dh button{border:0;background:transparent;color:var(--muted);min-height:32px;width:32px;padding:0;font-size:15px}
 .dh button:hover{background:var(--hover)}
@@ -171,7 +171,7 @@ dialog::backdrop{background:oklch(25% .02 100/.45)}
 
 /* local test payment page (pay-mock.html, development only) */
 header.band{border-bottom:1px solid var(--line);padding-block:28px}
-.band h1{font-family:var(--display);font-size:34px;color:var(--pri)}
+.band h1{font-family:var(--display);font-weight:700;font-size:30px;color:var(--pri)}
 .band .sub{margin:6px 0 0;color:var(--muted)}
 .cw{max-width:680px}
 .me .hi{display:flex;justify-content:space-between;gap:10px;font-size:18px}
@@ -182,7 +182,7 @@ header.band{border-bottom:1px solid var(--line);padding-block:28px}
   .brand-symbol{width:38px;height:38px}
   .topbar .acts a,.topbar .acts button{font-size:11px;padding:0 10px}
   .hero{padding-top:26px}
-  .hero h1{font-size:34px}
+  .hero h1{font-size:30px}
   .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stat{padding:13px 14px}.stat b{font-size:26px}
   nav.tabs{gap:22px}
@@ -215,7 +215,7 @@ header.band{border-bottom:1px solid var(--line);padding-block:28px}
 
 /* Admins list in settings */
 .admins-box{display:grid;gap:14px;max-width:640px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:22px;box-shadow:var(--shadow);margin-top:22px}
-.admins-box h2{font-family:var(--display);font-size:26px;margin:0}
+.admins-box h2{font-family:var(--display);font-weight:700;font-size:23px;margin:0}
 .admins-box .note{margin:0}
 .admins-list{list-style:none;margin:0;padding:0;display:grid;gap:0}
 .admins-list li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}

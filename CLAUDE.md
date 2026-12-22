@@ -142,7 +142,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   stays, marked "בוטל", and entries are refunded. Members get no message when a class is cancelled, so the mark matters.
 - The top banner (photo, slogan, "לשיעור הבא שלך", address link) was removed on 2026-12-22 at Gilad's request; the page opens with the
   timetable. Larger text and filled buttons: the last block of `site.css` has the final word on sizes. Headings and prices use
-  Heebo like the rest of the site; the serif is only in the studio's name.
+  Heebo like the rest of the site, in the admin site too; the serif is only in the studio's name.
 - Header subtitle: "סטודיו ליוגה בהשראת איינגר".
 
 ## Open items (update as they change)
