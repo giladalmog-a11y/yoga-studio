@@ -120,7 +120,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   service agent, "SMS defense" switched on by Gilad in the reCAPTCHA console, and `recaptchaConfig` in `admin/v2/projects/yoga-d9bd8/config`:
   `phoneEnforcementState: ENFORCE`, `useSmsTollFraudProtection: true`, block above score 0.7 (the most lenient Google advises). The live site
   uses it (checked with a US number, refused by region as expected); Gilad then
-  got a real SMS (2026-12-22); **whether the friend who was refused gets one is not confirmed yet**.
+  got a real SMS (2026-12-22); the friend got
+  in too, but see the times in Firebase Auth: a send succeeded at 21:37, around when it was switched on, so what cured it isn't proven.
   ENFORCE has no fallback. **To turn off**: PATCH that config with `updateMask=recaptchaConfig.phoneEnforcementState,recaptchaConfig.useSmsTollFraudProtection`,
   values `OFF` and `false`; the site then uses the old check by itself. Free up to 10,000 checks a month. Metrics:
   `identitytoolkit.googleapis.com/recaptcha/verdict_count` and `sms_tf_risk_scores`. Guide: docs.cloud.google.com/identity-platform/docs/recaptcha-tfp. Count failures: Cloud Monitoring,
