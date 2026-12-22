@@ -126,6 +126,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   values `OFF` and `false`; the site then uses the old check by itself. Free up to 10,000 checks a month. Metrics:
   `identitytoolkit.googleapis.com/recaptcha/verdict_count` and `sms_tf_risk_scores`. Guide: docs.cloud.google.com/identity-platform/docs/recaptcha-tfp. Count failures: Cloud Monitoring,
   `serviceruntime.googleapis.com/api/request_count`, service identitytoolkit, method SendVerificationCode, by response code.
+- **Android may offer "lili8yoga" as the sign-in code**: Google's SMS ends with the site's domain, which has a digit, and the text is
+  read-only. The code field in `login.js` takes only six digits (also from a whole pasted message) and explains otherwise. No regex
+  lookbehind there: old iPhones fail to load the file. Only sending our own codes would change the suggestion itself.
 - **Native `<input type=time>` and `<input type=date>` flip in RTL** (11:00 was saved as 00:11). Use the dropdown helpers
   `timeSelect` and `dateSelect`/`readDate` in `admin.js`.
 - **Grow's `growPayment.init()` returns before the SDK is ready** (about 2s later on a cold load). Calling

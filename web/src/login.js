@@ -102,13 +102,21 @@ export function mountLogin(el, { title = 'כניסה עם מספר נייד', te
   function stepCode() {
     el.innerHTML = `<form class="login" id="lgF" novalidate>
       <h2>הקלידי את הקוד</h2><p>שלחנו SMS למספר <bdi dir="ltr">${esc(formatPhone(phone))}</bdi></p>
-      <label>קוד אימות<input id="lgCode" class="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" dir="ltr"></label>
+      <label>קוד אימות<input id="lgCode" class="code" inputmode="numeric" autocomplete="one-time-code" dir="ltr"></label>
       <button class="pri" id="lgOk" type="submit">כניסה</button>
       <p class="lg-wait" role="status" hidden></p>
       <p class="msg" id="lgMsg"></p>
       <button class="link" type="button" id="lgBack">שינוי מספר או שליחה מחדש</button></form>`;
     const code = el.querySelector('#lgCode'), msg = el.querySelector('#lgMsg'), btn = el.querySelector('#lgOk');
     code.focus();
+    // The SMS reads "123456 is your verification code for lili8yoga.com" and Google doesn't let us change it. Some Android keyboards
+    // offer "lili8yoga" as the code because it has a digit. Take only a code: from a whole pasted message too, never from a name.
+    code.addEventListener('input', () => {
+      const raw = code.value, words = /\p{L}/u.test(raw);
+      const v = words ? (/(?:^|\D)(\d{6})(?!\d)/.exec(raw)?.[1] || '') : raw.replace(/\D/g, '').slice(0, 6);
+      if (v !== raw) code.value = v;
+      msg.textContent = words && !v ? 'זה שם האתר ולא הקוד. הקלידי את 6 הספרות מההודעה.' : '';
+    });
     el.querySelector('#lgBack').onclick = () => { resetVerifier(); stepPhone(); };
     el.querySelector('#lgF').addEventListener('submit', async (e) => {
       e.preventDefault();
