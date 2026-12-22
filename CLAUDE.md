@@ -132,6 +132,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    wallet opened, Grow notified the server and the order became `paid`. **Apple Pay fails** in Safari on the Mac; the exact
    message isn't known. Our side looks right (the dev domain file is served unchanged with a 200), so ask Grow whether they
    registered lili8yoga.com for Apple Pay. Apple Pay, Bit and Google Pay charge real money even in the sandbox.
+   **PayBox can't be completed in the sandbox** (Grow's docs: production only); on a phone its button opens a `test-app.link`
+   address that leads nowhere useful. Not a bug of ours. Test it after go-live, on a phone and on a computer (QR code).
+   A Bit payment also went through (2026-12-22, order `paid`, 70 ₪).
 2. **Grow production**, after Grow's review: production userId and pageCode, `GROW_BASE_URL=https://secure.meshulam.co.il`, `VITE_GROW_ENV=PRODUCTION` in `.env.production`,
    the production Apple Pay file from `docs/apple-pay/`, then switch on `onlinePayments` in settings. Until then customers
    can't buy online; admins can (to test).
