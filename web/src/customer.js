@@ -340,7 +340,7 @@ function renderClasses() {
     const o = occurrence(d, c), f = offer(d, c, o), st = styleOf(c);
     return `<article class="class-card${f.booked ? ' is-booked' : ''}${o.cancelled ? ' is-off' : ''}" data-card="${esc(c.id)}" tabindex="0" aria-label="${esc(o.name)}, ${esc(o.time)}">
       <div class="class-time"><strong>${esc(o.time)}</strong><span>${endOf(o.time, o.dur)}</span><span class="time-period">${period(o.time)}</span></div>
-      <div class="class-info style-${st}"><span class="style-tag"><span></span>${esc(STYLES[st].label)}</span><h4>${esc(o.name)}</h4>
+      <div class="class-info style-${st}"><span class="style-tag${o.name.includes(STYLES[st].label) ? ' in-name' : ''}"><span></span>${esc(STYLES[st].label)}</span><h4>${esc(o.name)}</h4>${/class="(state|full)"/.test(f.state || '') ? `<span class="phone-state">${f.state}</span>` : ''}
         <div class="class-meta">${o.teacher ? `<span>${esc(o.teacher)}</span><span class="meta-divider">·</span>` : ''}<span>${icon('clock', 11)}${esc(o.dur)} דק׳</span></div>
         <span class="level">${esc(levelOf(c))}</span></div>
       <div class="class-action">${f.btn}${f.state}</div>

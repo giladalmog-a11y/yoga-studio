@@ -391,22 +391,26 @@ footer>span:first-child{font-size:21px}
 .empty-state h4{font-size:20px;font-weight:600}
 .terms h1{font-size:32px;font-weight:700}.terms h2{font-size:21px;font-weight:700}
 @media (width<=760px){.section-heading h1,.section-heading h2{font-size:31px}.price-card .price{font-size:30px}}
-/* Phone: a class takes three short lines. Name and style on top; teacher, length and level beside the button.
-   The card's inner boxes dissolve (display:contents) so their parts sit on one grid. */
+/* Phone: a class takes three short lines: name and style, teacher and length, level.
+   The button stands alone at the side, centred, with nothing above or below it (Gilad's request).
+   A status (registered, waiting, full, cancelled) takes the style's place after the name. */
+.phone-state{display:none}
 @media (width<=760px){
   .class-list{gap:10px}
-  .class-card{grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:10px;row-gap:0;padding:13px 12px;align-items:center}
-  .class-info,.class-action{display:contents}
-  .class-time{grid-area:1/1/4/2;align-self:stretch;justify-content:center;padding:0;padding-inline-end:10px}
+  .class-card{grid-template-columns:auto minmax(0,1fr) auto;gap:0 10px;padding:13px 12px;align-items:center}
+  .class-time{align-self:stretch;justify-content:center;padding:0;padding-inline-end:10px}
   .class-time .time-period{display:none}
-  .class-info h4{grid-area:1/2/2/4;margin:0 0 5px}
-  .style-tag{grid-area:1/4/2/5;align-self:start;justify-self:end;margin-bottom:5px}
-  .class-meta{grid-area:2/2/3/3}
-  .level{grid-area:3/2/4/3;margin:0}
-  .class-action .btn{grid-area:2/3/4/5;justify-self:end;height:44px;min-width:92px;padding:0 11px}
-  /* registered, waiting, full or cancelled: that takes the style's place; plain cards need no note */
-  .class-action>span{display:none}
-  .class-action>span.state,.class-action>span.full,.class-card.is-booked .class-action>span.state{display:inline-flex;grid-area:1/4/2/5;align-self:start;justify-self:end;margin:2px 0 5px}
-  .class-card.is-booked .class-action>span.state{padding:2px 11px}
-  .class-card:has(.class-action>.state,.class-action>.full) .style-tag{display:none}
+  .class-info{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px}
+  .class-info h4{margin:0}
+  .style-tag{order:1}
+  .phone-state{order:1;display:inline-flex}
+  .class-info:has(.phone-state) .style-tag,.style-tag.in-name{display:none}
+  .class-meta{order:2;flex:0 0 100%}
+  .level{order:3;flex:0 0 100%;margin:0}
+  .phone-state>span{display:inline-flex;align-items:center;gap:4px;font-size:14px;font-weight:600;color:var(--primary)}
+  .phone-state>.full{color:var(--hatha)}
+  .is-booked .phone-state>.state{background:var(--primary);color:var(--primary-foreground);border-radius:20px;padding:2px 10px}
+  .class-action>span,.class-card.is-booked .class-action>span.state{display:none}
+  .class-action .btn{height:44px;min-width:92px;padding:0 11px}
+  .class-action .btn svg{display:none}
 }
