@@ -168,7 +168,8 @@ ok((await call(admin, 'adminCancelSession', { classId: o2, date: d2 })).removed 
 ok(cs.removed === false && (await active(cid2)) === true, 'cancelling one date of a weekly class keeps the class');
 
 console.log('Payment notification security');
-const co = await call(A, 'createCheckout', { productId: 'card5' });
+ok((await rejects(call(A, 'createCheckout', { productId: 'card5' })))?.status === 'FAILED_PRECONDITION', 'no purchase without approving the terms');
+const co = await call(A, 'createCheckout', { productId: 'card5', terms: true });
 const u = new URL(co.url), order = u.searchParams.get('order'), key = u.searchParams.get('key'), pid = u.searchParams.get('pid');
 const notify = (k, body) => fetch(`${FN}/paymentNotify?order=${order}&key=${k}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const credits0 = (await member(A.uid)).credits;

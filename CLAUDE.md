@@ -36,6 +36,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | Path | What |
 | --- | --- |
 | `web/index.html`, `web/src/customer.js`, `web/src/site.css` | Customer site |
+| `web/terms.html` | Terms, cancellation and privacy (static) |
 | `web/admin.html`, `web/src/admin.js`, `web/src/styles.css` | Admin site |
 | `web/src/grow.js` | Opens Grow's payment wallet over the site (waits until their SDK is ready) |
 | `web/src/login.js`, `phone.js`, `fb.js`, `util.js`, `icons.js` | Shared: SMS sign-in, Israeli phone field, Firebase init, helpers, icons |
@@ -46,7 +47,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (56 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (57 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -73,7 +74,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 56 passed
+node scripts/e2e.mjs                                  # must stay 57 passed
 ```
 
 SMS codes in the emulator: `curl http://127.0.0.1:9099/emulator/v1/projects/demo-yoga/verificationCodes`.
@@ -139,9 +140,12 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    the production Apple Pay file from `docs/apple-pay/`, then switch on `onlinePayments` in settings. (It was switched on on 2026-12-22,
    still on the sandbox, and Gilad chose to leave it on.)
    Gilad asked to move to production on 2026-12-22. Grow issues the production identifiers only after a review (support@grow.business,
-   several business days) that also checks the site (https://developers.grow.business/reference/live-environment.md). **Missing on our site:**
-   a contact phone, terms linked from the home page (service delivery, liability, minimum age, cancellation, privacy), and a
-   terms checkbox with a link in the purchase dialog. The address is there. Waiting for the details from Gilad and Shira.
+   several business days) that also checks the site (https://developers.grow.business/reference/live-environment.md). Built on 2026-12-22, **not
+   deployed until Gilad and Shira approve the text**: `web/terms.html` (/terms), footer with phone, terms and "ביטול עסקה" (the
+   consumer law wants that link on the home page), and a purchase summary with a terms checkbox before every payment (`openCheckout`;
+   the server refuses without `terms: true` and saves `termsAt`). Gilad wanted no refunds at all; the law gives 14 days on online
+   purchases (fee: the lower of 5% or 100 ₪) and can't be waived, so the text says that. A lawyer should review it.
+   To deploy: hosting and `functions:createCheckout` together. Then send Grow the review request.
 3. **SMS provider**: not chosen yet (only the waitlist SMS uses it; sign-in codes go through Firebase). `sms.js` supports
    InforU; Global SMS or TextMe are cheaper options that need a small adapter. The token goes to Secret Manager.
 4. **Domain lili8.yoga** (bought 2026-12-21): after Grow is live, make it the main address. It must cover the Grow notify

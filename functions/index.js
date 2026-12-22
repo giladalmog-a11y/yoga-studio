@@ -458,6 +458,7 @@ export const createCheckout = onCall(async (req) => {
   const uid = requireUser(req);
   const productId = req.data?.productId;
   if (typeof productId !== 'string' || !/^[\w-]{1,60}$/.test(productId)) fail('invalid-argument', 'מוצר לא תקין');
+  if (req.data?.terms !== true) fail('failed-precondition', 'צריך לאשר את התקנון לפני רכישה. רענני את הדף ונסי שוב.');
   const [pSnap, mSnap] = await Promise.all([db.doc(`products/${productId}`).get(), db.doc(`members/${uid}`).get()]);
   if (!pSnap.exists || pSnap.data().active === false) fail('not-found', 'המוצר לא זמין');
   if (!mSnap.exists || !mSnap.data().name) fail('failed-precondition', 'צריך להשלים שם לפני רכישה');
@@ -475,7 +476,7 @@ export const createCheckout = onCall(async (req) => {
   const key = randomBytes(24).toString('hex');
   const orderRef = db.collection('orders').doc();
   const order = {
-    uid, memberName: m.name, productId, product: productSnapshot(p), sum: p.price, status: 'pending',
+    uid, memberName: m.name, productId, product: productSnapshot(p), sum: p.price, status: 'pending', termsAt: Date.now(),
     provider: provider().name, keyHash: sha(key), createdAt: Date.now(),
     // Sandbox / local mock: shown as "בדיקה" in the admin and left out of the income figures.
     test: provider().name === 'mock' || String(process.env.GROW_BASE_URL || '').includes('sandbox'),

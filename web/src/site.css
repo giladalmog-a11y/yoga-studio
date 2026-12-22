@@ -255,4 +255,20 @@ html.wallet-open,html.wallet-open body{overflow:hidden;overscroll-behavior:none}
 .paying{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 0 6px;color:var(--primary);text-align:center}
 .paying .spin{width:26px;height:26px;margin:0}
 /* The tapped "לרכישה" while the form is on its way: working, not switched off. */
-.btn[data-buy][data-label]:disabled{opacity:.92;cursor:progress}
+.btn[data-pay][data-label]:disabled{opacity:.92;cursor:progress}
+
+/* Contact and legal links in the footer, the terms page, and the approval before a payment. */
+.foot-links{display:flex;flex-wrap:wrap;gap:6px 20px;font-size:13px}
+.foot-links a{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--border)}
+.foot-links a:hover{color:var(--primary)}
+@media (width<=760px){.foot-links{order:3;width:100%}}
+.class-dialog .agree{display:flex;align-items:flex-start;gap:10px;font-size:14px;font-weight:400;line-height:1.6;cursor:pointer}
+.class-dialog .agree input{width:20px;height:20px;flex:none;margin:1px 0 0;padding:0;accent-color:var(--primary)}
+.class-dialog .agree a{color:var(--primary);text-decoration:underline;text-underline-offset:3px}
+.agree-msg{color:var(--destructive);font-size:13px}.agree-msg:empty{display:none}
+.terms{max-width:720px;margin:auto;padding:36px 22px 70px;font-size:16px;line-height:1.8}
+.terms h1{font-family:var(--font-display);font-size:36px;font-weight:500;margin:18px 0 4px}
+.terms h2{font-family:var(--font-display);color:var(--primary);font-size:23px;font-weight:500;margin:32px 0 8px;scroll-margin-top:20px}
+.terms h3{font-size:16px;font-weight:600;margin:18px 0 4px}
+.terms p{margin:0 0 10px}.terms ul{margin:0;padding-inline-start:20px;list-style:disc}.terms li{margin-bottom:8px}
+.terms a{color:var(--primary);text-decoration:underline;text-underline-offset:3px}.terms-date{color:var(--muted-foreground);font-size:14px}

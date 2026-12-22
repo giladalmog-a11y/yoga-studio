@@ -11,7 +11,7 @@ export default defineConfig(({ command }) => ({
     emptyOutDir: true,
     rollupOptions: {
       // The fake checkout page exists only on the local dev server.
-      input: { main: p('web/index.html'), admin: p('web/admin.html'), ...(command === 'serve' ? { pay: p('web/pay-mock.html') } : {}) },
+      input: { main: p('web/index.html'), admin: p('web/admin.html'), terms: p('web/terms.html'), ...(command === 'serve' ? { pay: p('web/pay-mock.html') } : {}) },
     },
   },
   server: {

@@ -459,8 +459,8 @@ new IntersectionObserver((es) => { nearPrices = es.some((e) => e.isIntersecting)
 /** While a payment opens, the tapped "לרכישה" button turns and the others wait. Called again after each
  *  render, which rebuilds the price list. */
 function paintPaying() {
-  document.querySelectorAll('[data-buy]').forEach((b) => {
-    const on = S.paying === b.dataset.buy;
+  document.querySelectorAll('[data-buy],[data-pay]').forEach((b) => {
+    const on = !!S.paying && S.paying === b.dataset.pay;
     b.disabled = !!S.paying;
     if (on && !b.dataset.label) { b.dataset.label = b.innerHTML; b.innerHTML = '<span class="spin" aria-hidden="true"></span>פותחת תשלום…'; }
     else if (!on && b.dataset.label) { b.innerHTML = b.dataset.label; delete b.dataset.label; }
@@ -475,7 +475,7 @@ async function startPayment(productId) {
   S.paying = productId; paintPaying();
   try {
     warmUp();
-    const r = await call('createCheckout', { productId });
+    const r = await call('createCheckout', { productId, terms: true });
     if (!wanted()) return;
     if (!r.authCode) { location.href = r.url; return; }
     const opened = await openWallet({ authCode: r.authCode, orderId: r.orderId, environment: r.env || 'DEV', wanted, on: { success: watchOrder, fail: toast } });
@@ -490,7 +490,7 @@ function openBuy(forClass) {
   warmUp();
   const why = expired ? `הכרטיסייה שלך בתוקף עד ${fmt(m.creditsExpire)}, לפני מועד השיעור.` : 'נגמרו הכניסות בכרטיסייה שלך.';
   const cards = S.products.map((p) => {
-    const detail = p.type === 'monthly' ? `ללא הגבלה · ${p.validDays} יום` : `${p.credits} ${p.credits === 1 ? 'כניסה' : 'כניסות'} · ${p.validDays} יום`;
+    const detail = productDetail(p);
     const per = p.type !== 'monthly' && p.credits > 1 ? ` · ${money(Math.round(p.price / p.credits))} לשיעור` : '';
     return `<div class="buy-item"><div><b>${esc(p.name)}</b><small>${esc(detail)}${per}</small></div><span class="price">${money(p.price)}</span>
       ${online ? `<button type="button" class="btn btn-pri" data-buy="${esc(p.id)}"${c ? ` data-for-class="${esc(c.id)}" data-for-date="${forClass.date}"` : ''}>לרכישה</button>` : ''}</div>`;
@@ -500,6 +500,21 @@ function openBuy(forClass) {
     <div class="buy-list">${cards}</div>
     ${online ? '' : '<div class="dialog-notice"><strong>רכישה בסטודיו</strong><p>רכישה באתר תיפתח בקרוב. בינתיים אפשר לרכוש בסטודיו, והכניסות ייטענו לחשבון שלך.</p></div>'}
     <div class="dialog-actions"><button type="button" class="btn" data-dismiss>חזרה למערכת</button></div>`);
+}
+
+const productDetail = (p) => (p.type === 'monthly' ? `ללא הגבלה · ${p.validDays} יום` : `${p.credits} ${p.credits === 1 ? 'כניסה' : 'כניסות'} · ${p.validDays} יום`);
+
+/** The step before the payment form: what she is buying, and her approval of the terms (Grow and the law ask for it).
+ *  Every purchase goes through here. */
+function openCheckout(productId) {
+  const p = S.products.find((x) => x.id === productId);
+  if (!p) { toast('המוצר לא זמין כרגע'); return; }
+  warmUp();
+  openModal('checkout', `<h2 class="dialog-title">סיכום הרכישה</h2>
+    <div class="buy-item"><div><b>${esc(p.name)}</b><small>${esc(productDetail(p))}</small></div><span class="price">${money(p.price)}</span></div>
+    <label class="agree"><input type="checkbox" id="agree"><span>אני מעל גיל 18 ומאשרת את <a href="/terms" target="_blank" rel="noopener">התקנון</a>, כולל תנאי הביטול</span></label>
+    <p class="agree-msg" id="agreeMsg" role="alert"></p>
+    <div class="dialog-actions"><button type="button" class="btn btn-pri" data-pay="${esc(p.id)}">לתשלום</button><button type="button" class="btn" data-dismiss>חזרה</button></div>`);
 }
 
 /** Sign-in in the dialog, remembering what she was about to do. */
@@ -571,9 +586,8 @@ async function runPending() {
       if (!entitlement(S.member, p.date)) { openBuy({ classId: c.id, date: p.date }); return; }
       await doBook(c, p.date);
     } else if (p.buy) {
-      // Straight after signing in there is no dialog to wait in: show one.
-      openModal('paying', '<div class="paying" role="status"><span class="spin" aria-hidden="true"></span><p>פותחת את טופס התשלום…</p></div>');
-      try { await startPayment(p.buy); } finally { if (S.modal === 'paying') closeModal(); }
+      sessionStorage.removeItem('afterPay'); // left from a purchase she gave up
+      openCheckout(p.buy);
     }
   } catch (e) {
     if (!e.details?.needsPlan) toast(e.message);
@@ -631,7 +645,13 @@ document.addEventListener('click', (e) => {
     // Bought from the "no credits" popup: book that class as soon as the payment is confirmed.
     if (t.dataset.forClass) sessionStorage.setItem('afterPay', JSON.stringify({ classId: t.dataset.forClass, date: t.dataset.forDate }));
     else sessionStorage.removeItem('afterPay');
-    startPayment(t.dataset.buy).catch((e) => {
+    openCheckout(t.dataset.buy);
+    return;
+  }
+  if (t.dataset.pay) {
+    if (!$('agree')?.checked) { $('agreeMsg').textContent = 'צריך לאשר את התקנון כדי להמשיך לתשלום.'; $('agree')?.focus(); return; }
+    $('agreeMsg').textContent = '';
+    startPayment(t.dataset.pay).catch((e) => {
       sessionStorage.removeItem('afterPay');
       if (e?.details?.needsFullName) { closeModal(); openDetails('לחשבונית צריך שם פרטי ושם משפחה.'); }
       else toast(e.message);
