@@ -119,11 +119,10 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 
 ## Open items (update as they change)
 
-1. **Grow sandbox test**: Grow sent the real Wallet pageCode (`6c0d7eb86a18`) on 2026-12-22; it is set and deployed
-   (`createCheckout,paymentNotify`), not yet tested. Next: Gilad (an admin) buys on the live site with Grow's test card, then
-   check the order became `paid` and the entries were added. Before this, createPaymentProcess returned 701 "pageCode invalid".
-   Still to confirm with Grow: the notify URL is `https://lili8yoga.com/api/paymentNotify` (Gilad once sent it with a typo)
-   and the Apple Pay domain is verified.
+1. **Grow sandbox**: card payment works end to end on the live site (2026-12-22, real Wallet pageCode `6c0d7eb86a18`): the
+   wallet opened, Grow notified the server and the order became `paid`. **Apple Pay fails** in Safari on the Mac; the exact
+   message isn't known. Our side looks right (the dev domain file is served unchanged with a 200), so ask Grow whether they
+   registered lili8yoga.com for Apple Pay. Apple Pay, Bit and Google Pay charge real money even in the sandbox.
 2. **Grow production**, after Grow's review: production userId and pageCode, `GROW_BASE_URL=https://secure.meshulam.co.il`,
    the production Apple Pay file from `docs/apple-pay/`, then switch on `onlinePayments` in settings. Until then customers
    can't buy online; admins can (to test).
