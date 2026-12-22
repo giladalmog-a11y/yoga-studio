@@ -144,7 +144,12 @@ onAuthStateChanged(auth, (user) => {
   }
   render();
   if (!user) return;
-  subs.push(onSnapshot(doc(db, `members/${user.uid}`), (s) => { applyMember(s.exists() ? s.data() : null); render(); }, (err) => { console.error(err); S.loadErr = true; render(); }));
+  // On a weak connection the listener first reports "no such member" from its empty cache. Only the server can say
+  // she is new; until it answers she stays "loading" (metadata changes: its "really doesn't exist" comes as one).
+  subs.push(onSnapshot(doc(db, `members/${user.uid}`), { includeMetadataChanges: true }, (s) => {
+    if (!s.exists() && s.metadata.fromCache) return;
+    applyMember(s.exists() ? s.data() : null); render();
+  }, (err) => { console.error(err); S.loadErr = true; render(); }));
   subs.push(onSnapshot(myBookingsQuery(user.uid), (q) => {
     applyMine(q.docs);
     render();
@@ -229,6 +234,7 @@ function occurrence(date, c) {
   };
 }
 const ready = () => !!(S.user && S.member && S.member.name);
+const loadingMember = () => !!S.user && S.member === undefined; // not known yet whether she has a name
 const lastDay = () => addDays(today(), S.settings.bookDays || 14);
 const classesOn = (d) => [...S.classes.values()].filter((c) => c.day === dow(d) && (!c.date || c.date === d)).sort((a, b) => a.time.localeCompare(b.time));
 function nextClassDay(from) {
@@ -275,7 +281,7 @@ function render() {
 
 function renderHeader() {
   const b = $('headerBtn');
-  const label = !S.authReady ? `מצאו שיעור ${icon('arrowUpLeft')}` : !S.user ? `כניסה ${icon('arrowUpLeft')}` : ready() ? `האזור שלי ${icon('arrowUpLeft')}` : `השלמת הרשמה ${icon('arrowUpLeft')}`;
+  const label = !S.authReady ? `מצאו שיעור ${icon('arrowUpLeft')}` : !S.user ? `כניסה ${icon('arrowUpLeft')}` : ready() || loadingMember() ? `האזור שלי ${icon('arrowUpLeft')}` : `השלמת הרשמה ${icon('arrowUpLeft')}`;
   if (b.innerHTML !== label) b.innerHTML = label;
   $('headerAdmin').hidden = !S.isAdmin;
 }
@@ -469,6 +475,7 @@ function openBuy(forClass) {
 /** Sign-in in the dialog, remembering what she was about to do. */
 function needLogin(pending) {
   S.pending = pending;
+  if (loadingMember()) { toast(S.loadErr ? 'לא הצלחנו לטעון את הפרטים שלך. בדקי את החיבור ונסי שוב.' : 'רגע, הפרטים שלך נטענים…'); if (S.loadErr) S.pending = null; return; }
   if (S.user) { openProfile(); return; }
   const c = pending?.classId && S.classes.get(pending.classId);
   const text = c ? `כדי להירשם ל${c.name} נשלח לך קוד חד-פעמי ב-SMS. בפעם הראשונה נבקש גם את שמך.`
@@ -557,7 +564,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'headerBtn') {
     if (!S.authReady) $('schedule').scrollIntoView({ behavior: 'smooth' });
     else if (!S.user) needLogin(null);
-    else if (!ready()) openProfile();
+    else if (!ready() && !loadingMember()) openProfile();
     else $('accountCard')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     return;
   }

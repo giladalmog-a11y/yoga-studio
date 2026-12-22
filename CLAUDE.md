@@ -95,6 +95,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - **Live Firestore snapshots can lag or arrive out of order after a function write.** The UI applies the server's answer
   at once and holds it ~30s: customer bookings (`overrides`), the balance (`memberOv`), the admin class window
   (`dlgOv` / `dlgAdd`). Keep this pattern for any new action.
+- **On a weak connection a Firestore listener first reports a missing document from its empty cache.** Don't read that as
+  "new customer": the name popup jumped at existing members. Trust "doesn't exist" only when `!metadata.fromCache`.
 - **Native `<input type=time>` and `<input type=date>` flip in RTL** (11:00 was saved as 00:11). Use the dropdown helpers
   `timeSelect` and `dateSelect`/`readDate` in `admin.js`.
 - **Grow's `growPayment.init()` returns before the SDK is ready** (about 2s later on a cold load). Calling
