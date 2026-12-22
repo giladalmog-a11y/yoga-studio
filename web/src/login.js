@@ -11,6 +11,8 @@ const ERRORS = {
   'auth/quota-exceeded': 'לא ניתן לשלוח SMS כרגע. נסי שוב מאוחר יותר.',
   'auth/network-request-failed': 'אין חיבור לאינטרנט.',
   'auth/operation-not-allowed': 'לא ניתן לשלוח SMS למדינה הזו. אפשר לפנות לסטודיו.',
+  // Google refused to send the SMS (HTTP 503): its anti-abuse layer or the SMS gateway. Not the number's format.
+  'auth/error-code:-39': 'לא הצלחנו לשלוח SMS למספר הזה כרגע. אפשר לנסות שוב מאוחר יותר, או לכתוב לנו בוואטסאפ 050-2405854 ונעזור. (קוד 39)',
   'login/check-closed': 'גוגל ביקשה בדיקה קצרה שזה לא רובוט, והיא נסגרה. לחצי שוב כדי לקבל קוד.',
   'auth/unsupported-first-factor': 'לא ניתן לשלוח SMS למדינה הזו. אפשר לפנות לסטודיו.',
 };

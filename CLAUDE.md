@@ -113,6 +113,11 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   did nothing until a reload (a customer got stuck, 2026-12-22). `login.js` gives it a new element per attempt, retries once when
   Google rejects the check, notices a closed picture puzzle, and shows the error code for unknown failures. Ask for that code.
   To test without sending an SMS: a US number on the production build is refused (`operation-not-allowed`). Don't solve puzzles.
+- **`auth/error-code:-39` at sign-in = Google refused to send the SMS** (503 from `SendVerificationCode`; anti-abuse layer or SMS gateway).
+  Happened to a friend of Gilad's on 2026-12-22, 4 attempts, while SMS to Gilad had worked the same day. Same report from another Israeli
+  site: firebase-js-sdk issue 10572. Google's advice there: reCAPTCHA Enterprise SMS defense, and a Firebase Support ticket. Not enabled;
+  it changes a security setting and needs the reCAPTCHA Premium tier, so it is Gilad's call. Count failures: Cloud Monitoring,
+  `serviceruntime.googleapis.com/api/request_count`, service identitytoolkit, method SendVerificationCode, by response code.
 - **Native `<input type=time>` and `<input type=date>` flip in RTL** (11:00 was saved as 00:11). Use the dropdown helpers
   `timeSelect` and `dateSelect`/`readDate` in `admin.js`.
 - **Grow's `growPayment.init()` returns before the SDK is ready** (about 2s later on a cold load). Calling
