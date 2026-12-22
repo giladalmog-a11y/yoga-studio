@@ -43,11 +43,12 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `functions/index.js` | All server functions (booking, cancel, admin actions, payments, notifications) |
 | `functions/payments.js` | Grow (Meshulam) integration: createPaymentProcess, notify parsing, approveTransaction |
 | `functions/sms.js` | Waitlist SMS (InforU supported; `SMS_PROVIDER=none` now) |
+| `functions/whatsapp.js` | WhatsApp templates through 360dialog (`WHATSAPP_PROVIDER=none` now) |
 | `functions/time.js`, `functions/phone.js` | Studio time zone (Asia/Jerusalem) helpers, E.164 phone helpers |
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (57 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (60 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -63,7 +64,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   site (Gilad and Shira). Admins added from the settings page are regular and removable.
 - `orders/{id}`: purchases (`provider` grow | manual, `status`, `test`, `payDetails`). `products/{id}`: price list.
 - `settings/studio`: name, address, cancelHours, bookDays, trialCredits, onlinePayments, teachers.
-- `notifications/{id}`: triggers the waitlist SMS.
+- `notifications/{id}`: triggers a message: WhatsApp when it has `template`, else SMS.
 
 ## Working on it
 
@@ -74,8 +75,11 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 57 passed
+node scripts/e2e.mjs                                  # must stay 60 passed
 ```
+
+The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
+`WHATSAPP_PROVIDER=360dialog`, `D360_BASE_URL=http://127.0.0.1:5999`. `functions/.secret.local`: `D360_API_KEY=local-test`.
 
 SMS codes in the emulator: `curl http://127.0.0.1:9099/emulator/v1/projects/demo-yoga/verificationCodes`.
 
@@ -167,37 +171,22 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 4. **Domain lili8.yoga** (bought 2026-12-21): after Grow is live, make it the main address. It must cover the Grow notify
    URL (keep `lili8yoga.com/api/paymentNotify` serving without a redirect, or give Grow the new one), Apple Pay
    verification for the new domain, Firebase Auth authorized domains, and `PUBLIC_URL`.
-5. **WhatsApp** (planned with Gilad 2026-12-22, no code yet). A **new number**, not Shira's, used both in the WhatsApp
-   Business app (Shira answers customers there) and through the API ("coexistence").
-   - **Status: the WhatsApp Business account was opened on 2026-12-22** on a new Israeli eSIM number, 050-2405854 (in
-     Gilad's phone). Earliest connection: 2026-12-29 (7 days), better 2027-01-21 (30 days). Logo: `docs/brand/`.
-     Next: Telnyx's answer about coexistence for a +972 number not bought from them, and Shira's content for the messages.
-   - Telnyx's own guide (https://developers.telnyx.com/docs/messaging/whatsapp/coexistence.md, read 2026-12-22) covers a number already
-     active in the Business app, and numbers not bought from them are accepted. Israel isn't mentioned either way, so Gilad is asking
-     them (https://telnyx.com/contact-us). Start from "Add Account" with coexistence ticked, not "Add Number"; needs admin access to a
-     Meta business portfolio and app 2.24.17+. Don't deregister the number from the app.
-   - **Provider: 360dialog** (Gilad says he connected everything on 2026-12-22; the API key is accepted, no templates or webhook
-     yet; still to confirm: the Business app still works on the phone). Telnyx gave only a generic answer.
-     Facts from docs.360dialog.com: `POST https://waba-v2.360dialog.io/messages`, header `D360-API-KEY`; templates via the Hub or
-     `POST /message_templates`; webhook via `POST /v1/configs/webhook` with custom headers (use one as the secret; no signature is
-     documented), answer 200 within 5 s. App messages arrive as `smb_message_echoes`. The key is shown once and a new key revokes
-     the old one: it is in Secret Manager as `D360_API_KEY` (version 2 works, checked
-     2026-12-22; version 1 is junk; trim the value, it ends with a newline). New numbers: 250 people a day. Open the app at
-     least every 13 days and never uninstall it, or the connection drops. An empty balance returns 403 `insufficient_balance`.
-     When it goes live: add 360dialog and Meta to the privacy section of `web/terms.html`, and tell customers at sign-up that
-     they'll get WhatsApp messages.
-   - Phase 1: automatic messages: welcome, booking confirmation with what to bring, cancellation, waitlist entry, moved in
-     from the waitlist, purchase. Proposed by Claude, not confirmed: a message when the studio cancels a class.
-   - Phase 2: our own Claude agent on our functions: answers questions, books and cancels by phone number under the same
-     rules as the site, hands over to Shira. Not Instinct or Muse: those are customers' personal assistants.
-   - Phase 3: proactive nudges to regulars who haven't booked. Marketing messages: need opt-in and opt-out.
-   - Coexistence needs a Meta partner (Solution Partner or Tech Provider), so a provider is required. Leading
-     candidate: Telnyx ($0.004 per message on top of Meta's fees, no monthly minimum). Fallback: 360dialog (€49 a month).
-     Before choosing, get written confirmation that coexistence works for an Israeli number bought elsewhere; no page says so.
-   - The number must be active in the Business app first (360dialog: at least 7 days, 30 recommended) and opened at least
-     every 13 days. Don't connect it to an Instagram account, Facebook Page, Meta Business Suite inbox or Business AI, and
-     don't enable marketing messages in the app, before onboarding. WhatsApp for Windows is not supported.
-   - This probably replaces the SMS provider (item 3).
+5. **WhatsApp**. The studio's own number, 050-2405854 (eSIM in Gilad's phone, account opened 2026-12-22), works both in the
+   WhatsApp Business app (Shira answers there) and through the API ("coexistence"), via **360dialog** (€49 a month). Connected and
+   checked 2026-12-22: the app still works and the API key is accepted.
+   - **Scope (Gilad, 2026-12-22): only a welcome message at the first sign-up. No bot.** He stopped the Claude agent; don't build it,
+     or the other automatic messages (booking, cancellation, waitlist, purchase), unless he asks.
+   - Built, **not live yet**: `saveProfile` creates `notifications/welcome_{uid}` with the first name, and `sendNotification` sends
+     the template `welcome` (`functions/whatsapp.js`). Members added by an admin don't get it. The sign-up popup and the
+     privacy section mention WhatsApp.
+     **To go live:** Gilad approves the text → submit the template (`POST /message_templates`, name `welcome`, language `he`, one
+     variable: first name) → Meta approves → `WHATSAPP_PROVIDER=360dialog` in `functions/.env.yoga-d9bd8` → deploy
+     hosting and `saveProfile`, `sendNotification` → one real sign-up as a test.
+   - API facts (docs.360dialog.com): `https://waba-v2.360dialog.io`, header `D360-API-KEY`. The key is the secret `D360_API_KEY`
+     (version 2; version 1 is junk; it ends with a newline, so trim it); a new key in the Hub revokes it. No webhook is set.
+     New numbers: 250 people a day. An empty balance returns 403 `insufficient_balance`.
+   - Open the app at least every 13 days and never uninstall it, or the connection drops.
+   - Marketing messages would need opt-in and opt-out.
 6. **Wrong text on the site**: the "מדיניות ביטולים" box (`renderPolicy`) says someone moved in from the waitlist gets an SMS, but
    `SMS_PROVIDER=none`, so nobody is told. Offered to Gilad: replace with "כדאי לבדוק באזור האישי" until WhatsApp works. No answer yet.
 7. **Contact phone** on the site (footer in `web/index.html`; `web/terms.html`, including its WhatsApp cancellation link) is the

@@ -4,16 +4,20 @@ import { getAuth } from 'firebase-admin/auth';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
 import { setGlobalOptions } from 'firebase-functions/v2';
+import { defineSecret } from 'firebase-functions/params';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { provider } from './payments.js';
 import { toE164, toLocal } from './phone.js';
 import { send as sendSms } from './sms.js';
+import { sendTemplate } from './whatsapp.js';
 import * as T from './time.js';
 
 initializeApp();
 const db = getFirestore();
 export const REGION = 'europe-west1';
 setGlobalOptions({ region: REGION, maxInstances: 10 });
+
+const D360_API_KEY = defineSecret('D360_API_KEY');
 
 const DEFAULTS = { name: 'לילנבלום 8 יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1 };
 const fail = (code, msg, details) => { throw new HttpsError(code, msg, details); };
@@ -172,14 +176,14 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
 const DAYS_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 const PUBLIC_HOST = () => (process.env.PUBLIC_URL || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
-/** Sends the SMS for each notification doc and records the outcome on it. */
-export const sendNotification = onDocumentCreated('notifications/{id}', async (event) => {
+/** Sends the message for each notification doc (WhatsApp if it names a template, else SMS) and records the outcome on it. */
+export const sendNotification = onDocumentCreated({ document: 'notifications/{id}', secrets: [D360_API_KEY] }, async (event) => {
   const n = event.data?.data();
   if (!n || n.status !== 'pending') return;
-  const r = await sendSms(n.phone, n.text);
+  const r = n.template ? await sendTemplate(n.phone, n.template, n.params || [], D360_API_KEY.value()) : await sendSms(n.phone, n.text);
   await event.data.ref.update(r.ok ? { status: 'sent', sentAt: Date.now(), providerId: r.id || null }
     : r.skipped ? { status: 'skipped' } : { status: 'failed', error: r.error || 'unknown' });
-  if (!r.ok && !r.skipped) console.error('SMS failed', event.params.id, r.error);
+  if (!r.ok && !r.skipped) console.error('Message failed', event.params.id, r.error);
 });
 
 /* ------------------------------------------------------- member callables -- */
@@ -205,6 +209,12 @@ export const saveProfile = onCall(async (req) => {
       name, email, phone, credits: trial, creditsExpire: trial ? T.addDays(T.studioToday(), 30) : null,
       unlimitedUntil: null, trialGiven: trial > 0, createdAt: Date.now(),
     });
+    // Welcome on WhatsApp, once per person: the profile is created only once.
+    if (phone) {
+      tx.set(db.doc(`notifications/welcome_${uid}`), {
+        type: 'welcome', uid, phone, template: 'welcome', params: [name.split(/\s+/)[0]], createdAt: Date.now(), status: 'pending',
+      });
+    }
     return { created: true, trialCredits: trial };
   });
 });

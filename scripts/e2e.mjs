@@ -2,6 +2,7 @@
 //   node scripts/e2e.mjs
 // Covers booking, waitlist promotion, late cancellation, payment notification
 // security (wrong key, wrong sum, replay) and Firestore rules.
+import { createServer } from 'node:http';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 
@@ -43,6 +44,27 @@ const admin = await signIn(phones.admin), A = await signIn(phones.a), B = await 
 for (const [u, n] of [[A, 'אביב אלף'], [B, 'בת בית'], [C, 'גל גימל']]) await call(u, 'saveProfile', { name: n });
 ok((await member(A.uid)).name === 'אביב אלף', 'profile saved');
 ok((await rejects(call(A, 'saveProfile', { name: 'אחת' })))?.status === 'INVALID_ARGUMENT', 'single-word name rejected');
+
+console.log('WhatsApp welcome');
+// Stands in for 360dialog (functions/.env.local: WHATSAPP_PROVIDER=360dialog, D360_BASE_URL=http://127.0.0.1:5999).
+const waSent = [];
+const wa = createServer((req, res) => {
+  let b = ''; req.on('data', (c) => { b += c; }).on('end', () => {
+    waSent.push({ path: req.url, key: req.headers['d360-api-key'], ...JSON.parse(b) });
+    res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ messages: [{ id: 'wamid.test' }] }));
+  });
+}).listen(5999, '127.0.0.1');
+const newPhone = '+97254' + String(Date.now()).slice(-7), N = await signIn(newPhone);
+await call(N, 'saveProfile', { name: 'נועה חדשה' });
+const welcome = async () => (await db.doc(`notifications/welcome_${N.uid}`).get()).data();
+for (let i = 0; i < 40 && (await welcome())?.status === 'pending'; i++) await new Promise((r) => setTimeout(r, 250));
+const w0 = waSent.find((m) => m.to === newPhone.slice(1));
+ok((await welcome())?.status === 'sent' && w0?.path === '/messages' && w0.key === 'local-test', 'new member gets the welcome message', JSON.stringify(await welcome()));
+ok(w0?.template?.name === 'welcome' && w0.template.language.code === 'he' && w0.template.components[0].parameters[0].text === 'נועה', 'welcome uses the template and her first name');
+await call(N, 'saveProfile', { name: 'נועה אחרת' });
+await new Promise((r) => setTimeout(r, 1500));
+ok(waSent.filter((m) => m.to === newPhone.slice(1)).length === 1, 'changing the name sends nothing more');
+wa.close();
 
 console.log('Admin desk sale');
 for (const u of [A, B, C]) await db.doc(`members/${u.uid}`).update({ credits: 0, creditsExpire: null, unlimitedUntil: null });

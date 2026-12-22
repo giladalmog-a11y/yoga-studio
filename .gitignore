@@ -2,6 +2,7 @@ node_modules/
 dist/
 .env.local
 functions/.env
+functions/.secret.local
 functions/.env.*
 !functions/.env.example
 # Production settings: kept in the (private) repo so they can't be lost. No secrets in it, see the file's header.

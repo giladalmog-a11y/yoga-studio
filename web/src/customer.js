@@ -533,7 +533,7 @@ function needLogin(pending) {
 
 function openProfile() {
   if (S.modal === 'profile') return;
-  openModal('profile', `<form class="login" id="pfF" novalidate><h2>נעים להכיר</h2><p>כדי להירשם לשיעורים נצטרך את שמך המלא.</p>
+  openModal('profile', `<form class="login" id="pfF" novalidate><h2>נעים להכיר</h2><p>כדי להירשם לשיעורים נצטרך את שמך המלא. נשלח לך הודעת ברוכה הבאה בוואטסאפ.</p>
     <label>שם מלא<input id="pfName" autocomplete="name" required></label>
     <button class="pri" id="pfOk" type="submit">המשך</button><p class="msg" id="pfMsg"></p>
     <button class="link" type="button" id="logout">יציאה</button></form>`);
