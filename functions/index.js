@@ -3,6 +3,7 @@ import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getAuth } from 'firebase-admin/auth';
 import { onCall, onRequest, HttpsError } from 'firebase-functions/v2/https';
 import { onDocumentCreated } from 'firebase-functions/v2/firestore';
+import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { setGlobalOptions } from 'firebase-functions/v2';
 import { defineSecret } from 'firebase-functions/params';
 import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
@@ -10,6 +11,7 @@ import { provider } from './payments.js';
 import { toE164, toLocal } from './phone.js';
 import { send as sendSms } from './sms.js';
 import { sendTemplate } from './whatsapp.js';
+import { message, queueReminders, whenOf, dayOf } from './messages.js';
 import * as T from './time.js';
 
 initializeApp();
@@ -173,21 +175,18 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
   });
 }
 
-const DAYS_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
-/** 'יום רביעי 24.12 בשעה 18:00' */
-const whenOf = (s) => `יום ${DAYS_HE[T.dayOfWeek(s.date)]} ${+s.date.slice(8, 10)}.${+s.date.slice(5, 7)} בשעה ${s.time}`;
-const dayOf = (d) => `${+d.slice(8, 10)}.${+d.slice(5, 7)}.${d.slice(2, 4)}`;
-
 /** Queues a WhatsApp message in the same transaction as the action it reports: both happen or neither.
- *  The first parameter of every template is her first name. Call it after the transaction's reads. */
+ *  Call it after the transaction's reads. */
 function notify(tx, template, uid, m, params, { id, ...extra } = {}) {
   if (!m?.phone) return;
   const col = db.collection('notifications');
-  tx.set(id ? col.doc(id) : col.doc(), {
-    type: template, template, uid, phone: m.phone, params: [String(m.name || '').trim().split(/\s+/)[0], ...params.map(String)],
-    ...extra, createdAt: Date.now(), status: 'pending',
-  });
+  tx.set(id ? col.doc(id) : col.doc(), message(template, uid, m, params, extra));
 }
+
+/** Every evening: a reminder to everyone registered for a class tomorrow. */
+export const eveningReminders = onSchedule({ schedule: '0 19 * * *', timeZone: T.TZ, retryCount: 2 }, async () => {
+  console.log('reminders queued:', await queueReminders(db));
+});
 
 /** Sends the message for each notification doc (WhatsApp if it names a template, else SMS) and records the outcome on it. */
 export const sendNotification = onDocumentCreated({ document: 'notifications/{id}', secrets: [D360_API_KEY] }, async (event) => {

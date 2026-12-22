@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { queueReminders } from '../functions/messages.js';
 
 process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
 const P = 'demo-yoga', AUTH = 'http://127.0.0.1:9099', FN = `http://127.0.0.1:5001/${P}/europe-west1`, FS = `http://127.0.0.1:8080/v1/projects/${P}/databases/(default)/documents`;
@@ -218,6 +219,24 @@ ok((await notify(key, { status: '1', processId: pid, sum: 320 })).status === 200
 ok((await notify(key, { status: '1', processId: pid, sum: 320 })).status === 200, 'replay accepted (idempotent)');
 ok((await member(A.uid)).credits === credits0 + 5, 'credited exactly once', `${credits0} -> ${(await member(A.uid)).credits}`);
 ok((await db.doc(`orders/${order}`).get()).data().status === 'paid', 'order marked paid');
+
+console.log('Evening reminder');
+{
+  const rd = addDays(today, 1), rid = 'rem' + run, rs = `${rd}_${rid}`;
+  await db.doc(`classes/${rid}`).set({ day: dow(rd), time: '18:00', dur: 60, name: 'שיעור מחר', teacher: 'נועה', cap: 1, active: true });
+  for (const u of [A, B]) await db.doc(`members/${u.uid}`).update({ credits: 5, creditsExpire: null });
+  await call(A, 'book', { classId: rid, date: rd });
+  await call(B, 'book', { classId: rid, date: rd }); // waiting: no reminder
+  const queued = async (u) => (await db.doc(`notifications/reminder_${rs}_${u.uid}`).get()).exists;
+  await queueReminders(db);
+  ok(!(await queued(A)), 'registered just now: no reminder on top of the confirmation');
+  await db.doc(`bookings/${rs}_${A.uid}`).update({ createdAt: Date.now() - 5 * 3600e3 });
+  await queueReminders(db); await queueReminders(db);
+  const rm = await waTo(phones.a, 'class_reminder');
+  ok(rm?.[1] === 'שיעור מחר' && rm[2].endsWith('18:00') && !(await queued(B)), 'reminder goes to the registered, not to the waitlist', JSON.stringify(rm));
+  await new Promise((r) => setTimeout(r, 1000));
+  ok(waSent.filter((m) => m.to === phones.a.slice(1) && m.template.name === 'class_reminder').length === 1, 'running twice reminds once');
+}
 
 console.log('WhatsApp templates');
 {
