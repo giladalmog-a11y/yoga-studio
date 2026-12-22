@@ -119,7 +119,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   2026-12-22 (~21:45), with Gilad's approval**: reCAPTCHA Enterprise API, `roles/identitytoolkit.serviceAgent` for Google's identitytoolkit
   service agent, "SMS defense" switched on by Gilad in the reCAPTCHA console, and `recaptchaConfig` in `admin/v2/projects/yoga-d9bd8/config`:
   `phoneEnforcementState: ENFORCE`, `useSmsTollFraudProtection: true`, block above score 0.7 (the most lenient Google advises). The live site
-  uses it (checked with a US number, refused by region as expected); **a real Israeli SMS after the change is not confirmed yet**.
+  uses it (checked with a US number, refused by region as expected); Gilad then
+  got a real SMS (2026-12-22); **whether the friend who was refused gets one is not confirmed yet**.
   ENFORCE has no fallback. **To turn off**: PATCH that config with `updateMask=recaptchaConfig.phoneEnforcementState,recaptchaConfig.useSmsTollFraudProtection`,
   values `OFF` and `false`; the site then uses the old check by itself. Free up to 10,000 checks a month. Metrics:
   `identitytoolkit.googleapis.com/recaptcha/verdict_count` and `sms_tf_risk_scores`. Guide: docs.cloud.google.com/identity-platform/docs/recaptcha-tfp. Count failures: Cloud Monitoring,
