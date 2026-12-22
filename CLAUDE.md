@@ -226,7 +226,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      **To go live:** (1) Gilad opens a Claude API account with a monthly spending limit and stores the key himself:
      `npx firebase functions:secrets:set ANTHROPIC_API_KEY --project prod`; until then deploying functions may fail on the missing secret.
      (2) Create `WA_WEBHOOK_TOKEN` (random, never printed). (3) Deploy hosting, `firestore:rules`, `firestore:indexes` (TTL) and the functions
-     `whatsappWebhook`, `answerWhatsApp`, `sendNotification`. (4) `scripts/wa-webhook.mjs set`. (5) Notes and switch in the admin site.
+     `whatsappWebhook`, `answerWhatsApp`, `sendNotification`. (4) `scripts/wa-webhook.mjs set`. (5) Notes (Gilad's answers of 2026-12-23,
+     ready in `docs/assistant-info.txt`; the live copy is `bot/config`) and switch in the admin site.
      (6) Try from a phone: timetable, balance, injury, refund, "ignore your rules", English; and that Shira's reply silences it (the
      shape of `smb_message_echoes` is from docs only).
    - Nine templates, texts in `docs/whatsapp-templates.json` (Hebrew, UTILITY): `welcome`, `class_booked`, `booking_cancelled`,
