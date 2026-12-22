@@ -140,12 +140,12 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    the production Apple Pay file from `docs/apple-pay/`, then switch on `onlinePayments` in settings. (It was switched on on 2026-12-22,
    still on the sandbox, and Gilad chose to leave it on.)
    Gilad asked to move to production on 2026-12-22. Grow issues the production identifiers only after a review (support@grow.business,
-   several business days) that also checks the site (https://developers.grow.business/reference/live-environment.md). Built on 2026-12-22, **not
-   deployed until Gilad and Shira approve the text**: `web/terms.html` (/terms), footer with phone, terms and "ביטול עסקה" (the
+   several business days) that also checks the site (https://developers.grow.business/reference/live-environment.md). Live since 2026-12-22 (Gilad
+   approved): `web/terms.html` (/terms), footer with phone, terms and "ביטול עסקה" (the
    consumer law wants that link on the home page), and a purchase summary with a terms checkbox before every payment (`openCheckout`;
    the server refuses without `terms: true` and saves `termsAt`). Gilad wanted no refunds at all; the law gives 14 days on online
    purchases (fee: the lower of 5% or 100 ₪) and can't be waived, so the text says that. A lawyer should review it.
-   To deploy: hosting and `functions:createCheckout` together. Then send Grow the review request.
+   Next: Gilad sends Grow the review request; then the production identifiers.
 3. **SMS provider**: not chosen yet (only the waitlist SMS uses it; sign-in codes go through Firebase). `sms.js` supports
    InforU; Global SMS or TextMe are cheaper options that need a small adapter. The token goes to Secret Manager.
 4. **Domain lili8.yoga** (bought 2026-12-21): after Grow is live, make it the main address. It must cover the Grow notify
