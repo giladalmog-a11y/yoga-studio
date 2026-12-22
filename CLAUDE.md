@@ -169,8 +169,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    verification for the new domain, Firebase Auth authorized domains, and `PUBLIC_URL`.
 5. **WhatsApp** (planned with Gilad 2026-12-22, no code yet). A **new number**, not Shira's, used both in the WhatsApp
    Business app (Shira answers customers there) and through the API ("coexistence").
-   - **Status: the WhatsApp Business account was opened on 2026-12-22** on a new Israeli eSIM number (in Gilad's phone; the number
-     isn't recorded here yet). Earliest connection: 2026-12-29 (7 days), better 2027-01-21 (30 days). Logo: `docs/brand/`.
+   - **Status: the WhatsApp Business account was opened on 2026-12-22** on a new Israeli eSIM number, 050-2405854 (in
+     Gilad's phone). Earliest connection: 2026-12-29 (7 days), better 2027-01-21 (30 days). Logo: `docs/brand/`.
      Next: Telnyx's answer about coexistence for a +972 number not bought from them, and Shira's content for the messages.
    - Phase 1: automatic messages: welcome, booking confirmation with what to bring, cancellation, waitlist entry, moved in
      from the waitlist, purchase. Proposed by Claude, not confirmed: a message when the studio cancels a class.
@@ -186,8 +186,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    - This probably replaces the SMS provider (item 3).
 6. **Wrong text on the site**: the "מדיניות ביטולים" box (`renderPolicy`) says someone moved in from the waitlist gets an SMS, but
    `SMS_PROVIDER=none`, so nobody is told. Offered to Gilad: replace with "כדאי לבדוק באזור האישי" until WhatsApp works. No answer yet.
-7. **Contact phone** on the site (footer in `web/index.html`, and `web/terms.html`, also its WhatsApp cancellation link) is
-   Gilad's own mobile. Replace it when the WhatsApp business number exists.
+7. **Contact phone** on the site (footer in `web/index.html`; `web/terms.html`, including its WhatsApp cancellation link) is the
+   studio's WhatsApp Business number, 050-2405854, since 2026-12-22. Someone must watch it: cancellation requests arrive there.
 8. **Leftovers**: test classes on the live timetable (`גד`, `גדדגגד`, `נסיון`) are Gilad's to remove. A 70 ₪ Bit payment from testing
    (2026-12-22, asmachta 184370756) was probably a real charge; Gilad was told to check and ask Grow to cancel it.
 
