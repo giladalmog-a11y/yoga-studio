@@ -179,8 +179,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    - Built, **not live yet**: `saveProfile` creates `notifications/welcome_{uid}` with the first name, and `sendNotification` sends
      the template `welcome` (`functions/whatsapp.js`). Members added by an admin don't get it. The sign-up popup and the
      privacy section mention WhatsApp.
-     **To go live:** Gilad approves the text → submit the template (`POST /message_templates`, name `welcome`, language `he`, one
-     variable: first name) → Meta approves → `WHATSAPP_PROVIDER=360dialog` in `functions/.env.yoga-d9bd8` → deploy
+     Template `welcome` (`he`, UTILITY, one variable: first name) **submitted 2026-12-22 with Gilad's approval, status PENDING**.
+     Check with `GET /message_templates`; if Meta moved it to MARKETING, tell Gilad before switching on (it costs more).
+     **To go live:** Meta approves → `WHATSAPP_PROVIDER=360dialog` in `functions/.env.yoga-d9bd8` → deploy
      hosting and `saveProfile`, `sendNotification` → one real sign-up as a test.
    - API facts (docs.360dialog.com): `https://waba-v2.360dialog.io`, header `D360-API-KEY`. The key is the secret `D360_API_KEY`
      (version 2; version 1 is junk; it ends with a newline, so trim it); a new key in the Hub revokes it. No webhook is set.
