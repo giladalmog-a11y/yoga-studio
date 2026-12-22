@@ -385,3 +385,14 @@ footer>span:first-child{font-size:21px}
 @media (width<=480px){.header-actions:has(#headerAdmin:not([hidden])) svg,.site-header:has(#headerAdmin:not([hidden])) .brand-symbol{display:none}.site-header:has(#headerAdmin:not([hidden])) .header-button{padding:0 11px}}
 /* Tablets: the larger menu doesn't fit next to the buttons, so it steps aside as on phones. */
 @media (width<=1000px){.site-header nav,.filters>#classCount{display:none}.class-action>span{max-width:none;white-space:nowrap}}
+/* Headings and prices use the site's own font. The serif stays only in the studio's name (the logo). */
+:root{--font-display:var(--font-sans)}
+.wordmark,footer>span:first-child{font-family:"Frank Ruhl Libre",serif}
+.section-heading h1,.section-heading h2{font-size:36px;font-weight:700}
+.account-card h3{font-size:27px;font-weight:700}
+.price-card .price{font-size:36px;font-weight:700}
+.buy-item .price{font-size:21px;font-weight:700}
+.dialog-title,.class-dialog .login h2{font-size:26px;font-weight:700}
+.empty-state h4{font-size:20px;font-weight:600}
+.terms h1{font-size:32px;font-weight:700}.terms h2{font-size:21px;font-weight:700}
+@media (width<=760px){.section-heading h1,.section-heading h2{font-size:31px}.price-card .price{font-size:30px}}
