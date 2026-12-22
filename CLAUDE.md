@@ -214,7 +214,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    WhatsApp Business app (Shira answers there) and through the API ("coexistence"), via **360dialog** (€49 a month). Connected and
    checked 2026-12-22: the app still works and the API key is accepted.
    - **The assistant (Gilad asked for it on 2026-12-23, replacing "no bot" of the day before): answers questions, no actions.** It may tell a
-     customer her own balance (found by her number), and may answer every number. **Not live yet.** Twelve questions to the real model on
+     customer her own balance (found by her number), and may answer every number. Twelve questions to the real model on
      2026-12-23 went well (`scripts/try-assistant.mjs`, with the emulators running; run it after changing the rules). It has no tools: the server sends it the timetable with free places, prices, policy, Shira's notes and the
      balance. It hands injuries, pregnancy, refunds, complaints and anything it doesn't know to Shira; those chats are listed in the admin
      settings ("העוזרת בוואטסאפ", with the switch and the notes). After Shira answers from the app it is quiet in that chat for 12 hours.
@@ -223,19 +223,16 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      `assistant.js` repeats `/terms`: change both together.
      Meta (policy read 2026-12-23): automation is allowed within 24 hours if there is a clear way to reach a person; platforms whose main product is an AI
      assistant are barred, and a studio's own support bot isn't mentioned.
-     **To go live:** (1) Gilad opens a Claude API account with a monthly spending limit and stores the key himself:
-     `npx firebase functions:secrets:set ANTHROPIC_API_KEY --project prod`; until then deploying functions may fail on the missing secret.
-     Version 1 is junk (pasted three times, 318 characters; a key is 106): he is storing it again. (2) Done: `WA_WEBHOOK_TOKEN`.
-     (3) Done 2026-12-23: hosting, rules, indexes, `whatsappWebhook`, `sendNotification`. Left: `answerWhatsApp`, after the key. (4) `scripts/wa-webhook.mjs set`. (5) Notes (Gilad's answers of 2026-12-23,
-     ready in `docs/assistant-info.txt`; the live copy is `bot/config`) and switch in the admin site.
-     (6) Try from a phone: timetable, balance, injury, refund, "ignore your rules", English; and that Shira's reply silences it (the
-     shape of `smb_message_echoes` is from docs only).
+     **Live since 2026-12-23**: switch on, webhook set (`scripts/wa-webhook.mjs` shows it), Claude key is version 2 of `ANTHROPIC_API_KEY`
+     (version 1 is junk). The notes live in `bot/config` and are edited in the admin site (Gilad edits them: never overwrite);
+     `docs/assistant-info.txt` is a copy for `try-assistant.mjs`. **Still to confirm from a phone**: a first real answer, and that Shira's reply from the app
+     silences it (the shape of `smb_message_echoes` is from docs only). If a fresh key is stored, redeploy `answerWhatsApp`.
    - Nine templates, texts in `docs/whatsapp-templates.json` (Hebrew, UTILITY): `welcome`, `class_booked`, `booking_cancelled`,
      `waitlist_joined`, `waitlist_promoted`, `class_called_off` (by the studio), `class_time_changed`, `purchase_received` (site or desk), `class_reminder`
      (`eveningReminders`, daily at 19:00 for tomorrow's classes; skips anyone registered in the last 3 hours).
      `notify()` in `functions/index.js` queues each one in the same transaction as the action; nothing is sent about a class that
      already started, or when she leaves a waitlist herself.
-   - **Nothing is live.** Each template is sent only if its name is in `WHATSAPP_TEMPLATES` (`functions/.env.yoga-d9bd8`, empty now).
+   - **No template is live.** Each template is sent only if its name is in `WHATSAPP_TEMPLATES` (`functions/.env.yoga-d9bd8`, empty now).
      `welcome` was submitted to Meta on 2026-12-22 as UTILITY; the same evening **Meta moved it to MARKETING**, still PENDING. The other eight were submitted the same evening
      with Gilad's approval (PENDING, UTILITY).
      Status, and submitting what is missing: `npx firebase functions:secrets:access D360_API_KEY@2 --project prod | node scripts/wa-templates.mjs [submit]`.
@@ -246,7 +243,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      WhatsApp message.
    - Suggested to Gilad, not built: "your card is about to expire".
    - API facts (docs.360dialog.com): `https://waba-v2.360dialog.io`, header `D360-API-KEY`. The key is the secret `D360_API_KEY`
-     (version 2; version 1 is junk; it ends with a newline, so trim it); a new key in the Hub revokes it. No webhook is set yet; it must answer 200 within 5 seconds.
+     (version 2; version 1 is junk; it ends with a newline, so trim it); a new key in the Hub revokes it. The webhook must answer 200 within 5 seconds.
      Free text is allowed within 24 hours of her last message; the first 1,000 a month are free.
      New numbers: 250 people a day. An empty balance returns 403 `insufficient_balance`.
    - Open the app at least every 13 days and never uninstall it, or the connection drops.
