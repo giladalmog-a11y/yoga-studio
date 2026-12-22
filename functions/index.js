@@ -10,7 +10,7 @@ import { randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 import { provider } from './payments.js';
 import { toE164, toLocal } from './phone.js';
 import { send as sendSms } from './sms.js';
-import { sendTemplate } from './whatsapp.js';
+import { sendTemplate, sendText } from './whatsapp.js';
 import { message, queueReminders, whenOf, dayOf } from './messages.js';
 import { saveIncoming, answer } from './assistant.js';
 import * as T from './time.js';
@@ -195,7 +195,7 @@ export const eveningReminders = onSchedule({ schedule: '0 19 * * *', timeZone: T
 export const sendNotification = onDocumentCreated({ document: 'notifications/{id}', secrets: [D360_API_KEY] }, async (event) => {
   const n = event.data?.data();
   if (!n || n.status !== 'pending') return;
-  const r = n.template ? await sendTemplate(n.phone, n.template, n.params || [], D360_API_KEY.value()) : await sendSms(n.phone, n.text);
+  const r = n.whatsappText ? await sendText(n.phone, n.whatsappText, D360_API_KEY.value()) : n.template ? await sendTemplate(n.phone, n.template, n.params || [], D360_API_KEY.value()) : await sendSms(n.phone, n.text);
   await event.data.ref.update(r.ok ? { status: 'sent', sentAt: Date.now(), providerId: r.id || null }
     : r.skipped ? { status: 'skipped' } : { status: 'failed', error: r.error || 'unknown' });
   if (!r.ok && !r.skipped) console.error('Message failed', event.params.id, r.error);

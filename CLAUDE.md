@@ -50,7 +50,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (87 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (93 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -79,7 +79,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 87 passed
+node scripts/e2e.mjs                                  # must stay 93 passed
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -229,10 +229,14 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      was live for a short while; he disliked it and asked for the earlier rules back (the freer ones are in git, 'speaks more freely'). General yoga questions (food
      before class, styles, poses) it answers itself, at his request; facts about the studio come only from its data. **Not confirmed**: that Shira's reply from the app
      silences it (the shape of `smb_message_echoes` is from docs only). If a fresh key is stored, redeploy `answerWhatsApp`.
-   - **Alert to Shira**: when the assistant hands a chat over, `passToShira` queues the template `staff_question` to the numbers in `bot/config.alerts`
-     (Shira's private one; editable in the admin site), once per wait and again after 2 hours. Submitted to Meta 2026-12-23, PENDING. **Until it is approved
-     and added to `WHATSAPP_TEMPLATES` (then deploy `sendNotification`) nothing is sent**: Shira has only the list in the admin site.
-     The Business app is on Gilad's phone; Shira needs it as a linked device to see the chats.
+   - **Shira in the loop (Gilad, 2026-12-23)**: when the assistant hands a chat over, `passToShira` alerts the numbers in `bot/config.alerts` (Shira's private
+     one; editable in the admin site), once per wait and again after 2 hours. **She can answer by replying to the alert**: `relay()` finds the customer by the
+     quoted message (or the only one waiting; with several it asks her to quote), Claude words her answer without adding facts, it is sent, and she
+     gets a copy of what was sent. The assistant then goes on with the customer. Only those numbers can do this. Not possible more than 24 hours after the
+     customer's last message. Not yet confirmed on real phones.
+     The alert is free text if she wrote to the studio's number in the last day; otherwise the template `customer_waiting`, submitted to Meta 2026-12-23,
+     PENDING. **Until it is approved and added to `WHATSAPP_TEMPLATES` (then deploy `sendNotification`) it isn't sent**, only listed in the admin site.
+     The Business app is on Gilad's phone; Shira needs it as a linked device only to see whole chats or answer directly.
    - Nine templates for customers, texts in `docs/whatsapp-templates.json` (Hebrew, UTILITY): `welcome`, `class_booked`, `booking_cancelled`,
      `waitlist_joined`, `waitlist_promoted`, `class_called_off` (by the studio), `class_time_changed`, `purchase_received` (site or desk), `class_reminder`
      (`eveningReminders`, daily at 19:00 for tomorrow's classes; skips anyone registered in the last 3 hours).

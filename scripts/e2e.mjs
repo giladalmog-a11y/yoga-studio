@@ -63,7 +63,7 @@ const wa = createServer((req, res) => {
     }
     const m = JSON.parse(b);
     (m.type === 'text' ? waText : waSent).push({ path: req.url, key: req.headers['d360-api-key'], ...m });
-    res.end(JSON.stringify({ messages: [{ id: m.type === 'text' ? `wamid.bot${run}${waText.length}` : 'wamid.test' }] }));
+    res.end(JSON.stringify({ messages: [{ id: m.type === 'text' ? `wamid.bot${run}${waText.length}` : `wamid.t${run}${waSent.length}` }] }));
   });
 }).listen(5999, '127.0.0.1');
 const newPhone = '+97254' + String(Date.now()).slice(-7), N = await signIn(newPhone);
@@ -254,7 +254,7 @@ console.log('WhatsApp templates');
   await new Promise((r) => setTimeout(r, 1500));
   const vars = Object.fromEntries(JSON.parse(readFileSync(new URL('../docs/whatsapp-templates.json', import.meta.url))).map((t) => [t.name, new Set(t.text.match(/\{\{\d\}\}/g)).size]));
   const bad = waSent.filter((m) => vars[m.template.name] !== m.template.components[0].parameters.length);
-  ok(!bad.length && Object.keys(vars).filter((n) => n !== 'staff_question').every((n) => waSent.some((m) => m.template.name === n)), 'every template was sent, with the number of values its text has', JSON.stringify(bad.slice(0, 2)));
+  ok(!bad.length && Object.keys(vars).filter((n) => n !== 'customer_waiting').every((n) => waSent.some((m) => m.template.name === n)), 'every template was sent, with the number of values its text has', JSON.stringify(bad.slice(0, 2)));
   ok(waSent.filter((m) => m.to === phones.a.slice(1) && m.template.name === 'purchase_received').length === 2, 'a repeated payment notice sends one message');
 }
 
@@ -289,11 +289,33 @@ console.log('WhatsApp assistant');
   claudeSays = { reply: 'שירה תחזור אלייך.', needs_shira: true };
   await say(Q, 'אפשר לתרגל אחרי ניתוח?').send();
   ok(await until(async () => (await chat(Q)).needsReply), 'a question for Shira is listed for her');
-  const alerts = () => waSent.filter((m) => m.template.name === 'staff_question' && m.template.components[0].parameters[1].text.includes('ניתוח'));
+  const alerts = () => waSent.filter((m) => m.template.name === 'customer_waiting' && m.template.components[0].parameters[1].text.includes('ניתוח'));
   ok(await until(() => alerts().length === 1) && alerts()[0].to === '972549990000' && alerts()[0].template.components[0].parameters.length === 2 && alerts()[0].template.components[0].parameters[0].text === '0' + Q.slice(4), 'Shira gets a WhatsApp alert with the number and the question', JSON.stringify(alerts()));
   const sentAlerts = waSent.length; await say(Q, 'ואחרי חודש?').send(); await quiet();
   ok(waSent.length === sentAlerts, 'a second question while waiting sends no second alert');
   ok(claude.at(-1).system[1].text.includes('לא רשום באתר'), 'an unknown number gets no balance');
+
+  // Shira answers the alert from her private phone.
+  const S = '+972549990000', notif = (await db.collection('notifications').where('chatPhone', '==', Q).get()).docs[0].data(), to = (p) => waText.filter((m) => m.to === p.slice(1));
+  const q0 = to(Q).length;
+  claudeSays = { to_customer: 'שירה אומרת שאפשר, אחרי אישור רופא.', to_shira: null };
+  await say(S, 'כן, רק שתביא אישור', { context: { id: notif.providerId } }).send();
+  ok(await until(() => to(S).length === 1) && to(Q).length === q0 + 1 && to(Q).at(-1).text.body === claudeSays.to_customer && to(S)[0].text.body.includes(claudeSays.to_customer) && (await chat(Q)).needsReply === false, "Shira's reply to the alert reaches the customer, and she sees what was sent", JSON.stringify([to(S), to(Q).slice(-1)]));
+  ok(claude.at(-1).messages[0].content.includes('כן, רק שתביא אישור') && claude.at(-1).messages[0].content.includes('אחרי ניתוח'), 'Claude gets her words and the conversation');
+  claudeSays = { reply: 'בשמחה', needs_shira: true };
+  await say(Q, 'ומה עם מדרגות?').send();
+  ok(await until(() => to(S).length === 2) && to(S)[1].text.body.includes('ומה עם מדרגות'), 'the talk goes on, and the next alert is free text (she wrote within a day)', JSON.stringify(to(S)));
+  const q1 = to(Q).length;
+  claudeSays = { to_customer: null, to_shira: 'לא נשלח כלום.' };
+  await say(S, 'מה השעה?').send();
+  ok(await until(() => to(S).length === 3) && to(Q).length === q1 && (await chat(Q)).needsReply === true, 'what is not an answer is not passed on');
+  await db.doc(`chats/${Z}`).set({ needsReply: true }, { merge: true });
+  await say(S, 'כן').send();
+  ok(await until(() => to(S).length === 4) && to(Q).length === q1 && to(S)[3].text.body.includes('השב'), 'two waiting and no quote: she is asked which');
+  await db.doc(`chats/${Z}`).delete();
+  claudeSays = { reply: 'שלום', needs_shira: false };
+  await say(phones.b, 'כן, תגידי לה שמותר', { context: { id: notif.providerId } }).send(); await quiet();
+  ok(to(Q).length === q1, "nobody else can answer in Shira's name");
 
   const n = waText.length;
   await hook(wrap('smb_message_echoes', { message_echoes: [{ from: '972502405854', to: Q.slice(1), id: `wamid.echo${run}`, timestamp: String(Math.floor(Date.now() / 1000)), type: 'text', text: { body: 'היי, כאן שירה' } }] }));
