@@ -102,6 +102,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   `timeSelect` and `dateSelect`/`readDate` in `admin.js`.
 - **Grow's `growPayment.init()` returns before the SDK is ready** (about 2s later on a cold load). Calling
   `renderPaymentOptions` early fails at once with a technical error. `grow.js` waits and retries; keep that.
+- While a payment opens, the dialog stays with the button "thinking" until Grow's `onWalletChange` says `open`, then closes;
+  the page behind is locked (`html.wallet-open`) until `close`. Grow's code is loaded early, near the price list
+  (`VITE_GROW_ENV`). `paintPaying()` restores the button state after each render.
 - A `<dialog>` opened with `showModal` hides page-level toasts; `toast()` moves itself into an open dialog.
 - Hover colors live inside `@media (hover:hover)`, or phones show a sticky hover after a tap.
 - On phones the admin members, prices and payments tables are cards (`.cards`, `c-main` / `c-end` / `c-end2` / `c-act`,
@@ -124,7 +127,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    wallet opened, Grow notified the server and the order became `paid`. **Apple Pay fails** in Safari on the Mac; the exact
    message isn't known. Our side looks right (the dev domain file is served unchanged with a 200), so ask Grow whether they
    registered lili8yoga.com for Apple Pay. Apple Pay, Bit and Google Pay charge real money even in the sandbox.
-2. **Grow production**, after Grow's review: production userId and pageCode, `GROW_BASE_URL=https://secure.meshulam.co.il`,
+2. **Grow production**, after Grow's review: production userId and pageCode, `GROW_BASE_URL=https://secure.meshulam.co.il`, `VITE_GROW_ENV=PRODUCTION` in `.env.production`,
    the production Apple Pay file from `docs/apple-pay/`, then switch on `onlinePayments` in settings. Until then customers
    can't buy online; admins can (to test).
 3. **SMS provider**: not chosen yet (only the waitlist SMS uses it; sign-in codes go through Firebase). `sms.js` supports

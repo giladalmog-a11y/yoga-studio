@@ -4,13 +4,13 @@ import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { $, esc, DAYS, today, addDays, dow, fmt, money, studioEpoch, toast, busy } from './util.js';
 import { icon } from './icons.js';
-import { openWallet } from './grow.js';
+import { openWallet, warmUpWallet } from './grow.js';
 
 const S = {
   authReady: false, user: null, member: undefined, loadErr: false, isAdmin: false,
   settings: { cancelHours: 4, bookDays: 14, trialCredits: 1 }, classes: new Map(), sessions: new Map(), mine: new Map(), products: [],
   day: null, fStyle: 'all', fTeacher: 'all', loaded: false, loadFailed: false,
-  pending: null, running: false, modal: null, profileDismissed: false,
+  pending: null, running: false, paying: null, modal: null, profileDismissed: false,
   overrides: new Map(), // bookingId -> { status, doc, until }: what she just did, until the server agrees
   inflight: new Set(), // booking ids / classId|date with a request on its way: their button shows "רגע…"
 };
@@ -389,6 +389,8 @@ function renderShop() {
     const per = p.type !== 'monthly' && p.credits > 1 ? `<small>${money(Math.round(p.price / p.credits))} לשיעור</small>` : '';
     return `<div class="price-card"><h4>${esc(p.name)}</h4><span class="price">${money(p.price)}</span><small>${esc(detail)}</small>${per}${online ? `<button type="button" class="btn" data-buy="${esc(p.id)}">לרכישה ${icon('arrowLeft')}</button>` : ''}</div>`;
   }).join('') || '<div class="empty-state" style="grid-column:1/-1"><h4>המחירון יעודכן בקרוב</h4><p>אפשר לרכוש כרטיסייה בסטודיו.</p></div>';
+  paintPaying();
+  if (nearPrices) warmUp();
 }
 
 function renderPolicy() {
@@ -449,19 +451,44 @@ const canBuyOnline = () => S.settings.onlinePayments === true || S.isAdmin;
 // payment (createCheckout -> authCode); Grow then notifies the server, which loads the credits,
 // and the page waits for the order to turn "paid".
 
-/** Opens the payment for a product: Grow's wallet over the page, or (non-wallet setups) a redirect. */
-async function startPayment(productId, btn) {
-  const r = await call('createCheckout', { productId });
-  if (r.authCode) {
-    if (S.modal) closeModal(true);
-    await openWallet({ authCode: r.authCode, orderId: r.orderId, environment: r.env || 'DEV', on: { success: watchOrder, fail: toast } });
-  } else location.href = r.url;
+const warmUp = () => { if (canBuyOnline()) warmUpWallet(import.meta.env.VITE_GROW_ENV); };
+// The price list is on its way into view: a purchase is likely. (renderShop asks again, for when it was in view
+// before we knew whether she can buy online.)
+let nearPrices = false;
+new IntersectionObserver((es) => { nearPrices = es.some((e) => e.isIntersecting); if (nearPrices) warmUp(); }, { rootMargin: '200px' }).observe($('prices'));
+
+/** While a payment opens, the tapped "לרכישה" button turns and the others wait. Called again after each
+ *  render, which rebuilds the price list. */
+function paintPaying() {
+  document.querySelectorAll('[data-buy]').forEach((b) => {
+    const on = S.paying === b.dataset.buy;
+    b.disabled = !!S.paying;
+    if (on && !b.dataset.label) { b.dataset.label = b.innerHTML; b.innerHTML = '<span class="spin" aria-hidden="true"></span>פותחת תשלום…'; }
+    else if (!on && b.dataset.label) { b.innerHTML = b.dataset.label; delete b.dataset.label; }
+  });
+}
+
+/** Opens the payment for a product: Grow's wallet over the page, or (non-wallet setups) a redirect.
+ *  The dialog she bought from stays, "thinking", until Grow's form is on the screen. Closing it gives up. */
+async function startPayment(productId) {
+  if (S.paying) return;
+  const kind = S.modal, wanted = () => !kind || S.modal === kind;
+  S.paying = productId; paintPaying();
+  try {
+    warmUp();
+    const r = await call('createCheckout', { productId });
+    if (!wanted()) return;
+    if (!r.authCode) { location.href = r.url; return; }
+    const opened = await openWallet({ authCode: r.authCode, orderId: r.orderId, environment: r.env || 'DEV', wanted, on: { success: watchOrder, fail: toast } });
+    if (opened && kind && S.modal === kind) closeModal(true);
+  } finally { S.paying = null; paintPaying(); }
 }
 
 /** No valid card for that date: offer the cards right there, without leaving the class. */
 function openBuy(forClass) {
   const c = forClass && S.classes.get(forClass.classId), online = canBuyOnline();
   const m = S.member || {}, expired = (m.credits || 0) > 0 && m.creditsExpire && forClass && m.creditsExpire < forClass.date;
+  warmUp();
   const why = expired ? `הכרטיסייה שלך בתוקף עד ${fmt(m.creditsExpire)}, לפני מועד השיעור.` : 'נגמרו הכניסות בכרטיסייה שלך.';
   const cards = S.products.map((p) => {
     const detail = p.type === 'monthly' ? `ללא הגבלה · ${p.validDays} יום` : `${p.credits} ${p.credits === 1 ? 'כניסה' : 'כניסות'} · ${p.validDays} יום`;
@@ -545,7 +572,9 @@ async function runPending() {
       if (!entitlement(S.member, p.date)) { openBuy({ classId: c.id, date: p.date }); return; }
       await doBook(c, p.date);
     } else if (p.buy) {
-      await startPayment(p.buy);
+      // Straight after signing in there is no dialog to wait in: show one.
+      openModal('paying', '<div class="paying" role="status"><span class="spin" aria-hidden="true"></span><p>פותחת את טופס התשלום…</p></div>');
+      try { await startPayment(p.buy); } finally { if (S.modal === 'paying') closeModal(); }
     }
   } catch (e) {
     if (!e.details?.needsPlan) toast(e.message);
@@ -603,14 +632,10 @@ document.addEventListener('click', (e) => {
     // Bought from the "no credits" popup: book that class as soon as the payment is confirmed.
     if (t.dataset.forClass) sessionStorage.setItem('afterPay', JSON.stringify({ classId: t.dataset.forClass, date: t.dataset.forDate }));
     else sessionStorage.removeItem('afterPay');
-    const label = t.innerHTML;
-    busy(t, async () => {
-      t.innerHTML = '<span class="spin" aria-hidden="true"></span> פותחת תשלום…';
-      await startPayment(t.dataset.buy);
-      t.innerHTML = label;
-    }).catch((e) => {
-      t.innerHTML = label; sessionStorage.removeItem('afterPay');
+    startPayment(t.dataset.buy).catch((e) => {
+      sessionStorage.removeItem('afterPay');
       if (e?.details?.needsFullName) { closeModal(); openDetails('לחשבונית צריך שם פרטי ושם משפחה.'); }
+      else toast(e.message);
     });
   }
 });

@@ -251,3 +251,10 @@ svg{flex-shrink:0}
 /* A line above the price list. */
 .prices-section{border-top:1px solid var(--border);padding-top:48px}
 @media (width<=760px){.prices-section{padding-top:34px}}
+
+/* Grow's payment form is open (grow.js): the page behind it stays put. */
+html.wallet-open,html.wallet-open body{overflow:hidden;overscroll-behavior:none}
+.paying{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 0 6px;color:var(--primary);text-align:center}
+.paying .spin{width:26px;height:26px;margin:0}
+/* The tapped "לרכישה" while the form is on its way: working, not switched off. */
+.btn[data-buy][data-label]:disabled{opacity:.92;cursor:progress}
