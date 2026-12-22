@@ -232,7 +232,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    - **Shira in the loop (Gilad, 2026-12-23)**: when the assistant hands a chat over, `passToShira` alerts the numbers in `bot/config.alerts` (Shira's private
      one; editable in the admin site), once per wait and again after 2 hours. **She can answer by replying to the alert**: `relay()` finds the customer by the
      quoted message (or the only one waiting; with several it asks her to quote), Claude words her answer without adding facts, it is sent, and she
-     gets a copy of what was sent. The assistant then goes on with the customer. Only those numbers can do this. Not possible more than 24 hours after the
+     gets a copy of what was sent. The assistant then goes on with the customer.
+     **What the customer hears (Gilad, 2026-12-23)**: that the assistant is going to check with Shira and will come back to her, and that it can take a while
+     because Shira is not always near her phone; then "בדקתי עם שירה: …". If Shira answers from the Business app she has taken over, and the assistant is quiet. Only those numbers can do this. Not possible more than 24 hours after the
      customer's last message. Not yet confirmed on real phones.
      The alert is free text if she wrote to the studio's number in the last day; otherwise the template `customer_waiting`, submitted to Meta 2026-12-23,
      PENDING. **Until it is approved and added to `WHATSAPP_TEMPLATES` (then deploy `sendNotification`) it isn't sent**, only listed in the admin site.

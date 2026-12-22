@@ -292,7 +292,7 @@ console.log('WhatsApp assistant');
   const alerts = () => waSent.filter((m) => m.template.name === 'customer_waiting' && m.template.components[0].parameters[1].text.includes('ניתוח'));
   ok(await until(() => alerts().length === 1) && alerts()[0].to === '972549990000' && alerts()[0].template.components[0].parameters.length === 2 && alerts()[0].template.components[0].parameters[0].text === '0' + Q.slice(4), 'Shira gets a WhatsApp alert with the number and the question', JSON.stringify(alerts()));
   const sentAlerts = waSent.length; await say(Q, 'ואחרי חודש?').send(); await quiet();
-  ok(waSent.length === sentAlerts, 'a second question while waiting sends no second alert');
+  ok(waSent.length === sentAlerts && /ניתוח.* \/ ואחרי חודש/.test((await chat(Q)).needsReplyText), 'a second question while waiting sends no second alert, and both are kept');
   ok(claude.at(-1).system[1].text.includes('לא רשום באתר'), 'an unknown number gets no balance');
 
   // Shira answers the alert from her private phone.
@@ -324,7 +324,7 @@ console.log('WhatsApp assistant');
 
   claudeSays = { status: 400 };
   await say(Z, 'יש שיעור היום?').send();
-  ok(await until(() => waText.some((m) => m.to === Z.slice(1) && m.text.body.includes('שירה תחזור'))) && await until(async () => (await chat(Z)).needsReply), 'when Claude fails she is told Shira will answer');
+  ok(await until(() => waText.some((m) => m.to === Z.slice(1) && m.text.body.includes('אבדוק את זה עם שירה'))) && await until(async () => (await chat(Z)).needsReply), 'when Claude fails she is told Shira will answer');
   await say(Z, '', { type: 'audio', text: undefined, audio: { id: '1' } }).send();
   const calls = claude.length;
   ok(await until(() => waText.some((m) => m.to === Z.slice(1) && m.text.body.includes('רק הודעות כתובות'))) && claude.length === calls, 'a voice message gets a fixed answer');
