@@ -18,5 +18,9 @@
   { "name": "purchase_received", "text": "היי {{1}}, הרכישה התקבלה, תודה!\n{{2}}, {{3}} ש\"ח\nבתוקף עד {{4}}. הכול כבר מחכה לך בחשבון: lili8yoga.com",
     "example": ["נועה", "כרטיסיית 10 שיעורים", "590", "24.3.27"] },
   { "name": "customer_waiting", "text": "פנייה בוואטסאפ של הסטודיו מחכה לתשובה שלך.\nמאת: {{1}}\nההודעה: {{2}}\nאפשר להשיב כאן להודעה הזו, והעוזרת תעביר את התשובה ללקוחה. אפשר גם לענות לה ישירות מהוואטסאפ העסקי.",
-    "example": ["נועה כהן, 0501234567", "יש שיעורים באנגלית?"] }
+    "example": ["נועה כהן, 0501234567", "יש שיעורים באנגלית?"] },
+  { "name": "answer_from_shira", "text": "היי, בדקתי עם שירה לגבי השאלה ששלחת לסטודיו:\n{{1}}\nיש לך עוד שאלה? אפשר לכתוב לי כאן.",
+    "example": ["יש שיעור באנגלית בימי חמישי, ואפשר להירשם אליו באתר."] },
+  { "name": "answer_from_shira_en", "lang": "en", "text": "Hi, I checked with Shira about the question you sent the studio:\n{{1}}\nAnything else? You can write to me here.",
+    "example": ["There is a class in English on Thursdays, and you can book it on the website."] }
 ]

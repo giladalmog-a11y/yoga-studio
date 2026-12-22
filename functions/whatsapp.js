@@ -5,7 +5,7 @@
 // Texts: docs/whatsapp-templates.json. Status and submitting: scripts/wa-templates.mjs.
 // The key is the D360_API_KEY secret. D360_BASE_URL is only for tests.
 
-const isOn = (name) => (process.env.WHATSAPP_TEMPLATES || '').split(',').map((s) => s.trim()).includes(name);
+export const isOn = (name) => (process.env.WHATSAPP_TEMPLATES || '').split(',').map((s) => s.trim()).includes(name);
 
 /** POSTs a message to 360dialog. Returns { ok, id?, error? }; never throws. */
 async function post(phoneE164, content, key) {
@@ -35,7 +35,7 @@ export async function sendTemplate(phoneE164, template, params, key) {
   return post(phoneE164, {
     type: 'template',
     template: {
-      name: template, language: { code: 'he' },
+      name: template, language: { code: template.endsWith('_en') ? 'en' : 'he' },
       components: [{ type: 'body', parameters: params.map((text) => ({ type: 'text', text: String(text).replace(/\s+/g, ' ').trim() || '-' })) }],
     },
   }, key);

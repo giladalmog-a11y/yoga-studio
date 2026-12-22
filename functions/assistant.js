@@ -8,7 +8,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import * as T from './time.js';
 import { toE164, toLocal } from './phone.js';
-import { sendText } from './whatsapp.js';
+import { sendText, sendTemplate, isOn } from './whatsapp.js';
 
 const MODEL = 'claude-opus-5-6';
 const HOUR = 3600e3, DAY = 24 * HOUR;
@@ -178,9 +178,9 @@ const RELAY_SCHEMA = {
   properties: { to_customer: { type: ['string', 'null'] }, to_shira: { type: ['string', 'null'] } },
 };
 /** Words Shira's answer for the customer. list: the customer's stored messages, oldest first. */
-export function askRelay(client, list, answer) {
+export function askRelay(client, list, answer, late = false) {
   const talk = list.slice(-12).map((x) => `${x.from === 'customer' ? 'לקוחה' : x.from === 'studio' ? 'שירה' : 'עוזרת'}: ${x.text || '[הודעה שאינה טקסט]'}`).join('\n');
-  return askJson(client, [RELAY_RULES], [{ role: 'user', content: `<conversation>\n${talk}\n</conversation>\n\n<from_shira>\n${answer}\n</from_shira>` }], RELAY_SCHEMA, (x) => x.to_customer?.trim() || x.to_shira?.trim());
+  return askJson(client, [RELAY_RULES], [{ role: 'user', content: `<conversation>\n${talk}\n</conversation>\n\n<from_shira>\n${answer}\n</from_shira>${late ? '\n\nto_customer ייכנס להודעה מוכנה שכבר פותחת ב"היי, בדקתי עם שירה לגבי השאלה ששלחת". לכן כותבים רק את התשובה עצמה, במשפטים שלמים ובשורה אחת, בלי ברכה ובלי "בדקתי עם שירה". עבר זמן מאז השאלה, אז התשובה צריכה להיות מובנת בלי לזכור אותה.' : ''}` }], RELAY_SCHEMA, (x) => x.to_customer?.trim() || x.to_shira?.trim());
 }
 
 const HANDOVER = 'אבדוק את זה עם שירה ואחזור אלייך כאן בוואטסאפ. זה יכול לקחת קצת זמן, כי היא לא תמיד ליד הטלפון.';
@@ -220,11 +220,11 @@ async function whoIs(db, auth, phone) {
   return [user && (await db.doc(`members/${user.uid}`).get()).data()?.name, toLocal(phone) || phone].filter(Boolean).join(', ');
 }
 
-/** Sends free text and stores it in the chat. Returns { ok, error? }. */
-async function say(db, phone, text, waKey) {
+/** Sends free text (or the text inside a template) and stores it in the chat. Returns { ok, error? }. */
+async function say(db, phone, text, waKey, template) {
   const chat = db.doc(`chats/${phone}`), stored = redact(text).slice(0, 2000);
   await chat.set({ lastBotText: stored }, { merge: true }); // before sending: an echo may arrive at once
-  const r = await sendText(phone, text, waKey);
+  const r = template ? await sendTemplate(phone, template, [text], waKey) : await sendText(phone, text, waKey);
   if (!r.ok) return r;
   const at = Date.now();
   await chat.collection('messages').doc(msgId(r.id)).set({ from: 'bot', type: 'text', text: stored, at, sentAt: at, expireAt: new Date(at + KEEP) });
@@ -250,14 +250,17 @@ async function relay({ db, auth, phone, id, claudeKey, waKey }) {
   }
   const text = mine.map((x) => x.text).filter(Boolean).join('\n'), who = await whoIs(db, auth, to), chat = db.doc(`chats/${to}`);
   if (!text) { await say(db, phone, 'אני יכולה להעביר רק הודעות כתובות. לא נשלח כלום ללקוחה.', waKey); return 'Shira: not text'; }
-  if (!((await chat.get()).data()?.lastInAt > Date.now() - DAY)) {
+  // After 24 hours WhatsApp allows only an approved template.
+  const late = !((await chat.get()).data()?.lastInAt > Date.now() - DAY + 5 * 60e3);
+  if (late && !isOn('answer_from_shira')) {
     await say(db, phone, `עברו יותר מ-24 שעות מההודעה האחרונה של ${who}, ולכן וואטסאפ לא מאפשר לי לכתוב לה. אפשר לענות לה מהוואטסאפ העסקי.`, waKey);
     return 'Shira: over 24 hours';
   }
   const talk = (await chat.collection('messages').orderBy('at', 'desc').limit(12).get()).docs.map((d) => d.data()).reverse();
-  const a = await askRelay(new Anthropic({ apiKey: (claudeKey || '').trim(), timeout: 40000, maxRetries: 1 }), talk, text).catch((e) => { console.error('relay failed', e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e); return null; });
+  const a = await askRelay(new Anthropic({ apiKey: (claudeKey || '').trim(), timeout: 40000, maxRetries: 1 }), talk, text, late).catch((e) => { console.error('relay failed', e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e); return null; });
   if (!a?.to_customer?.trim()) { await say(db, phone, a?.to_shira?.trim() || 'משהו השתבש ולא נשלח כלום ללקוחה. אפשר לנסות שוב, או לענות לה מהוואטסאפ העסקי.', waKey); return 'Shira: nothing to pass on'; }
-  const out = a.to_customer.trim().slice(0, 3000), r = await say(db, to, out, waKey);
+  const out = a.to_customer.trim().slice(0, late ? 900 : 3000);
+  const r = await say(db, to, out, waKey, late && (/[א-ת]/.test(out) || !isOn('answer_from_shira_en') ? 'answer_from_shira' : 'answer_from_shira_en'));
   if (!r.ok) { console.error('relay send', r.error); await say(db, phone, `ההודעה ל${who} לא נשלחה. אפשר לענות לה מהוואטסאפ העסקי.`, waKey); return 'Shira: sending failed'; }
   await chat.update({ needsReply: false });
   await say(db, phone, `נשלח ל${who}:\n"${out}"`, waKey);

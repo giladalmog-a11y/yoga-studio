@@ -50,7 +50,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (93 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (95 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -79,11 +79,11 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 93 passed
+node scripts/e2e.mjs                                  # must stay 95 passed
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
-`WHATSAPP_TEMPLATES=` all ten names, `D360_BASE_URL=http://127.0.0.1:5999`,
+`WHATSAPP_TEMPLATES=` all twelve names, `D360_BASE_URL=http://127.0.0.1:5999`,
 `ANTHROPIC_BASE_URL=http://127.0.0.1:5999`, `BOT_DEBOUNCE_MS=1200`. `functions/.secret.local`: `D360_API_KEY=local-test`,
 `ANTHROPIC_API_KEY=local-claude`, `WA_WEBHOOK_TOKEN=local-hook`.
 
@@ -234,8 +234,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      quoted message (or the only one waiting; with several it asks her to quote), Claude words her answer without adding facts, it is sent, and she
      gets a copy of what was sent. The assistant then goes on with the customer.
      **What the customer hears (Gilad, 2026-12-23)**: that the assistant is going to check with Shira and will come back to her, and that it can take a while
-     because Shira is not always near her phone; then "בדקתי עם שירה: …". If Shira answers from the Business app she has taken over, and the assistant is quiet. Only those numbers can do this. Not possible more than 24 hours after the
-     customer's last message. Not yet confirmed on real phones.
+     because Shira is not always near her phone; then "בדקתי עם שירה: …". If Shira answers from the Business app she has taken over, and the assistant is quiet. Only those numbers can do this. More than 24 hours after the customer's
+     last message it goes out as the template `answer_from_shira` (`_en` when the answer is in English; submitted 2026-12-23, PENDING; add both to
+     `WHATSAPP_TEMPLATES` once approved and deploy `answerWhatsApp`); until then Shira is told to answer from the Business app. Not yet confirmed on real phones.
      The alert is free text if she wrote to the studio's number in the last day; otherwise the template `customer_waiting`, submitted to Meta 2026-12-23,
      PENDING. **Until it is approved and added to `WHATSAPP_TEMPLATES` (then deploy `sendNotification`) it isn't sent**, only listed in the admin site.
      The Business app is on Gilad's phone; Shira needs it as a linked device only to see whole chats or answer directly.

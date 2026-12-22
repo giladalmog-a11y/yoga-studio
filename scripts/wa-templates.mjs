@@ -12,12 +12,12 @@ async function api(method, path, body) {
 }
 const live = (await api('GET', '/message_templates?limit=100')).data;
 for (const t of wanted) {
-  const cur = live.find((x) => x.name === t.name && x.language === 'he');
+  const cur = live.find((x) => x.name === t.name && x.language === (t.lang || 'he'));
   if (cur) {
     const same = cur.components.find((c) => c.type === 'BODY')?.text === t.text;
     console.log(t.name, cur.status, cur.category, same ? '' : '(TEXT DIFFERS from the file)');
   } else if (process.argv[2] === 'submit') {
-    const r = await api('POST', '/message_templates', { name: t.name, language: 'he', category: 'UTILITY', components: [{ type: 'BODY', text: t.text, example: { body_text: [t.example] } }] })
+    const r = await api('POST', '/message_templates', { name: t.name, language: t.lang || 'he', category: 'UTILITY', components: [{ type: 'BODY', text: t.text, example: { body_text: [t.example] } }] })
       .catch((e) => ({ status: 'ERROR ' + e.message }));
     console.log(t.name, 'submitted:', r.status, r.category || '');
   } else console.log(t.name, 'not submitted');
