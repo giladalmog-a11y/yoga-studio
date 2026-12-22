@@ -98,6 +98,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - **On a weak connection a Firestore listener first reports a missing document from its empty cache.** Don't read that as
   "new customer": the name popup jumped at existing members. Trust "doesn't exist" only when `!metadata.fromCache`.
   Same for the admin check: a failed read is "unknown", not "not an admin" (the admin button used to vanish).
+- **Never let a form save before its saved values are in it.** On 2026-12-22 the settings form was saved while still empty on a
+  slow connection: it wiped the teachers and address, set cancelHours and trialCredits to 0. It is now locked until loaded.
 - **Native `<input type=time>` and `<input type=date>` flip in RTL** (11:00 was saved as 00:11). Use the dropdown helpers
   `timeSelect` and `dateSelect`/`readDate` in `admin.js`.
 - **Grow's `growPayment.init()` returns before the SDK is ready** (about 2s later on a cold load). Calling

@@ -46,7 +46,9 @@ onAuthStateChanged(auth, async (user) => {
   }
   $('who').textContent = `מחוברת: ${toLocal(user.phoneNumber)}`;
   showApp(true);
-  subs.push(onSnapshot(doc(db, 'settings/studio'), (s) => { A.settings = { ...A.settings, ...(s.data() || {}) }; brand(); renderSettings(); renderAll(); }));
+  subs.push(onSnapshot(doc(db, 'settings/studio'), { includeMetadataChanges: true }, (s) => {
+    if (!s.exists() && s.metadata.fromCache) return; // a weak connection, not "no settings"
+    A.settings = { ...A.settings, ...(s.data() || {}) }; brand(); renderSettings(); renderAll(); }));
   if (!(import.meta.env.DEV && localStorage.__stallTest)) subs.push(onSnapshot(collection(db, 'classes'), (q) => { A.classes = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); markLoaded(); renderAll(); }, (e) => console.error('classes', e)));
   subs.push(onSnapshot(collection(db, 'members'), (q) => { A.members = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); }));
   subs.push(onSnapshot(collection(db, 'admins'), (q) => { A.admins = q.docs.map((d) => ({ phone: d.id, ...d.data() })); renderAdmins(); }, (e) => console.error('admins', e)));
@@ -141,7 +143,7 @@ function needs(m) {
   return '';
 }
 const balText = (m) => { const { mon, credits } = balance(m); return mon ? `מנוי${credits ? ` + ${credits} כניסות` : ''}` : `${credits} כניסות`; };
-const teacherOpts = (cur) => [...new Set([...(A.settings.teachers || []), cur].filter(Boolean))].map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('');
+const teacherOpts = (cur) => [...new Set([...(A.settings.teachers || []), cur].filter(Boolean))].map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('') || '<option value="">אין מורות ברשימה. מוסיפים בהגדרות</option>';
 function occ(date, c) {
   const s = A.sessions.get(`${date}_${c.id}`);
   return { s, cap: s?.cap ?? c.cap, count: s?.count ?? 0, wait: s?.waitCount ?? 0, cancelled: !!s?.cancelled, teacher: s?.teacher ?? c.teacher };
@@ -264,13 +266,19 @@ function labelRows(tbody) {
   tbody.querySelectorAll('tr').forEach((tr) => [...tr.children].forEach((td, i) => { if (heads[i] && !td.hasAttribute('colspan')) td.dataset.l = heads[i]; }));
 }
 
+/** The form is locked until the saved settings are in it. Otherwise, on a slow connection, ticking one box and
+ *  saving wrote the still-empty fields over everything else (it happened: teachers, address, cancel hours). */
+let settingsIn = false;
+const lockSettings = (on) => $('setF').querySelectorAll('input, select, textarea, button').forEach((el) => { el.disabled = on; });
 function renderSettings() {
-  if (document.activeElement?.closest('#setF')) return;
+  if (settingsIn && document.activeElement?.closest('#setF')) return;
   const s = A.settings;
   $('sName').value = s.name || ''; $('sAddr').value = s.address || ''; $('sCancelH').value = s.cancelHours; $('sBookD').value = s.bookDays; $('sTrial').value = s.trialCredits;
   $('sOnline').checked = s.onlinePayments === true; $('sTeach').value = (s.teachers || []).join(', ');
   $('custLink').innerHTML = `דף ההרשמה ללקוחות: <bdi dir="ltr">${esc(location.origin)}/</bdi>`;
+  settingsIn = true; lockSettings(false);
 }
+lockSettings(true);
 
 /* ------------------------------------------------------- session dialog -- */
 function openSession(date, classId) {
@@ -530,6 +538,7 @@ function productForm(id) {
 /* --------------------------------------------------------------- events -- */
 $('setF').addEventListener('submit', (e) => {
   e.preventDefault();
+  if (!settingsIn) return;
   busy($('sSaveSet'), async () => {
     const list = (v) => v.split(',').map((x) => x.trim()).filter(Boolean);
     await setDoc(doc(db, 'settings/studio'), {
