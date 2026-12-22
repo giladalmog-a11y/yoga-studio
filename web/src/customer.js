@@ -63,9 +63,6 @@ function applySettings(s) {
   if (s.exists()) S.settings = { ...S.settings, ...s.data() };
   const name = S.settings.name || 'לילנבלום 8 יוגה', main = name.replace(/\s*יוגה\s*$/, '') || name;
   $('brandMain').textContent = main; $('footMain').textContent = main; $('footName').textContent = name;
-  const addr = S.settings.address || 'לילנבלום 8, תל אביב';
-  $('addrText').textContent = addr;
-  $('mapLink').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(addr)}`;
   render();
 }
 const classesQuery = query(collection(db, 'classes'), where('active', '==', true));
@@ -245,6 +242,9 @@ function nextClassDay(from) {
   return null;
 }
 
+// The site promises WhatsApp messages only once they are really sent (VITE_WHATSAPP in .env.production).
+const WA = import.meta.env.VITE_WHATSAPP === 'on';
+const IF_SEAT = WA ? 'אם יתפנה מקום תירשמי אוטומטית ותקבלי הודעת וואטסאפ' : 'אם יתפנה מקום תירשמי אוטומטית. כדאי לבדוק באזור האישי';
 const WAIT_BTN = '<button type="button" class="btn is-wait" disabled>רגע…</button>';
 
 /** What a class offers this person right now: the button, a short state line, a dialog notice. */
@@ -260,14 +260,14 @@ function offer(d, c, o = occurrence(d, c)) {
   };
   if (b?.status === 'wait') return {
     btn: cancelBtn('יציאה מההמתנה'), state: '<span class="state">ברשימת ההמתנה</span>',
-    title: 'את ברשימת ההמתנה', text: 'אם יתפנה מקום תירשמי אוטומטית ותקבלי הודעת וואטסאפ.',
+    title: 'את ברשימת ההמתנה', text: `${IF_SEAT}.`,
   };
-  if (left <= 0) return { btn: book('להמתנה'), state: '<span class="full">השיעור מלא</span>', title: 'השיעור מלא', text: 'אפשר להיכנס לרשימת ההמתנה. אם יתפנה מקום תירשמי אוטומטית ותקבלי הודעת וואטסאפ.' };
+  if (left <= 0) return { btn: book('להמתנה'), state: '<span class="full">השיעור מלא</span>', title: 'השיעור מלא', text: `אפשר להיכנס לרשימת ההמתנה. ${IF_SEAT}.` };
   const trial = +S.settings.trialCredits || 0;
   const text = !S.user ? `בלחיצה על הרשמה נבקש מספר נייד לאימות.${trial ? ' בפעם הראשונה מחכה לך שיעור ניסיון.' : ''}`
     : !entitlement(m, d) ? 'אין לך כרטיסייה בתוקף לתאריך הזה. בלחיצה על הרשמה אפשר לבחור כרטיסייה.'
     : entitlement(m, d) === 'monthly' ? 'השיעור כלול במנוי החודשי שלך.' : `תירד כניסה אחת מהכרטיסייה. ביטול עד ${h} שעות לפני מחזיר אותה.`;
-  return { btn: book(`הרשמה ${icon('arrowUpLeft')}`), state: `<span>${icon('users', 12)} תרגול בקבוצה קטנה</span>`, title: 'ההרשמה פתוחה', text };
+  return { btn: book(`הרשמה ${icon('arrowUpLeft')}`, true), state: `<span>${icon('users', 12)} תרגול בקבוצה קטנה</span>`, title: 'ההרשמה פתוחה', text };
 }
 
 /* ---------------------------------------------------------------- render -- */
@@ -353,15 +353,15 @@ function renderAccount() {
   if (!S.authReady) { box.innerHTML = ''; note.innerHTML = ''; return; }
   if (!S.user) {
     box.innerHTML = '';
-    note.innerHTML = `<div class="booking-note"><span class="status-dot"></span><div><strong>ההרשמה פתוחה</strong><p>בוחרים שיעור ולוחצים "הרשמה".<br>בפעם הראשונה נבקש מספר נייד לאימות.</p><button type="button" class="btn" id="loginBtn">כניסה עם מספר נייד</button></div></div>`;
+    note.innerHTML = `<div class="booking-note"><span class="status-dot"></span><div><strong>ההרשמה פתוחה</strong><p>בוחרים שיעור ולוחצים "הרשמה".<br>בפעם הראשונה נבקש מספר נייד לאימות.</p><button type="button" class="btn btn-pri" id="loginBtn">כניסה עם מספר נייד</button></div></div>`;
     return;
   }
   note.innerHTML = S.products.length
     ? `<div class="booking-note"><span class="status-dot"></span><div><strong>צריכה עוד כניסות?</strong><p>כרטיסיות ומנויים במחירון.</p><button type="button" class="btn" data-shop>למחירון</button></div></div>` : '';
   const admin = S.isAdmin ? '<a href="/admin.html">לאתר הניהול</a>' : '<span></span>';
-  if (S.loadErr) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>לא הצלחנו לטעון</h3><p style="color:var(--muted-foreground);font-size:11px;margin-bottom:14px">בדקי את החיבור ונסי שוב.</p><div class="account-links"><button type="button" id="reload" style="color:var(--primary)">רענון</button><button type="button" id="logout">יציאה</button></div></div>`; return; }
+  if (S.loadErr) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>לא הצלחנו לטעון</h3><p style="color:var(--muted-foreground);font-size:15px;margin-bottom:14px">בדקי את החיבור ונסי שוב.</p><div class="account-links"><button type="button" id="reload" style="color:var(--primary)">רענון</button><button type="button" id="logout">יציאה</button></div></div>`; return; }
   if (S.member === undefined) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>טוען…</h3></div>`; return; }
-  if (!ready()) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>עוד צעד קטן</h3><p style="color:var(--muted-foreground);font-size:11px;margin-bottom:14px">כדי להירשם לשיעורים נשאר רק לכתוב את שמך.</p><button type="button" class="btn btn-pri" id="profileBtn" style="width:100%">השלמת הרשמה</button><div class="account-links" style="margin-top:14px">${admin}<button type="button" id="logout">יציאה</button></div></div>`; return; }
+  if (!ready()) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>עוד צעד קטן</h3><p style="color:var(--muted-foreground);font-size:15px;margin-bottom:14px">כדי להירשם לשיעורים נשאר רק לכתוב את שמך.</p><button type="button" class="btn btn-pri" id="profileBtn" style="width:100%">השלמת הרשמה</button><div class="account-links" style="margin-top:14px">${admin}<button type="button" id="logout">יציאה</button></div></div>`; return; }
 
   const m = S.member, t = today(), mon = m.unlimitedUntil && m.unlimitedUntil >= t;
   const credits = m.credits || 0, credExp = m.creditsExpire && m.creditsExpire < t, now = Date.now();
@@ -386,7 +386,7 @@ function renderShop() {
   $('shop').innerHTML = S.products.map((p) => {
     const detail = p.type === 'monthly' ? `ללא הגבלת שיעורים · ${p.validDays} יום` : `${p.credits} ${p.credits === 1 ? 'כניסה' : 'כניסות'} · בתוקף ${p.validDays} יום`;
     const per = p.type !== 'monthly' && p.credits > 1 ? `<small>${money(Math.round(p.price / p.credits))} לשיעור</small>` : '';
-    return `<div class="price-card"><h4>${esc(p.name)}</h4><span class="price">${money(p.price)}</span><small>${esc(detail)}</small>${per}${online ? `<button type="button" class="btn" data-buy="${esc(p.id)}">לרכישה ${icon('arrowLeft')}</button>` : ''}</div>`;
+    return `<div class="price-card"><h4>${esc(p.name)}</h4><span class="price">${money(p.price)}</span><small>${esc(detail)}</small>${per}${online ? `<button type="button" class="btn btn-pri" data-buy="${esc(p.id)}">לרכישה ${icon('arrowLeft')}</button>` : ''}</div>`;
   }).join('') || '<div class="empty-state" style="grid-column:1/-1"><h4>המחירון יעודכן בקרוב</h4><p>אפשר לרכוש כרטיסייה בסטודיו.</p></div>';
   paintPaying();
   if (nearPrices) warmUp();
@@ -394,7 +394,7 @@ function renderShop() {
 
 function renderPolicy() {
   const h = esc(S.settings.cancelHours);
-  $('policy').innerHTML = `<strong>מדיניות ביטולים</strong><p>ביטול עד ${h} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, הראשונה ברשימת ההמתנה נרשמת אוטומטית ומקבלת הודעת וואטסאפ. מי שנכנסה מרשימת ההמתנה פחות מ-${h} שעות לפני השיעור יכולה לבטל בלי לאבד כניסה.</p>`;
+  $('policy').innerHTML = `<strong>מדיניות ביטולים</strong><p>ביטול עד ${h} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, הראשונה ברשימת ההמתנה נרשמת אוטומטית${WA ? ' ומקבלת הודעת וואטסאפ' : ', וכדאי לבדוק באזור האישי'}. מי שנכנסה מרשימת ההמתנה פחות מ-${h} שעות לפני השיעור יכולה לבטל בלי לאבד כניסה.</p>`;
 }
 
 /* ---------------------------------------------------------------- dialog -- */
@@ -533,7 +533,7 @@ function needLogin(pending) {
 
 function openProfile() {
   if (S.modal === 'profile') return;
-  openModal('profile', `<form class="login" id="pfF" novalidate><h2>נעים להכיר</h2><p>כדי להירשם לשיעורים נצטרך את שמך המלא. עדכונים על ההרשמות שלך יגיעו בוואטסאפ.</p>
+  openModal('profile', `<form class="login" id="pfF" novalidate><h2>נעים להכיר</h2><p>כדי להירשם לשיעורים נצטרך את שמך המלא.${WA ? ' עדכונים על ההרשמות שלך יגיעו בוואטסאפ.' : ''}</p>
     <label>שם מלא<input id="pfName" autocomplete="name" required></label>
     <button class="pri" id="pfOk" type="submit">המשך</button><p class="msg" id="pfMsg"></p>
     <button class="link" type="button" id="logout">יציאה</button></form>`);
@@ -570,7 +570,7 @@ function openDetails(why = '') {
 }
 
 const bookedMsg = (r, c, d) => (r.status === 'wait'
-  ? `נכנסת לרשימת ההמתנה ל${c.name}. אם יתפנה מקום תירשמי אוטומטית ותקבלי הודעת וואטסאפ`
+  ? `נכנסת לרשימת ההמתנה ל${c.name}. ${IF_SEAT}`
   : `נרשמת ל${c.name}, יום ${DAYS[dow(d)]} ב-${c.time}`);
 
 async function runPending() {

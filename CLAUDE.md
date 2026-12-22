@@ -140,6 +140,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - Rooms ("אולם"), add-to-calendar and the "השיעורים הבאים" filler were removed at Gilad's request. Don't bring them back unasked.
 - Cancelling a **one-time** class: nobody registered → it leaves the timetable (`active: false`); someone registered → it
   stays, marked "בוטל", and entries are refunded. Members get no message when a class is cancelled, so the mark matters.
+- The top banner (photo, slogan, "לשיעור הבא שלך", address link) was removed on 2026-12-22 at Gilad's request; the page opens with the
+  timetable. Larger text and filled buttons: the last block of `site.css` has the final word on sizes.
 - Header subtitle: "סטודיו ליוגה בהשראת איינגר".
 
 ## Open items (update as they change)
@@ -188,16 +190,15 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      An approved text can't just be edited in the file: Meta has to approve the change. If Meta moves one to MARKETING, tell
      Gilad before switching it on (it costs more).
      **To go live:** add the approved names to `WHATSAPP_TEMPLATES` → deploy hosting and all functions → test with a real sign-up.
-     The site's texts (sign-up popup, waitlist, policy box, privacy) already say WhatsApp in git, so don't deploy hosting before
-     `waitlist_promoted` is on.
+     Also set `VITE_WHATSAPP=on` in `.env.production`: until then the site says "check your personal area" instead of promising a
+     WhatsApp message.
    - Suggested to Gilad, not built: "your card is about to expire".
    - API facts (docs.360dialog.com): `https://waba-v2.360dialog.io`, header `D360-API-KEY`. The key is the secret `D360_API_KEY`
      (version 2; version 1 is junk; it ends with a newline, so trim it); a new key in the Hub revokes it. No webhook is set.
      New numbers: 250 people a day. An empty balance returns 403 `insufficient_balance`.
    - Open the app at least every 13 days and never uninstall it, or the connection drops.
    - Marketing messages would need opt-in and opt-out.
-6. **Wrong text on the live site**: it says someone moved in from the waitlist gets an SMS, but nobody is told. Fixed in git to say
-   WhatsApp; goes live with item 5.
+6. (Done 2026-12-22) The waitlist texts no longer promise an SMS; see `VITE_WHATSAPP` in item 5.
 7. **Contact phone** on the site (footer in `web/index.html`; `web/terms.html`, including its WhatsApp cancellation link) is the
    studio's WhatsApp Business number, 050-2405854, since 2026-12-22. Someone must watch it: cancellation requests arrive there.
 8. **Leftovers**: test classes on the live timetable (`גד`, `גדדגגד`, `נסיון`) are Gilad's to remove. A 70 ₪ Bit payment from testing
