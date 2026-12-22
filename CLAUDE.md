@@ -225,8 +225,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      **Live since 2026-12-23**: switch on, webhook set (`scripts/wa-webhook.mjs` shows it), Claude key is version 2 of `ANTHROPIC_API_KEY`
      (version 1 is junk). The notes live in `bot/config` and are edited in the admin site (Gilad edits them: never overwrite);
      `docs/assistant-info.txt` is a copy for `try-assistant.mjs`. Gilad
-     confirmed from his phone that it answers. **Tone (Gilad, 2026-12-23): free and warm**, not reciting the notes: it may recommend classes and use general
-     yoga knowledge, but facts about the studio come only from its data. **Not confirmed**: that Shira's reply from the app
+     confirmed from his phone that it answers. **Tone (Gilad, 2026-12-23): matter-of-fact, no humor.** A freer, joking version
+     was live for a short while; he disliked it and asked for the earlier rules back (the freer ones are in git, 'speaks more freely'). **Not confirmed**: that Shira's reply from the app
      silences it (the shape of `smb_message_echoes` is from docs only). If a fresh key is stored, redeploy `answerWhatsApp`.
    - Nine templates, texts in `docs/whatsapp-templates.json` (Hebrew, UTILITY): `welcome`, `class_booked`, `booking_cancelled`,
      `waitlist_joined`, `waitlist_promoted`, `class_called_off` (by the studio), `class_time_changed`, `purchase_received` (site or desk), `class_reminder`
