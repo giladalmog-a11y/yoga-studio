@@ -214,8 +214,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    WhatsApp Business app (Shira answers there) and through the API ("coexistence"), via **360dialog** (€49 a month). Connected and
    checked 2026-12-22: the app still works and the API key is accepted.
    - **The assistant (Gilad asked for it on 2026-12-23, replacing "no bot" of the day before): answers questions, no actions.** It may tell a
-     customer her own balance (found by her number), and may answer every number. Built and tested against a fake Claude; **not live, and
-     never yet tried with the real model**. It has no tools: the server sends it the timetable with free places, prices, policy, Shira's notes and the
+     customer her own balance (found by her number), and may answer every number. **Not live yet.** Twelve questions to the real model on
+     2026-12-23 went well (`scripts/try-assistant.mjs`, with the emulators running; run it after changing the rules). It has no tools: the server sends it the timetable with free places, prices, policy, Shira's notes and the
      balance. It hands injuries, pregnancy, refunds, complaints and anything it doesn't know to Shira; those chats are listed in the admin
      settings ("העוזרת בוואטסאפ", with the switch and the notes). After Shira answers from the app it is quiet in that chat for 12 hours.
      One plain Messages API call per answer (`claude-opus-5-6`, low effort, refusal fallbacks on); limits: 500 answers a day, 40 per number.
@@ -225,8 +225,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      assistant are barred, and a studio's own support bot isn't mentioned.
      **To go live:** (1) Gilad opens a Claude API account with a monthly spending limit and stores the key himself:
      `npx firebase functions:secrets:set ANTHROPIC_API_KEY --project prod`; until then deploying functions may fail on the missing secret.
-     (2) Create `WA_WEBHOOK_TOKEN` (random, never printed). (3) Deploy hosting, `firestore:rules`, `firestore:indexes` (TTL) and the functions
-     `whatsappWebhook`, `answerWhatsApp`, `sendNotification`. (4) `scripts/wa-webhook.mjs set`. (5) Notes (Gilad's answers of 2026-12-23,
+     Version 1 is junk (pasted three times, 318 characters; a key is 106): he is storing it again. (2) Done: `WA_WEBHOOK_TOKEN`.
+     (3) Done 2026-12-23: hosting, rules, indexes, `whatsappWebhook`, `sendNotification`. Left: `answerWhatsApp`, after the key. (4) `scripts/wa-webhook.mjs set`. (5) Notes (Gilad's answers of 2026-12-23,
      ready in `docs/assistant-info.txt`; the live copy is `bot/config`) and switch in the admin site.
      (6) Try from a phone: timetable, balance, injury, refund, "ignore your rules", English; and that Shira's reply silences it (the
      shape of `smb_message_echoes` is from docs only).
