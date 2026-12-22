@@ -259,7 +259,7 @@ function offer(d, c, o = occurrence(d, c)) {
     title: 'נרשמת לשיעור', text: `ביטול עד ${h} שעות לפני השיעור מחזיר את הכניסה.`,
   };
   if (b?.status === 'wait') return {
-    btn: cancelBtn('יציאה מההמתנה'), state: '<span class="state">ברשימת ההמתנה</span>',
+    btn: cancelBtn('<span>יציאה<span class="only-wide"> מההמתנה</span></span>'), state: '<span class="state"><span class="only-wide">ברשימת ההמתנה</span><span class="only-narrow">בהמתנה</span></span>',
     title: 'את ברשימת ההמתנה', text: `${IF_SEAT}.`,
   };
   if (left <= 0) return { btn: book('להמתנה'), state: '<span class="full">השיעור מלא</span>', title: 'השיעור מלא', text: `אפשר להיכנס לרשימת ההמתנה. ${IF_SEAT}.` };

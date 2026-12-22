@@ -147,6 +147,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - The top banner (photo, slogan, "לשיעור הבא שלך", address link) was removed on 2026-12-22 at Gilad's request; the page opens with the
   timetable. Larger text and filled buttons: the last block of `site.css` has the final word on sizes. Headings and prices use
   Heebo like the rest of the site, in the admin site too; the serif is only in the studio's name.
+- Class cards on phones are compact (three lines, about 105px), at Gilad's request, without smaller fonts: the last block of `site.css`
+  puts all parts on one grid with `display:contents`. A status (registered, full, waiting) takes the style tag's place. Check at 360px too.
 - Header subtitle: "סטודיו ליוגה בהשראת איינגר".
 
 ## Open items (update as they change)

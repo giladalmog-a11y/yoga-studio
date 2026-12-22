@@ -370,14 +370,9 @@ footer>span:first-child{font-size:21px}
   .filters>#classCount{display:none}.filter-fields{width:100%}
   .class-action .btn svg{width:18px;height:18px}.filter-fields>select,.filter-fields>select:nth-child(2){flex:1;width:auto;min-width:0}
   .daily-heading h3{font-size:20px}.daily-heading h3 span{font-size:17px}.daily-heading>span{font-size:14px}
-  /* the action gets its own row: a wide button that is easy to hit */
   .class-card{grid-template-columns:74px minmax(0,1fr);gap:14px;padding:18px 16px}
   .class-time strong{font-size:23px}.class-time>span{font-size:15px}.class-time .time-period{font-size:14px!important}
   .style-tag{font-size:13px}.class-info h4{font-size:20px}.class-meta,.class-meta>span:last-child{font-size:15px}.level{font-size:15px}
-  .class-action{grid-column:1/-1;flex-direction:row;align-self:auto;gap:12px;justify-content:space-between}
-  .class-action .btn{flex:1;height:48px;font-size:17px}
-  .class-action>span{order:-1;margin:0;font-size:14px;max-width:none}
-  .class-card.is-booked .class-action>span.state{margin:0;font-size:15px;padding:6px 14px}
   .schedule-note{font-size:14px}
   .price-grid{gap:11px;grid-template-columns:1fr 1fr}.price-card{padding:17px 14px}.price-card h4{font-size:17px}.price-card .price{font-size:34px}.price-card .btn{padding:0 8px;font-size:16px}
 }
@@ -396,3 +391,22 @@ footer>span:first-child{font-size:21px}
 .empty-state h4{font-size:20px;font-weight:600}
 .terms h1{font-size:32px;font-weight:700}.terms h2{font-size:21px;font-weight:700}
 @media (width<=760px){.section-heading h1,.section-heading h2{font-size:31px}.price-card .price{font-size:30px}}
+/* Phone: a class takes three short lines. Name and style on top; teacher, length and level beside the button.
+   The card's inner boxes dissolve (display:contents) so their parts sit on one grid. */
+@media (width<=760px){
+  .class-list{gap:10px}
+  .class-card{grid-template-columns:auto minmax(0,1fr) auto auto;column-gap:10px;row-gap:0;padding:13px 12px;align-items:center}
+  .class-info,.class-action{display:contents}
+  .class-time{grid-area:1/1/4/2;align-self:stretch;justify-content:center;padding:0;padding-inline-end:10px}
+  .class-time .time-period{display:none}
+  .class-info h4{grid-area:1/2/2/4;margin:0 0 5px}
+  .style-tag{grid-area:1/4/2/5;align-self:start;justify-self:end;margin-bottom:5px}
+  .class-meta{grid-area:2/2/3/3}
+  .level{grid-area:3/2/4/3;margin:0}
+  .class-action .btn{grid-area:2/3/4/5;justify-self:end;height:44px;min-width:92px;padding:0 11px}
+  /* registered, waiting, full or cancelled: that takes the style's place; plain cards need no note */
+  .class-action>span{display:none}
+  .class-action>span.state,.class-action>span.full,.class-card.is-booked .class-action>span.state{display:inline-flex;grid-area:1/4/2/5;align-self:start;justify-self:end;margin:2px 0 5px}
+  .class-card.is-booked .class-action>span.state{padding:2px 11px}
+  .class-card:has(.class-action>.state,.class-action>.full) .style-tag{display:none}
+}
