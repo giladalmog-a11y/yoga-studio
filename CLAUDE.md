@@ -172,6 +172,10 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    - **Status: the WhatsApp Business account was opened on 2026-12-22** on a new Israeli eSIM number, 050-2405854 (in
      Gilad's phone). Earliest connection: 2026-12-29 (7 days), better 2027-01-21 (30 days). Logo: `docs/brand/`.
      Next: Telnyx's answer about coexistence for a +972 number not bought from them, and Shira's content for the messages.
+   - Telnyx's own guide (https://developers.telnyx.com/docs/messaging/whatsapp/coexistence.md, read 2026-12-22) covers a number already
+     active in the Business app, and numbers not bought from them are accepted. Israel isn't mentioned either way, so Gilad is asking
+     them (https://telnyx.com/contact-us). Start from "Add Account" with coexistence ticked, not "Add Number"; needs admin access to a
+     Meta business portfolio and app 2.24.17+. Don't deregister the number from the app.
    - Phase 1: automatic messages: welcome, booking confirmation with what to bring, cancellation, waitlist entry, moved in
      from the waitlist, purchase. Proposed by Claude, not confirmed: a message when the studio cancels a class.
    - Phase 2: our own Claude agent on our functions: answers questions, books and cancels by phone number under the same
