@@ -167,8 +167,11 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 4. **Domain lili8.yoga** (bought 2026-12-21): after Grow is live, make it the main address. It must cover the Grow notify
    URL (keep `lili8yoga.com/api/paymentNotify` serving without a redirect, or give Grow the new one), Apple Pay
    verification for the new domain, Firebase Auth authorized domains, and `PUBLIC_URL`.
-5. **WhatsApp** (planned with Gilad 2026-12-22, nothing built). A **new number**, not Shira's, used both in the WhatsApp
+5. **WhatsApp** (planned with Gilad 2026-12-22, no code yet). A **new number**, not Shira's, used both in the WhatsApp
    Business app (Shira answers customers there) and through the API ("coexistence").
+   - **Status: the WhatsApp Business account was opened on 2026-12-22** on a new Israeli eSIM number (in Gilad's phone; the number
+     isn't recorded here yet). Earliest connection: 2026-12-29 (7 days), better 2027-01-21 (30 days). Logo: `docs/brand/`.
+     Next: Telnyx's answer about coexistence for a +972 number not bought from them, and Shira's content for the messages.
    - Phase 1: automatic messages: welcome, booking confirmation with what to bring, cancellation, waitlist entry, moved in
      from the waitlist, purchase. Proposed by Claude, not confirmed: a message when the studio cancels a class.
    - Phase 2: our own Claude agent on our functions: answers questions, books and cancels by phone number under the same
