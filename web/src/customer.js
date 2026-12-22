@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { collection, doc, getDoc, getDocFromServer, getDocsFromServer, disableNetwork, enableNetwork, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, getDocsFromServer, disableNetwork, enableNetwork, onSnapshot, query, where } from 'firebase/firestore';
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { $, esc, DAYS, today, addDays, dow, fmt, money, studioEpoch, toast, busy } from './util.js';
@@ -140,7 +140,11 @@ onAuthStateChanged(auth, (user) => {
   stop();
   S.authReady = true; S.loadErr = false; S.user = user; S.member = undefined; S.mine = new Map(); S.overrides = new Map(); S.memberOv = null; S.isAdmin = false;
   if (user?.phoneNumber) {
-    getDoc(doc(db, `admins/${user.phoneNumber}`)).then((s) => { if (auth.currentUser?.uid === user.uid) { S.isAdmin = s.exists(); render(); } }).catch(() => {});
+    // A listener, not a one-time read: on a weak connection the read failed once and the admin button never came.
+    subs.push(onSnapshot(doc(db, `admins/${user.phoneNumber}`), { includeMetadataChanges: true }, (s) => {
+      if (!s.exists() && s.metadata.fromCache) return;
+      if (S.isAdmin !== s.exists()) { S.isAdmin = s.exists(); render(); }
+    }, (err) => console.error('admin check', err)));
   }
   render();
   if (!user) return;

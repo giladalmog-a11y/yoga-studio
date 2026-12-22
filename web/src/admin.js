@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { collection, doc, getDoc, getDocFromServer, getDocsFromServer, disableNetwork, enableNetwork, onSnapshot, query, where, orderBy, limit, updateDoc, addDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, getDocsFromServer, disableNetwork, enableNetwork, onSnapshot, query, where, orderBy, limit, updateDoc, addDoc, setDoc } from 'firebase/firestore';
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { phoneField, bindPhone, readPhone, formatPhone as toLocal } from './phone.js';
@@ -26,8 +26,19 @@ onAuthStateChanged(auth, async (user) => {
   stop();
   if (!user) { showApp(false); mountLogin($('gate'), { title: 'כניסת מנהלות', text: 'נשלח קוד ב-SMS למספר המורשה.' }); return; }
   $('gate').innerHTML = '<p>בודקת הרשאות…</p>';
-  let ok = false;
-  try { ok = (await getDoc(doc(db, `admins/${user.phoneNumber}`))).exists(); } catch { ok = false; }
+  // No answer (a weak connection) is not "not an admin": try a few times, then say what happened.
+  let ok = null;
+  for (let i = 0; i < 3 && ok === null; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 1500));
+    try { ok = (await getDocFromServer(doc(db, `admins/${user.phoneNumber}`))).exists(); } catch (e) { console.error('admin check', e); }
+    if (auth.currentUser?.uid !== user.uid) return;
+  }
+  if (ok === null) {
+    showApp(false);
+    $('gate').innerHTML = '<p>לא הצלחנו לבדוק את ההרשאות. כדאי לבדוק את החיבור ולנסות שוב.</p><div class="acts"><button class="pri" id="gateRetry">ניסיון נוסף</button><a class="ghost btnlink" href="/">לאתר הלקוחות</a></div>';
+    $('gateRetry').addEventListener('click', () => location.reload());
+    return;
+  }
   if (!ok) {
     showApp(false);
     $('gate').innerHTML = `<p>למספר <bdi dir="ltr">${esc(toLocal(user.phoneNumber))}</bdi> אין הרשאת ניהול.</p><div class="acts"><a class="pri btnlink" href="/">לאתר הלקוחות</a><button class="ghost" id="logout2">יציאה</button></div>`;
