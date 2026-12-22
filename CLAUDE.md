@@ -214,7 +214,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    WhatsApp Business app (Shira answers there) and through the API ("coexistence"), via **360dialog** (€49 a month). Connected and
    checked 2026-12-22: the app still works and the API key is accepted.
    - **The assistant (Gilad asked for it on 2026-12-23, replacing "no bot" of the day before): answers questions, no actions.** It may tell a
-     customer her own balance (found by her number), and may answer every number. Checked with 22 questions to the real model (`scripts/try-assistant.mjs`, with the emulators running; run it after changing the rules). It has no tools: the server sends it the timetable with free places, prices, policy, Shira's notes and the
+     customer her own balance (found by her number), and may answer every number. Checked with 25 questions to the real model (`scripts/try-assistant.mjs`, with the emulators running; run it after changing the rules). It has no tools: the server sends it the timetable with free places, prices, policy, Shira's notes and the
      balance. It hands injuries, pregnancy, refunds, complaints and anything it doesn't know to Shira; those chats are listed in the admin
      settings ("העוזרת בוואטסאפ", with the switch and the notes). After Shira answers from the app it is quiet in that chat for 12 hours.
      One plain Messages API call per answer (`claude-opus-5-6`, low effort, refusal fallbacks on); limits: 500 answers a day, 40 per number.
@@ -226,7 +226,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      (version 1 is junk). The notes live in `bot/config` and are edited in the admin site (Gilad edits them: never overwrite);
      `docs/assistant-info.txt` is a copy for `try-assistant.mjs`. Gilad
      confirmed from his phone that it answers. **Tone (Gilad, 2026-12-23): matter-of-fact, no humor.** A freer, joking version
-     was live for a short while; he disliked it and asked for the earlier rules back (the freer ones are in git, 'speaks more freely'). **Not confirmed**: that Shira's reply from the app
+     was live for a short while; he disliked it and asked for the earlier rules back (the freer ones are in git, 'speaks more freely'). General yoga questions (food
+     before class, styles, poses) it answers itself, at his request; facts about the studio come only from its data. **Not confirmed**: that Shira's reply from the app
      silences it (the shape of `smb_message_echoes` is from docs only). If a fresh key is stored, redeploy `answerWhatsApp`.
    - Nine templates, texts in `docs/whatsapp-templates.json` (Hebrew, UTILITY): `welcome`, `class_booked`, `booking_cancelled`,
      `waitlist_joined`, `waitlist_promoted`, `class_called_off` (by the studio), `class_time_changed`, `purchase_received` (site or desk), `class_reminder`
