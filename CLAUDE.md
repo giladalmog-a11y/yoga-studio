@@ -39,7 +39,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `web/terms.html` | Terms, cancellation and privacy (static) |
 | `web/admin.html`, `web/src/admin.js`, `web/src/styles.css` | Admin site |
 | `web/src/grow.js` | Opens Grow's payment wallet over the site (waits until their SDK is ready) |
-| `web/src/login.js`, `phone.js`, `fb.js`, `util.js`, `icons.js` | Shared: SMS sign-in, Israeli phone field, Firebase init, helpers, icons |
+| `web/src/login.js`, `phone.js`, `fb.js`, `util.js`, `icons.js` | Shared: SMS sign-in, phone field with country picker (Israel first), Firebase init, helpers, icons |
 | `functions/index.js` | All server functions (booking, cancel, admin actions, payments, notifications) |
 | `functions/payments.js` | Grow (Meshulam) integration: createPaymentProcess, notify parsing, approveTransaction |
 | `functions/sms.js` | Waitlist SMS (InforU supported; `SMS_PROVIDER=none` now) |
@@ -112,7 +112,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - **Never attach Firebase's invisible reCAPTCHA to the send button.** It kept hold of it, so after one failed attempt "שלחו לי קוד"
   did nothing until a reload (a customer got stuck, 2026-12-22). `login.js` gives it a new element per attempt, retries once when
   Google rejects the check, notices a closed picture puzzle, and shows the error code for unknown failures. Ask for that code.
-  To test without sending an SMS: a US number on the production build is refused (`operation-not-allowed`). Don't solve puzzles.
+  To test without sending an SMS: an Iranian number (+98) is refused by region (`operation-not-allowed`). US numbers now get a real, paid
+  SMS. Don't solve puzzles.
 - **`auth/error-code:-39` at sign-in = Google refused to send the SMS** (503 from `SendVerificationCode`; anti-abuse layer or SMS gateway).
   Happened to a friend of Gilad's on 2026-12-22, 4 attempts, while SMS to Gilad had worked the same day. Same report from another Israeli
   site: firebase-js-sdk issue 10572. Google's advice there: reCAPTCHA Enterprise SMS defense, and a Firebase Support ticket. **SMS defense is ON since
@@ -154,7 +155,10 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - Every online purchase goes through `openCheckout` (summary and terms checkbox). The server refuses without `terms: true` and
   saves `termsAt` on the order.
 - The teacher's initials on class cards were removed. A class with no teacher shows only its length.
-- SMS sign-in and SMS sending: **Israel only**.
+- SMS sign-in is **open to foreign numbers** (Gilad, 2026-12-23: tourists come with foreign phones). It replaces "Israel only". Google's
+  region policy now allows every country except IQ, IR, AF; it was changed in the console, not by Claude. The guard against SMS fraud is
+  now SMS defense, so if that is ever turned off, limit the countries again first. A foreign sign-in hasn't been confirmed yet. Grow gets
+  no phone for foreign numbers (`toLocal`), untested there.
 - First sign-in asks for the **full name only** (no email). Email is optional in "עדכון פרטים" in the personal area.
 - Payments: Grow API plan with the in-site Growin Wallet SDK (best customer experience over cost).
 - Rooms ("אולם"), add-to-calendar and the "השיעורים הבאים" filler were removed at Gilad's request. Don't bring them back unasked.
