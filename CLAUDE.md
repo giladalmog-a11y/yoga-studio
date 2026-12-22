@@ -109,6 +109,10 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - **Forms save only the fields that were changed** (`changes()` in `admin.js`), and a balance edit is applied as a difference in a
   transaction, so a purchase or booking made while the form is open isn't overwritten. An emptied number is an error (`numOf`),
   not a 0. Keep this for any new form. The weekly class form still sends all its fields (last save wins between two admins).
+- **Never attach Firebase's invisible reCAPTCHA to the send button.** It kept hold of it, so after one failed attempt "שלחו לי קוד"
+  did nothing until a reload (a customer got stuck, 2026-12-22). `login.js` gives it a new element per attempt, retries once when
+  Google rejects the check, notices a closed picture puzzle, and shows the error code for unknown failures. Ask for that code.
+  To test without sending an SMS: a US number on the production build is refused (`operation-not-allowed`). Don't solve puzzles.
 - **Native `<input type=time>` and `<input type=date>` flip in RTL** (11:00 was saved as 00:11). Use the dropdown helpers
   `timeSelect` and `dateSelect`/`readDate` in `admin.js`.
 - **Grow's `growPayment.init()` returns before the SDK is ready** (about 2s later on a cold load). Calling

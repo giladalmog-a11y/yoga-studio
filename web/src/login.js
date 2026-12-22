@@ -11,9 +11,30 @@ const ERRORS = {
   'auth/quota-exceeded': 'לא ניתן לשלוח SMS כרגע. נסי שוב מאוחר יותר.',
   'auth/network-request-failed': 'אין חיבור לאינטרנט.',
   'auth/operation-not-allowed': 'לא ניתן לשלוח SMS למדינה הזו. אפשר לפנות לסטודיו.',
+  'login/check-closed': 'גוגל ביקשה בדיקה קצרה שזה לא רובוט, והיא נסגרה. לחצי שוב כדי לקבל קוד.',
   'auth/unsupported-first-factor': 'לא ניתן לשלוח SMS למדינה הזו. אפשר לפנות לסטודיו.',
 };
-const msgOf = (e) => ERRORS[e.code] || 'לא הצלחנו להתחבר. נסי שוב.';
+// Anything else: say so with the code, so a screenshot from a customer tells us what happened.
+const msgOf = (e) => ERRORS[e.code] || `לא הצלחנו להתחבר. נסי שוב בעוד רגע. (קוד תקלה: ${String(e.code || e.name || '?').replace('auth/', '')})`;
+/** Google's robot check gave a token its own server didn't accept. No SMS was sent, so a fresh check is worth one more try. */
+const STALE_CHECK = ['auth/invalid-app-credential', 'auth/captcha-check-failed', 'auth/missing-app-credential'];
+
+const challengeOpen = () => [...document.querySelectorAll('iframe[src*="/recaptcha/"][src*="/bframe"]')]
+  .some((f) => getComputedStyle(f).visibility === 'visible' && f.getBoundingClientRect().bottom > 0);
+/** Rejects if Google's picture puzzle was opened and then closed unsolved. Firebase just keeps waiting then. Call stop() when done. */
+function watchChallenge(solved) {
+  let seen = false, closedAt = 0, timer;
+  const closed = new Promise((_, reject) => {
+    timer = setInterval(() => {
+      if (solved()) { clearInterval(timer); return; }
+      if (challengeOpen()) { seen = true; closedAt = 0; return; }
+      if (!seen) return;
+      closedAt ||= Date.now();
+      if (Date.now() - closedAt > 1500) { clearInterval(timer); reject(Object.assign(new Error('challenge closed'), { code: 'login/check-closed' })); }
+    }, 300);
+  });
+  return { closed, stop: () => clearInterval(timer) };
+}
 
 /** Sending the SMS and checking the code each take a few seconds: show that something is happening. */
 function waiting(form, btn, label, note) {
@@ -31,9 +52,19 @@ function waiting(form, btn, label, note) {
 
 /** Phone + SMS code sign-in form. onAuthStateChanged in the page takes over after success. */
 export function mountLogin(el, { title = 'כניסה עם מספר נייד', text = 'נשלח לך קוד חד-פעמי ב-SMS.' } = {}) {
-  let verifier = null, confirmation = null, phone = '';
+  let verifier = null, box = null, confirmation = null, phone = '';
 
-  const resetVerifier = () => { try { verifier?.clear(); } catch { /* already gone */ } verifier = null; };
+  // The robot check gets its own element, new for every attempt. Attached to the button it kept hold of it:
+  // after one failed attempt the button did nothing until the page was reloaded.
+  const resetVerifier = () => { try { verifier?.clear(); } catch { /* already gone */ } verifier = null; box?.remove(); box = null; };
+  async function sendCode() {
+    resetVerifier();
+    box = document.body.appendChild(document.createElement('div'));
+    let solved = false;
+    verifier = new RecaptchaVerifier(auth, box, { size: 'invisible', callback: () => { solved = true; } });
+    const watch = watchChallenge(() => solved);
+    try { return await Promise.race([signInWithPhoneNumber(auth, phone, verifier), watch.closed]); } finally { watch.stop(); }
+  }
 
   function stepPhone() {
     el.innerHTML = `<form class="login" id="lgF" novalidate>
@@ -51,8 +82,11 @@ export function mountLogin(el, { title = 'כניסה עם מספר נייד', te
       msg.textContent = '';
       const done = waiting(f, btn, 'שולחת קוד…', 'רגע, שולחות לך SMS. זה לוקח כמה שניות.');
       try {
-        verifier ||= new RecaptchaVerifier(auth, btn, { size: 'invisible' });
-        confirmation = await signInWithPhoneNumber(auth, phone, verifier);
+        confirmation = await sendCode().catch((err) => {
+          if (!STALE_CHECK.includes(err.code)) throw err;
+          console.warn('robot check rejected, trying once more', err.code);
+          return sendCode();
+        });
         stepCode();
       } catch (err) {
         console.error(err);
