@@ -115,8 +115,12 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   To test without sending an SMS: a US number on the production build is refused (`operation-not-allowed`). Don't solve puzzles.
 - **`auth/error-code:-39` at sign-in = Google refused to send the SMS** (503 from `SendVerificationCode`; anti-abuse layer or SMS gateway).
   Happened to a friend of Gilad's on 2026-12-22, 4 attempts, while SMS to Gilad had worked the same day. Same report from another Israeli
-  site: firebase-js-sdk issue 10572. Google's advice there: reCAPTCHA Enterprise SMS defense, and a Firebase Support ticket. Not enabled;
-  it changes a security setting and needs the reCAPTCHA Premium tier, so it is Gilad's call. Count failures: Cloud Monitoring,
+  site: firebase-js-sdk issue 10572. Google's advice there: reCAPTCHA Enterprise SMS defense, and a Firebase Support ticket. **Being enabled
+  with Gilad's approval (2026-12-22)**: reCAPTCHA Enterprise API on, `roles/identitytoolkit.serviceAgent` granted to Google's identitytoolkit
+  service agent. Waiting for Gilad to turn on "SMS defense" in the reCAPTCHA console settings (console only). Then, by
+  `PATCH admin/v2/projects/yoga-d9bd8/config`: `recaptchaConfig` `phoneEnforcementState: ENFORCE`, `useSmsTollFraudProtection: true`,
+  `tollFraudManagedRules: [{action: BLOCK, startScore: 0.7}]`; check that a WEB key appears and test sign-in at once. ENFORCE has no
+  fallback, so if sign-in breaks set `OFF` and both flags false. Guide: docs.cloud.google.com/identity-platform/docs/recaptcha-tfp. Count failures: Cloud Monitoring,
   `serviceruntime.googleapis.com/api/request_count`, service identitytoolkit, method SendVerificationCode, by response code.
 - **Native `<input type=time>` and `<input type=date>` flip in RTL** (11:00 was saved as 00:11). Use the dropdown helpers
   `timeSelect` and `dateSelect`/`readDate` in `admin.js`.
