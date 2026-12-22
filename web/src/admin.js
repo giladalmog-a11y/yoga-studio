@@ -602,10 +602,16 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'sCancel') {
     if (!confirmClick(t, 'לחצי שוב לאישור הביטול')) return;
+    const label = A.classes.get(classId)?.date ? 'ביטול השיעור' : 'ביטול השיעור בתאריך הזה';
     busy(t, async () => {
+      t.innerHTML = '<span class="spin" aria-hidden="true"></span>מבטלת…';
       const r = await call('adminCancelSession', { classId, date });
+      // Show it as cancelled in the week at once; the live update can lag.
+      const sid = `${date}_${classId}`;
+      A.sessions.set(sid, { ...A.sessions.get(sid), cancelled: true, count: 0, waitCount: 0 });
+      closeDialog(); renderAll();
       toast(`השיעור בוטל${r.refunded ? `, ${r.refunded} כניסות הוחזרו` : ''}`);
-    }, $('eMsg')).catch(() => {});
+    }, $('sMsg')).catch(() => { if (t.isConnected) { delete t.dataset.armed; t.textContent = label; } });
     return;
   }
   if (t.id === 'cSave') {
@@ -616,7 +622,7 @@ document.addEventListener('click', (e) => {
       t.innerHTML = '<span class="spin" aria-hidden="true"></span>שומרת…';
       const r = await call('adminEditClass', { classId, data: d });
       closeDialog();
-      toast(['השיעור הקבוע עודכן' + (r.updated ? `, כולל ${r.updated} תאריכים קרובים שיש בהם הרשמות` : ''),
+      toast([(A.classes.get(classId)?.date ? 'השיעור עודכן' : 'השיעור הקבוע עודכן') + (r.updated ? `, כולל ${r.updated} תאריכים קרובים שיש בהם הרשמות` : ''),
         r.kept ? `ב-${r.kept} תאריכים נשארו יותר מקומות כי כבר רשומות יותר` : '',
         r.promoted.length ? `${r.promoted.join(', ')} עברו מההמתנה` : ''].filter(Boolean).join(' · '));
     }, $('eMsg')).catch(() => { t.innerHTML = label; });
