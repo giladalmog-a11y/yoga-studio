@@ -50,7 +50,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (95 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (97 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -197,8 +197,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    payment (Gilad records and sends; then up to two business days). Checked for the answer: the site and `/terms` cover every
    item of their list (https://grow.business/Site_check, a PDF); `getTransactionInfo` / `getPaymentProcessInfo` aren't used; all four
    paid sandbox orders got one notification each, no resend and no "did not confirm" warning, so approveTransaction worked
-   (example: transactionId 587740). Known gap: if approveTransaction fails once it isn't retried when Grow resends, because
-   the order is already `paid` (`paymentNotify`).
+   (example: transactionId 587740). `approvedAt` on the order records the approval;
+   until it's set, each resend from Grow retries it (without crediting again).
    **When the identifiers arrive:**
    1. `functions/.env.yoga-d9bd8`: production `GROW_USER_ID` and `GROW_PAGE_CODE`, `GROW_BASE_URL=https://secure.meshulam.co.il`.
       If they also give an apiKey: the code doesn't send one yet; it goes in Secret Manager, never in chat or git.

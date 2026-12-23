@@ -1,7 +1,7 @@
 // Payment providers. The rest of the code only calls:
 //   create({ order, product, member, notifyUrl, successUrl, cancelUrl }) -> { url, processId, processToken }
 //   parseNotify(req) -> { paid, processId, sum, transactionId, raw }
-//   approve(raw)     -> after a paid notification has been applied (Grow requires it)
+//   approve(raw)     -> after a paid notification has been applied (Grow requires it); true when they confirmed it
 //
 // Never credit a member on the notification alone: index.js also checks the
 // per-order secret in the notify URL, the process id and the amount.
@@ -26,7 +26,7 @@ const mock = {
     const b = req.body || {};
     return { paid: String(b.status) === '1', processId: String(b.processId || ''), sum: Number(b.sum), transactionId: 'mock-tx-' + Date.now(), raw: b };
   },
-  async approve() {},
+  async approve(raw) { return !raw.failApprove; },
 };
 
 /* ------------------------------------------------------------------ Grow -- */
@@ -112,7 +112,9 @@ const grow = {
     const fields = { pageCode: env('GROW_PAGE_CODE') };
     for (const k of APPROVE_FIELDS) if (raw[k] !== undefined) fields[k] = raw[k];
     const j = await growPost('/api/light/server/1.0/approveTransaction', fields);
-    if (String(j?.status) !== '1') console.warn('Grow approveTransaction did not confirm', JSON.stringify(j).slice(0, 300));
+    const ok = String(j?.status) === '1';
+    if (!ok) console.warn('Grow approveTransaction did not confirm', JSON.stringify(j).slice(0, 300));
+    return ok;
   },
 };
 

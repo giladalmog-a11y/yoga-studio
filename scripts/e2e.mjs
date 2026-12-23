@@ -225,8 +225,13 @@ ok((await notify('a'.repeat(48), { status: '1', processId: pid, sum: 320 })).sta
 ok((await notify(key, { status: '1', processId: pid, sum: 1 })).status === 409, 'wrong amount rejected');
 ok((await notify(key, { status: '1', processId: 'other', sum: 320 })).status === 409, 'wrong process id rejected');
 ok((await member(A.uid)).credits === credits0, 'no credits after rejected notifications');
-ok((await notify(key, { status: '1', processId: pid, sum: 320 })).status === 200, 'genuine notification accepted');
+const approvedAt = async () => (await db.doc(`orders/${order}`).get()).data().approvedAt;
+ok((await notify(key, { status: '1', processId: pid, sum: 320, failApprove: true })).status === 200, 'genuine notification accepted');
+ok(!(await approvedAt()), 'an approval that failed is not recorded as done');
 ok((await notify(key, { status: '1', processId: pid, sum: 320 })).status === 200, 'replay accepted (idempotent)');
+const firstApproval = await approvedAt();
+await notify(key, { status: '1', processId: pid, sum: 320 });
+ok(firstApproval && (await approvedAt()) === firstApproval, 'the approval is retried on the resend, then not repeated');
 ok((await member(A.uid)).credits === credits0 + 5, 'credited exactly once', `${credits0} -> ${(await member(A.uid)).credits}`);
 ok((await db.doc(`orders/${order}`).get()).data().status === 'paid', 'order marked paid');
 

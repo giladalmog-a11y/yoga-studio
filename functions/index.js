@@ -575,9 +575,10 @@ export const paymentNotify = onRequest(async (req, res) => {
   if (o.processId && n.processId && o.processId !== n.processId) { console.error('processId mismatch', orderId); res.status(409).send('process'); return; }
   if (Math.round(n.sum * 100) !== Math.round(o.sum * 100)) { console.error('sum mismatch', orderId, n.sum, o.sum); res.status(409).send('sum'); return; }
 
-  let applied = false;
+  let approved = false;
   await db.runTransaction(async (tx) => {
     const cur = await tx.get(orderRef);
+    approved = !!cur.data().approvedAt;
     if (cur.data().status === 'paid') return;
     const memRef = db.doc(`members/${o.uid}`);
     const m = await tx.get(memRef);
@@ -585,10 +586,11 @@ export const paymentNotify = onRequest(async (req, res) => {
     const until = applyProduct(tx, memRef, m.data(), o.product);
     notify(tx, 'purchase_received', o.uid, m.data(), [o.product.name, o.sum, dayOf(until)], { orderId });
     tx.update(orderRef, { status: 'paid', paidAt: Date.now(), transactionId: n.transactionId || '', ...payDetails(n.raw) });
-    applied = true;
   });
-  if (applied) {
-    try { await pv.approve(n.raw); } catch (e) { console.warn('approve failed', e); }
+  // Separate from crediting: if the approval fails, Grow sends the notification again (up to 5 times), and only this part repeats.
+  for (let i = 0; i < 2 && !approved; i++) {
+    try { approved = await pv.approve(n.raw); } catch (e) { console.warn('approve failed', orderId, e); }
+    if (approved) await orderRef.update({ approvedAt: Date.now() });
   }
   res.status(200).send('ok');
 });
