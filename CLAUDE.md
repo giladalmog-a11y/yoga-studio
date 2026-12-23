@@ -249,6 +249,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      `welcome` was submitted to Meta on 2026-12-22 as UTILITY; the same evening **Meta moved it to MARKETING**, still PENDING. The other eight were submitted the same evening
      with Gilad's approval (PENDING, UTILITY).
      Status, and submitting what is missing: `npx firebase functions:secrets:access D360_API_KEY@2 --project prod | node scripts/wa-templates.mjs [submit]`.
+     Likely holding up the approvals (2026-12-23): the Hub shows the WhatsApp Business Account as "Pending", the business isn't verified, and the display name isn't
+     approved. 360dialog's docs: the first step for a stuck account is Meta business verification (up to 14 business days; Gilad does it), and ask their support
+     if a template waits over 48 hours or the account over 7 days. Meta has the name as "לילינבלום 8 יוגה", the site as "לילנבלום 8 יוגה": should match.
      360dialog's own screen may show fewer templates than exist (2026-12-23: 4 of 12, only those Meta had recategorized); trust the script, which asks Meta.
      An approved text can't just be edited in the file: Meta has to approve the change. If Meta moves one to MARKETING, tell
      Gilad before switching it on (it costs more).
