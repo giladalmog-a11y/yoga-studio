@@ -61,7 +61,7 @@ $('year').textContent = today().slice(0, 4);
 onSnapshot(doc(db, 'settings/studio'), (s) => applySettings(s));
 function applySettings(s) {
   if (s.exists()) S.settings = { ...S.settings, ...s.data() };
-  const name = S.settings.name || 'לילנבלום 8 יוגה', main = name.replace(/\s*יוגה\s*$/, '') || name;
+  const name = S.settings.name || 'לילינבלום 8 יוגה', main = name.replace(/\s*יוגה\s*$/, '') || name;
   $('brandMain').textContent = main; $('footMain').textContent = main; $('footName').textContent = name;
   render();
 }
@@ -461,7 +461,7 @@ function openClass(classId, d = S.day) {
 }
 
 const INFO = {
-  studio: { title: 'קצת מרחב פשוט להיות.', text: () => `ברוכים הבאים ל${S.settings.name || 'לילנבלום 8 יוגה'}. מזרימות ממריצות ועד תרגולים איטיים ומרגיעים, בקבוצות קטנות.`, more: () => `${S.settings.address || 'לילנבלום 8, תל אביב'}. ההרשמה לשיעורים כאן באתר.` },
+  studio: { title: 'קצת מרחב פשוט להיות.', text: () => `ברוכים הבאים ל${S.settings.name || 'לילינבלום 8 יוגה'}. מזרימות ממריצות ועד תרגולים איטיים ומרגיעים, בקבוצות קטנות.`, more: () => `${S.settings.address || 'לילינבלום 8, תל אביב'}. ההרשמה לשיעורים כאן באתר.` },
   first: { title: 'הפעם הראשונה שלך על המזרן', text: () => 'יוגה היא תרגול, לא הופעה. התחילו בשיעור האטה שמתאים למתחילים, נועו בקצב שלכם וספרו למורה שזו הפעם הראשונה שלכם.', more: () => 'בחרו בגדים נוחים, הביאו מים והגיעו קצת לפני הזמן כדי להתמקם. אין צורך להכיר את התנוחות מראש.' },
 };
 function openInfo(key) {

@@ -24,7 +24,7 @@ const D360_API_KEY = defineSecret('D360_API_KEY');
 const ANTHROPIC_API_KEY = defineSecret('ANTHROPIC_API_KEY');
 const WA_WEBHOOK_TOKEN = defineSecret('WA_WEBHOOK_TOKEN');
 
-const DEFAULTS = { name: 'לילנבלום 8 יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1 };
+const DEFAULTS = { name: 'לילינבלום 8 יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1 };
 const fail = (code, msg, details) => { throw new HttpsError(code, msg, details); };
 const str = (v, max = 80) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
 

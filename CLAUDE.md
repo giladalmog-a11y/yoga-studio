@@ -5,7 +5,7 @@ Read this first. It is the project's memory: what exists, how to work on it, wha
 
 ## What this is
 
-The booking site of "לילנבלום 8 יוגה", an Iyengar-inspired yoga studio in Tel Aviv. The studio belongs to Shira Almog; Gilad Almog
+The booking site of "לילינבלום 8 יוגה", an Iyengar-inspired yoga studio in Tel Aviv. The studio belongs to Shira Almog; Gilad Almog
 (her husband) builds and runs the site with Claude. **Talk to Gilad in Hebrew.** The site's UI is Hebrew (RTL) and addresses
 customers in the feminine.
 
@@ -251,7 +251,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      Status, and submitting what is missing: `npx firebase functions:secrets:access D360_API_KEY@2 --project prod | node scripts/wa-templates.mjs [submit]`.
      Likely holding up the approvals (2026-12-23): the Hub shows the WhatsApp Business Account as "Pending", the business isn't verified, and the display name isn't
      approved. 360dialog's docs: the first step for a stuck account is Meta business verification (up to 14 business days; Gilad does it), and ask their support
-     if a template waits over 48 hours or the account over 7 days. Meta has the name as "לילינבלום 8 יוגה", the site as "לילנבלום 8 יוגה": should match.
+     if a template waits over 48 hours or the account over 7 days.
+     **Spelling (Gilad, 2026-12-23): לילינבלום**, two yods before the nun, everywhere. The `welcome` template still has the old spelling at Meta: a pending text can't be
+     edited, so correct it there and in the file once Meta answers, before switching it on.
      360dialog's own screen may show fewer templates than exist (2026-12-23: 4 of 12, only those Meta had recategorized); trust the script, which asks Meta.
      An approved text can't just be edited in the file: Meta has to approve the change. If Meta moves one to MARKETING, tell
      Gilad before switching it on (it costs more).

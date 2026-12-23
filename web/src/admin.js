@@ -93,7 +93,7 @@ function watchdog(user, tries = 0) {
 function markLoaded() { loaded = true; clearTimeout(dogTimer); }
 
 // Same wordmark as the customer site: the studio name without its trailing "יוגה".
-function brand() { const n = A.settings.name || ''; $('brandMain').textContent = n.replace(/\s*יוגה\s*$/, '') || n || 'לילנבלום 8'; }
+function brand() { const n = A.settings.name || ''; $('brandMain').textContent = n.replace(/\s*יוגה\s*$/, '') || n || 'לילינבלום 8'; }
 // Style colour for a class in the week grid (same rules as the customer site).
 const styleKey = (c) => (c.style && c.style !== 'other' ? c.style
   : /ויניאסה|וינאסה|vinyasa|אשטנגה|זרימ/i.test(c.name) ? 'vinyasa' : /האטה|hatha/i.test(c.name) ? 'hatha'
@@ -272,7 +272,7 @@ function labelRows(tbody) {
  *  saving wrote the still-empty fields over everything else (it happened: teachers, address, cancel hours). */
 let settingsIn = false, settingsShown = {};
 const readSettings = () => ({
-  name: $('sName').value.trim() || 'לילנבלום 8 יוגה', address: $('sAddr').value.trim().slice(0, 120), cancelHours: Math.max(0, +$('sCancelH').value || 0),
+  name: $('sName').value.trim() || 'לילינבלום 8 יוגה', address: $('sAddr').value.trim().slice(0, 120), cancelHours: Math.max(0, +$('sCancelH').value || 0),
   bookDays: Math.max(1, +$('sBookD').value || 14), trialCredits: Math.max(0, +$('sTrial').value || 0), onlinePayments: $('sOnline').checked,
   teachers: $('sTeach').value.split(',').map((x) => x.trim()).filter(Boolean),
 });

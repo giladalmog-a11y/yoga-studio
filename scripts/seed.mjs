@@ -58,7 +58,7 @@ if (existingClasses.empty) {
   }
 }
 for (const [id, p] of Object.entries(products)) if (await createIfMissing(`products/${id}`, p)) n++;
-if (await createIfMissing('settings/studio', { name: 'לילנבלום 8 יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1, onlinePayments: flag('--emulator'), teachers: ['נועה', 'מיכל', 'דנה', 'יעל'], rooms: ['אולם גדול', 'אולם קטן'] })) n++;
+if (await createIfMissing('settings/studio', { name: 'לילינבלום 8 יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1, onlinePayments: flag('--emulator'), teachers: ['נועה', 'מיכל', 'דנה', 'יעל'], rooms: ['אולם גדול', 'אולם קטן'] })) n++;
 
 const admin = val('--admin');
 if (admin) {
