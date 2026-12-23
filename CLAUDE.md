@@ -193,6 +193,12 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    integration and the site, "several business days" (https://developers.grow.business/reference/live-environment.md). Gilad has
    the request text for support@grow.business; check with him that it was sent. What the review needs from the site is live:
    `/terms`, footer with phone, terms and "ביטול עסקה", and the approval checkbox.
+   **2026-12-23: Grow approved the domain in the test environment** and asked for a confirmation, the site address and a video of a
+   payment (Gilad records and sends; then up to two business days). Checked for the answer: the site and `/terms` cover every
+   item of their list (https://grow.business/Site_check, a PDF); `getTransactionInfo` / `getPaymentProcessInfo` aren't used; all four
+   paid sandbox orders got one notification each, no resend and no "did not confirm" warning, so approveTransaction worked
+   (example: transactionId 587740). Known gap: if approveTransaction fails once it isn't retried when Grow resends, because
+   the order is already `paid` (`paymentNotify`).
    **When the identifiers arrive:**
    1. `functions/.env.yoga-d9bd8`: production `GROW_USER_ID` and `GROW_PAGE_CODE`, `GROW_BASE_URL=https://secure.meshulam.co.il`.
       If they also give an apiKey: the code doesn't send one yet; it goes in Secret Manager, never in chat or git.
