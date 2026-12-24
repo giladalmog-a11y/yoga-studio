@@ -26,20 +26,22 @@ const SENT = {
 /** What a sent notification told the customer, in short and without her name, for the assistant. '' if it isn't a customer's message. */
 export const summary = (n) => (n.uid && SENT[n.template]?.((n.params || []).slice(1))) || '';
 
-const HOUR = 3600e3, EVENING = '19:00', LAST = '21:00';
-/** When to remind about a class: `settings/messages.reminders`, a list of 'evening' (19:00 the day before) and hours before the class.
+const HOUR = 3600e3, LAST = '21:00';
+/** 'evening 20:30' -> '20:30'; plain 'evening' is 19:00; anything else -> null. */
+const eveningAt = (o) => (o === 'evening' ? '19:00' : /^evening (1[6-9]|2[01]):[03]0$/.test(o) ? o.slice(8) : null);
+/** When to remind about a class: `settings/messages.reminders`, a list of 'evening HH:MM' (the day before) and hours before the class.
  *  Nothing goes out between 22:00 and 7:00: such a reminder moves to 21:00 the evening before that, unless another one is due
- *  shortly before it anyway. */
+ *  that evening anyway. */
 export function reminderTimes(s, list) {
   const start = T.studioEpoch(s.date, s.time);
-  const all = (Array.isArray(list) ? list : ['evening']).filter((o) => o === 'evening' || (Number.isInteger(o) && o >= 1 && o <= 72)).map((o) => {
-    if (o === 'evening') return { at: T.studioEpoch(T.addDays(s.date, -1), EVENING) };
+  const all = (Array.isArray(list) ? list : ['evening']).filter((o) => eveningAt(o) || (Number.isInteger(o) && o >= 1 && o <= 72)).map((o) => {
+    if (eveningAt(o)) return { at: T.studioEpoch(T.addDays(s.date, -1), eveningAt(o)) };
     const at = start - o * HOUR, date = T.studioToday(at);
     if (at >= T.studioEpoch(date, '22:00')) return { at: T.studioEpoch(date, LAST), moved: true };
     if (at < T.studioEpoch(date, '07:00')) return { at: T.studioEpoch(T.addDays(date, -1), LAST), moved: true };
     return { at };
   });
-  return [...new Set(all.filter((r) => !r.moved || !all.some((x) => !x.moved && x.at <= r.at && x.at > r.at - 3 * HOUR)).map((r) => r.at))].sort((a, b) => a - b);
+  return [...new Set(all.filter((r) => !r.moved || !all.some((x) => !x.moved && Math.abs(x.at - r.at) <= 5 * HOUR)).map((r) => r.at))].sort((a, b) => a - b);
 }
 
 /** Queues the reminders that became due in the last hour (it runs every 15 minutes; the hour covers a missed run). Someone who

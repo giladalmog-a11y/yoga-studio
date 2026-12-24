@@ -50,7 +50,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (108 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (109 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -113,7 +113,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - `bot/config`: the assistant's `{on, info, alerts}`. `chats/{+972…}`: `{pausedUntil, needsReply, needsReplyText, …}` with `messages/{id}` (server only,
   deleted after 30 days by TTL on `expireAt`). `botUsage/{date}`: daily limits.
 - `settings/messages`: `{<template>: false}` = that automatic WhatsApp message is switched off (admin site, tab "נוטיפיקציות"). Missing = on.
-  `reminders`: when to remind about a class, a list of `'evening'` (19:00 the day before) and whole hours before the class. Missing = `['evening']`.
+  `reminders`: when to remind about a class, a list of `'evening 20:30'` (the day before, 16:00 to 21:30; plain `'evening'` = 19:00) and whole hours before the class. Missing = `['evening']`.
 - `notifications/{id}`: triggers a message: WhatsApp when it has `template`, else SMS.
 
 ## Working on it
@@ -125,7 +125,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 108 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 109 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -316,7 +316,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      message that is off (`WA()` in `customer.js`). The list and descriptions are `NOTIFS` in `admin.js`, the texts come from `docs/whatsapp-templates.json`; a new template
      must be added to `NOTIFS`. **When `welcome` is approved, also remove it from `AT_META` there** and deploy hosting. The assistant's answers have only its own switch.
    - **Reminder times (Gilad, 2026-12-24)**: up to four, chosen in the same tab; `reminderTimes()` in `messages.js` works them out. Nothing goes out between 22:00 and 7:00:
-     it moves to 21:00 the evening before, or is dropped if another reminder is due up to 3 hours before that (Claude's choice, Gilad was told). The approved `class_reminder` says "מחר", so a
+     it moves to 21:00 the evening before, or is dropped if another reminder is due that evening (Claude's choice, Gilad was told). The approved `class_reminder` says "מחר", so a
      reminder on any other day uses the template **`class_reminder_soon`: not submitted to Meta yet, waiting for Gilad's OK**. Until it is approved such reminders are skipped, and
      the tab says so. Once approved: add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `admin.js`, deploy functions and hosting.
    - Suggested to Gilad, not built: "your card is about to expire".

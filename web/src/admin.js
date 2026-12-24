@@ -339,13 +339,16 @@ function renderNotifs(on) {
   if (!remSaving) { rems = Array.isArray(on.reminders) && on.reminders.length ? on.reminders : ['evening']; drawRems(); }
 }
 /** The reminder's times: settings/messages.reminders (reminderTimes in functions/messages.js reads it). An added row is saved once a time is chosen. */
-const REM_OPTS = [['evening', 'בערב שלפני, ב-19:00'], [1, 'שעה לפני השיעור'], [2, 'שעתיים לפני השיעור'], ...[3, 4, 6, 8, 12, 24].map((n) => [n, `${n} שעות לפני השיעור`]), [48, 'יומיים לפני השיעור']];
+const REM_OPTS = [['evening', 'בערב שלפני'], [1, 'שעה לפני השיעור'], [2, 'שעתיים לפני השיעור'], ...[3, 4, 6, 8, 12, 24].map((n) => [n, `${n} שעות לפני השיעור`]), [48, 'יומיים לפני השיעור']];
 const REM_MAX = 4;
+const EVENINGS = Array.from({ length: 12 }, (_, i) => `${16 + (i >> 1)}:${i % 2 ? '30' : '00'}`);
+const remKind = (r) => (typeof r === 'string' ? 'evening' : r), eveningOf = (r) => r.split(' ')[1] || '19:00'; // 'evening 20:30'; plain 'evening' = 19:00
 let rems = [], remNew = false, remSaving = false;
 function drawRems() {
-  const row = (v, i) => `<div class="rem"><select data-rem="${i}" aria-label="מתי לשלוח תזכורת ${i + 1}"${remSaving ? ' disabled' : ''}>${v === null ? '<option value="" selected>בחירת זמן…</option>' : ''}${REM_OPTS.map(([o, label]) => `<option value="${o}"${o === v ? ' selected' : ''}${o !== v && rems.includes(o) ? ' disabled' : ''}>${label}</option>`).join('')}</select>${rems.length > 1 || v === null ? `<button type="button" class="ghost" data-remdel="${i}" aria-label="הסרת התזכורת"${remSaving ? ' disabled' : ''}>✕</button>` : ''}</div>`;
+  const kinds = rems.map(remKind);
+  const row = (r, i) => { const v = remKind(r); return `<div class="rem"><select data-rem="${i}" aria-label="מתי לשלוח תזכורת ${i + 1}"${remSaving ? ' disabled' : ''}>${v === null ? '<option value="" selected>בחירת זמן…</option>' : ''}${REM_OPTS.map(([o, label]) => `<option value="${o}"${o === v ? ' selected' : ''}${o !== v && kinds.includes(o) ? ' disabled' : ''}>${label}</option>`).join('')}</select>${v === 'evening' ? `<select class="at" data-remat="${i}" aria-label="באיזו שעה בערב"${remSaving ? ' disabled' : ''}>${EVENINGS.map((t) => `<option${t === eveningOf(r) ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ''}${rems.length > 1 || v === null ? `<button type="button" class="ghost" data-remdel="${i}" aria-label="הסרת התזכורת"${remSaving ? ' disabled' : ''}>✕</button>` : ''}</div>`; };
   const html = `${rems.map(row).join('')}${remNew ? row(null, rems.length) : rems.length < REM_MAX ? `<button type="button" class="ghost" id="remAdd"${remSaving ? ' disabled' : ''}>+ תזכורת נוספת</button>` : ''}
-    ${AT_META.includes('class_reminder_soon') && rems.some((r) => r !== 'evening' && r !== 24) ? '<small class="wait">תזכורת שיוצאת ביום השיעור עצמו, או יומיים לפניו, מחכה לאישור של וואטסאפ ועוד לא נשלחת.</small>' : ''}
+    ${AT_META.includes('class_reminder_soon') && kinds.some((k) => k !== 'evening' && k !== 24) ? '<small class="wait">תזכורת שיוצאת ביום השיעור עצמו, או יומיים לפניו, מחכה לאישור של וואטסאפ ועוד לא נשלחת.</small>' : ''}
     <small>בין 22:00 ל-7:00 לא שולחים: תזכורת שיוצאת בלילה תישלח ב-21:00 בערב שלפני.</small>`;
   if ($('remTimes').innerHTML !== html) $('remTimes').innerHTML = html;
 }
@@ -667,7 +670,8 @@ $('ordMonth').addEventListener('change', (e) => { A.ordMonth = e.target.value; r
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset?.notif) { saveNotif(t); return; }
-  if (t.dataset?.rem) { const v = t.value === 'evening' ? t.value : +t.value, i = +t.dataset.rem; saveRems(i < rems.length ? rems.map((r, k) => (k === i ? v : r)) : [...rems, v]); return; }
+  if (t.dataset?.rem) { const v = t.value === 'evening' ? 'evening 19:00' : +t.value, i = +t.dataset.rem; saveRems(i < rems.length ? rems.map((r, k) => (k === i ? v : r)) : [...rems, v]); return; }
+  if (t.dataset?.remat) { saveRems(rems.map((r, k) => (k === +t.dataset.remat ? `evening ${t.value}` : r))); return; }
   if (t.dataset?.att) updateDoc(doc(db, `bookings/${t.dataset.att}`), { attended: t.checked }).catch((err) => { toast(err.message); t.checked = !t.checked; });
 });
 

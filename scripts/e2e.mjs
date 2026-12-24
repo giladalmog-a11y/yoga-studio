@@ -270,6 +270,7 @@ console.log('Evening reminder');
   await db.doc('settings/messages').delete();
   const early = { date: rd, time: '07:00' }, is = (list, ...want) => JSON.stringify(reminderTimes(early, list)) === JSON.stringify(want);
   ok(is([3], at(today, '21:00')) && is([3, 'evening'], at(today, '19:00')) && is([3, 2], at(today, '21:00')) && is(undefined, at(today, '19:00')), 'no reminders at night: moved to 21:00, and not twice in one evening');
+  ok(is(['evening 20:30'], at(today, '20:30')) && is([3, 'evening 21:30'], at(today, '21:30')) && is([3, 'evening 16:00'], at(today, '16:00')) && is(['evening 03:00']), 'the evening reminder goes out at the chosen time');
 }
 
 console.log('WhatsApp templates');
