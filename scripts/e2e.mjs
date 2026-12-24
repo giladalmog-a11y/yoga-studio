@@ -3,11 +3,12 @@
 // Covers booking, waitlist promotion, late cancellation, payment notification
 // security (wrong key, wrong sum, replay) and Firestore rules.
 import { createServer } from 'node:http';
+import { studioEpoch } from '../functions/time.js';
 import { redact } from '../functions/assistant.js';
 import { readFileSync } from 'node:fs';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { queueReminders } from '../functions/messages.js';
+import { queueReminders, reminderTimes } from '../functions/messages.js';
 
 process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
 const P = 'demo-yoga', AUTH = 'http://127.0.0.1:9099', FN = `http://127.0.0.1:5001/${P}/europe-west1`, FS = `http://127.0.0.1:8080/v1/projects/${P}/databases/(default)/documents`;
@@ -244,15 +245,31 @@ console.log('Evening reminder');
   for (const u of [A, B]) await db.doc(`members/${u.uid}`).update({ credits: 5, creditsExpire: null });
   await call(A, 'book', { classId: rid, date: rd });
   await call(B, 'book', { classId: rid, date: rd }); // waiting: no reminder
-  const queued = async (u) => (await db.doc(`notifications/reminder_${rs}_${u.uid}`).get()).exists;
-  await queueReminders(db);
+  const at = (d, t) => studioEpoch(d, t), sent = async (u) => (await db.collection('notifications').where('bookingId', '==', `${rs}_${u.uid}`).get()).docs.filter((d) => d.id.startsWith('reminder_')).length, queued = async (u) => (await sent(u)) > 0;
+  await db.doc(`bookings/${rs}_${A.uid}`).update({ createdAt: at(today, '18:00') });
+  await queueReminders(db, at(today, '19:00'));
   ok(!(await queued(A)), 'registered just now: no reminder on top of the confirmation');
-  await db.doc(`bookings/${rs}_${A.uid}`).update({ createdAt: Date.now() - 5 * 3600e3 });
-  await queueReminders(db); await queueReminders(db);
+  const old = () => db.doc(`bookings/${rs}_${A.uid}`).update({ createdAt: 0 });
+  await old(); await queueReminders(db, at(today, '18:50'));
+  ok(!(await queued(A)), 'not before its time');
+  await queueReminders(db, at(today, '19:00')); await queueReminders(db, at(today, '19:15'));
   const rm = await waTo(phones.a, 'class_reminder');
   ok(rm?.[1] === 'שיעור מחר' && rm[2].endsWith('18:00') && !(await queued(B)), 'reminder goes to the registered, not to the waitlist', JSON.stringify(rm));
   await new Promise((r) => setTimeout(r, 1000));
   ok(waSent.filter((m) => m.to === phones.a.slice(1) && m.template.name === 'class_reminder').length === 1, 'running twice reminds once');
+
+  await db.doc('settings/messages').set({ reminders: [24, 3] });
+  await queueReminders(db, at(today, '19:00')); await queueReminders(db, at(rd, '14:45'));
+  ok(await sent(A) === 1, 'with other times chosen, the evening one is not sent');
+  await queueReminders(db, at(today, '18:00')); await queueReminders(db, at(rd, '15:05')); await queueReminders(db, at(rd, '15:15'));
+  const soon = await waTo(phones.a, 'class_reminder_soon');
+  ok(await sent(A) === 3 && soon?.[1] === 'שיעור מחר' && !(await queued(B)), 'two times, two reminders; on the day itself the text without "tomorrow"', JSON.stringify([await sent(A), soon]));
+  await db.doc('settings/messages').set({ reminders: [2], class_reminder: false });
+  await queueReminders(db, at(rd, '16:00'));
+  ok(await sent(A) === 3, 'switched off: none');
+  await db.doc('settings/messages').delete();
+  const early = { date: rd, time: '07:00' }, is = (list, ...want) => JSON.stringify(reminderTimes(early, list)) === JSON.stringify(want);
+  ok(is([3], at(today, '21:00')) && is([3, 'evening'], at(today, '19:00')) && is([3, 2], at(today, '21:00')) && is(undefined, at(today, '19:00')), 'no reminders at night: moved to 21:00, and not twice in one evening');
 }
 
 console.log('WhatsApp templates');

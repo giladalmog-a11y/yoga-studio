@@ -13,7 +13,7 @@ const A = {
 };
 let subs = [], weekUnsub = null, dlgUnsub = null;
 const stop = () => { subs.forEach((u) => u()); subs = []; weekUnsub?.(); weekUnsub = null; };
-const VIEWS = ['schedule', 'members', 'products', 'orders', 'settings'];
+const VIEWS = ['schedule', 'members', 'products', 'orders', 'notifications', 'settings'];
 
 /* ------------------------------------------------------------------ auth -- */
 function showApp(on) {
@@ -314,12 +314,12 @@ $('botF').addEventListener('submit', (e) => {
 });
 /** The automatic WhatsApp messages, each with a switch: settings/messages {template: false}. Missing = on. sendNotification obeys it.
  *  A new template must be added here too. AT_META: sent only once Meta approves it (and WHATSAPP_TEMPLATES has it). */
-const AT_META = ['welcome'];
+const AT_META = ['welcome', 'class_reminder_soon'];
 const NOTIFS = [
   ['ללקוחות', [
     ['welcome', 'ברוכה הבאה', 'אחרי ההרשמה הראשונה לאתר'],
     ['class_booked', 'אישור הרשמה לשיעור', 'מיד אחרי שנרשמה, או שרשמתם אותה'],
-    ['class_reminder', 'תזכורת לשיעור', 'בשבע בערב, יום לפני השיעור'],
+    ['class_reminder', 'תזכורת לשיעור', 'בזמנים שבוחרים כאן'],
     ['booking_cancelled', 'אישור ביטול הרשמה', 'אחרי שההרשמה לשיעור בוטלה'],
     ['waitlist_joined', 'כניסה לרשימת המתנה', 'כשהשיעור מלא והיא נכנסה לרשימה'],
     ['waitlist_promoted', 'התפנה מקום', 'כשנרשמה אוטומטית מרשימת ההמתנה', 'כשזה כבוי, היא תדע שנרשמה רק אם תבדוק באתר.'],
@@ -327,15 +327,34 @@ const NOTIFS = [
     ['class_time_changed', 'השעה השתנתה', 'כשמשנים שעה של שיעור, לכל מי שרשומה', 'כשזה כבוי, צריך לעדכן את הרשומות בעצמכם.'],
     ['purchase_received', 'אישור רכישה', 'אחרי תשלום באתר או מכירה בסטודיו'],
   ]],
-  ['לשירה', [['customer_waiting', 'לקוחה מחכה לתשובה', 'כשהעוזרת לא יודעת לענות. נשלחת למספר שהוגדר למעלה', 'כשזה כבוי, מי שמחכה לתשובה מופיעה רק כאן בהגדרות.']]],
+  ['לשירה', [['customer_waiting', 'לקוחה מחכה לתשובה', 'כשהעוזרת לא יודעת לענות. נשלחת למספר שבהגדרות', 'כשזה כבוי, מי שמחכה לתשובה מופיעה רק בהגדרות, תחת "העוזרת בוואטסאפ".']]],
 ];
 $('notifList').innerHTML = NOTIFS.map(([who, list]) => `<h3>${who}</h3><ul class="notifs">${list.map(([key, name, when, off]) => {
-  const t = TEMPLATES.find((x) => x.name === key), text = t.text.replace(/\{\{(\d)\}\}/g, (_, i) => t.example[i - 1]);
-  return `<li><label><span><b>${name}</b><small>${when}</small>${AT_META.includes(key) ? '<small class="wait">מחכה לאישור של וואטסאפ, ועוד לא נשלחת</small>' : ''}${off ? `<small class="off">${off}</small>` : ''}</span><input type="checkbox" role="switch" data-notif="${key}" disabled></label>
-    <details><summary>הטקסט של ההודעה</summary><p>${esc(text)}</p></details></li>`;
+  const textOf = (k) => { const t = TEMPLATES.find((x) => x.name === k); return esc(t.text.replace(/\{\{(\d)\}\}/g, (_, i) => t.example[i - 1])); };
+  return `<li><label><span><b>${name}</b><small>${when}</small>${AT_META.includes(key) ? '<small class="wait">מחכה לאישור של וואטסאפ, ועוד לא נשלחת</small>' : ''}${off ? `<small class="off">${off}</small>` : ''}</span><input type="checkbox" role="switch" data-notif="${key}" disabled></label>${key === 'class_reminder' ? '<div id="remTimes"></div>' : ''}
+    <details><summary>הטקסט של ההודעה</summary><p>${textOf(key)}</p>${key === 'class_reminder' ? `<small>וכשהתזכורת לא יוצאת יום לפני השיעור:</small><p>${textOf('class_reminder_soon')}</p>` : ''}</details></li>`;
 }).join('')}</ul>`).join('');
 function renderNotifs(on) {
   $('notifList').querySelectorAll('[data-notif]').forEach((el) => { if (!el.dataset.saving) { el.checked = on[el.dataset.notif] !== false; el.disabled = false; } });
+  if (!remSaving) { rems = Array.isArray(on.reminders) && on.reminders.length ? on.reminders : ['evening']; drawRems(); }
+}
+/** The reminder's times: settings/messages.reminders (reminderTimes in functions/messages.js reads it). An added row is saved once a time is chosen. */
+const REM_OPTS = [['evening', 'בערב שלפני, ב-19:00'], [1, 'שעה לפני השיעור'], [2, 'שעתיים לפני השיעור'], ...[3, 4, 6, 8, 12, 24].map((n) => [n, `${n} שעות לפני השיעור`]), [48, 'יומיים לפני השיעור']];
+const REM_MAX = 4;
+let rems = [], remNew = false, remSaving = false;
+function drawRems() {
+  const row = (v, i) => `<div class="rem"><select data-rem="${i}" aria-label="מתי לשלוח תזכורת ${i + 1}"${remSaving ? ' disabled' : ''}>${v === null ? '<option value="" selected>בחירת זמן…</option>' : ''}${REM_OPTS.map(([o, label]) => `<option value="${o}"${o === v ? ' selected' : ''}${o !== v && rems.includes(o) ? ' disabled' : ''}>${label}</option>`).join('')}</select>${rems.length > 1 || v === null ? `<button type="button" class="ghost" data-remdel="${i}" aria-label="הסרת התזכורת"${remSaving ? ' disabled' : ''}>✕</button>` : ''}</div>`;
+  const html = `${rems.map(row).join('')}${remNew ? row(null, rems.length) : rems.length < REM_MAX ? `<button type="button" class="ghost" id="remAdd"${remSaving ? ' disabled' : ''}>+ תזכורת נוספת</button>` : ''}
+    ${AT_META.includes('class_reminder_soon') && rems.some((r) => r !== 'evening' && r !== 24) ? '<small class="wait">תזכורת שיוצאת ביום השיעור עצמו, או יומיים לפניו, מחכה לאישור של וואטסאפ ועוד לא נשלחת.</small>' : ''}
+    <small>בין 22:00 ל-7:00 לא שולחים: תזכורת שיוצאת בלילה תישלח ב-21:00 בערב שלפני.</small>`;
+  if ($('remTimes').innerHTML !== html) $('remTimes').innerHTML = html;
+}
+async function saveRems(list) {
+  const was = rems;
+  rems = list; remNew = false; remSaving = true; $('notifMsg').textContent = ''; drawRems();
+  try { await setDoc(doc(db, 'settings/messages'), { reminders: list }, { merge: true }); toast('זמני התזכורת נשמרו'); }
+  catch (e) { rems = was; $('notifMsg').textContent = `לא נשמר: ${e.message}`; }
+  remSaving = false; drawRems();
 }
 async function saveNotif(el) {
   const on = el.checked, name = el.closest('label').querySelector('b').textContent;
@@ -648,6 +667,7 @@ $('ordMonth').addEventListener('change', (e) => { A.ordMonth = e.target.value; r
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset?.notif) { saveNotif(t); return; }
+  if (t.dataset?.rem) { const v = t.value === 'evening' ? t.value : +t.value, i = +t.dataset.rem; saveRems(i < rems.length ? rems.map((r, k) => (k === i ? v : r)) : [...rems, v]); return; }
   if (t.dataset?.att) updateDoc(doc(db, `bookings/${t.dataset.att}`), { attended: t.checked }).catch((err) => { toast(err.message); t.checked = !t.checked; });
 });
 
@@ -655,6 +675,8 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
   if (t.id === 'logout' || t.id === 'logout2') { signOut(auth); return; }
+  if (t.id === 'remAdd') { remNew = true; drawRems(); $('remTimes').querySelector('.rem:last-of-type select')?.focus(); return; }
+  if (t.dataset.remdel) { const i = +t.dataset.remdel; if (i < rems.length) saveRems(rems.filter((_, k) => k !== i)); else { remNew = false; drawRems(); } return; }
   if (t.id === 'addAdmin') { addAdminForm(); return; }
   if (t.dataset.rmadmin) { removeAdmin(t); return; }
   if (t.dataset.botdone) { busy(t, () => updateDoc(doc(db, `chats/${t.dataset.botdone}`), { needsReply: false }), $('botMsg')).catch(() => {}); return; }

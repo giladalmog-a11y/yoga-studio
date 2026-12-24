@@ -45,12 +45,12 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `functions/sms.js` | Waitlist SMS (InforU supported; `SMS_PROVIDER=none` now) |
 | `functions/whatsapp.js` | WhatsApp templates through 360dialog (`WHATSAPP_TEMPLATES` empty now) |
 | `functions/assistant.js` | The WhatsApp assistant (Claude): incoming messages, what it knows, its rules, the answer |
-| `functions/messages.js` | Message building, evening reminders |
+| `functions/messages.js` | Message building, class reminders and their times |
 | `functions/time.js`, `functions/phone.js` | Studio time zone (Asia/Jerusalem) helpers, E.164 phone helpers |
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (103 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (108 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -112,7 +112,8 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - `settings/studio`: name, address, cancelHours, bookDays, trialCredits, onlinePayments, teachers.
 - `bot/config`: the assistant's `{on, info, alerts}`. `chats/{+972…}`: `{pausedUntil, needsReply, needsReplyText, …}` with `messages/{id}` (server only,
   deleted after 30 days by TTL on `expireAt`). `botUsage/{date}`: daily limits.
-- `settings/messages`: `{<template>: false}` = that automatic WhatsApp message is switched off (admin settings, "נוטיפיקציות"). Missing = on.
+- `settings/messages`: `{<template>: false}` = that automatic WhatsApp message is switched off (admin site, tab "נוטיפיקציות"). Missing = on.
+  `reminders`: when to remind about a class, a list of `'evening'` (19:00 the day before) and whole hours before the class. Missing = `['evening']`.
 - `notifications/{id}`: triggers a message: WhatsApp when it has `template`, else SMS.
 
 ## Working on it
@@ -124,11 +125,11 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 103 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 108 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
-`WHATSAPP_TEMPLATES=` all twelve names, `D360_BASE_URL=http://127.0.0.1:5999`,
+`WHATSAPP_TEMPLATES=` all thirteen names, `D360_BASE_URL=http://127.0.0.1:5999`,
 `ANTHROPIC_BASE_URL=http://127.0.0.1:5999`, `BOT_DEBOUNCE_MS=1200`. `functions/.secret.local`: `D360_API_KEY=local-test`,
 `ANTHROPIC_API_KEY=local-claude`, `WA_WEBHOOK_TOKEN=local-hook`.
 
@@ -293,7 +294,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      The Business app is on Gilad's phone; Shira needs it as a linked device only to see whole chats or answer directly.
    - Nine templates for customers, texts in `docs/whatsapp-templates.json` (Hebrew, UTILITY): `welcome`, `class_booked`, `booking_cancelled`,
      `waitlist_joined`, `waitlist_promoted`, `class_called_off` (by the studio), `class_time_changed`, `purchase_received` (site or desk), `class_reminder`
-     (`eveningReminders`, daily at 19:00 for tomorrow's classes; skips anyone registered in the last 3 hours).
+     (`eveningReminders`, every 15 minutes, at the times chosen in the admin site; skips anyone registered in the last 3 hours).
      `notify()` in `functions/index.js` queues each one in the same transaction as the action; nothing is sent about a class that
      already started, or when she leaves a waitlist herself.
    - **All 12 templates were approved on 2026-12-24.** A template is sent only if its name is in `WHATSAPP_TEMPLATES` (`functions/.env.yoga-d9bd8`; deploy
@@ -310,10 +311,14 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      `class_booked` tells her to bring a water bottle, while Gilad's notes say there is nothing to bring: ask him.
      The business is still "Not Verified" at Meta (checked 2026-12-23).
      360dialog's own screen may show fewer templates than exist (2026-12-23: 4 of 12, only those Meta had recategorized); trust the script, which asks Meta.
-   - **Switches for each message (Gilad asked for it on 2026-12-24)**: "נוטיפיקציות" in the admin settings, nine customer messages and the alert to Shira (which also
+   - **Switches for each message (Gilad asked for it on 2026-12-24)**: "נוטיפיקציות", its own tab in the admin site, nine customer messages and the alert to Shira (which also
      covers its free-text form). `sendNotification` checks `settings/messages` when sending and marks the document `off`. The customer site stops promising a
      message that is off (`WA()` in `customer.js`). The list and descriptions are `NOTIFS` in `admin.js`, the texts come from `docs/whatsapp-templates.json`; a new template
      must be added to `NOTIFS`. **When `welcome` is approved, also remove it from `AT_META` there** and deploy hosting. The assistant's answers have only its own switch.
+   - **Reminder times (Gilad, 2026-12-24)**: up to four, chosen in the same tab; `reminderTimes()` in `messages.js` works them out. Nothing goes out between 22:00 and 7:00:
+     it moves to 21:00 the evening before, or is dropped if another reminder is due up to 3 hours before that (Claude's choice, Gilad was told). The approved `class_reminder` says "מחר", so a
+     reminder on any other day uses the template **`class_reminder_soon`: not submitted to Meta yet, waiting for Gilad's OK**. Until it is approved such reminders are skipped, and
+     the tab says so. Once approved: add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `admin.js`, deploy functions and hosting.
    - Suggested to Gilad, not built: "your card is about to expire".
    - **360dialog refuses messages sent in the same moment** (429 "Too many requests for one number", 2026-12-24; not in their docs, the cause is inferred: the
      customer's answer and Shira's alert left in the same second). `whatsapp.js` retries a 429 up to five times; if an alert to Shira still fails, the customer's next message alerts again.

@@ -186,8 +186,9 @@ function notify(tx, template, uid, m, params, { id, ...extra } = {}) {
   tx.set(id ? col.doc(id) : col.doc(), message(template, uid, m, params, extra));
 }
 
-/** Every evening: a reminder to everyone registered for a class tomorrow. */
-export const eveningReminders = onSchedule({ schedule: '0 19 * * *', timeZone: T.TZ, retryCount: 2 }, async () => {
+/** Class reminders, at the times chosen in the admin site. (The name is from when there was one, every evening; renaming it means
+ *  deleting the live function.) */
+export const eveningReminders = onSchedule({ schedule: '*/15 * * * *', timeZone: T.TZ, retryCount: 2 }, async () => {
   console.log('reminders queued:', await queueReminders(db));
 });
 
