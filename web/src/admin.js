@@ -600,12 +600,12 @@ function sellForm(uid) {
 }
 
 function editForm(uid) {
-  const m = A.members.get(uid);
+  const m = A.members.get(uid), every = Math.min(99, Math.max(3, Math.round(+A.settings.loyaltyEvery) || 10)), punches = Math.max(0, m.punches || 0);
   const hist = A.orders.filter((o) => o.uid === uid && o.status === 'paid').slice(0, 5);
   openDialog(m.name, `<bdi dir="ltr">${esc(toLocal(m.phone))}</bdi>`, `<form id="edF" class="db" style="padding:0" novalidate>
     <label>שם<input id="eName" value="${esc(m.name)}"></label>
     <div class="grid2"><label>כניסות בכרטיסייה<input id="eCred" type="number" min="0" max="200" value="${esc(m.credits || 0)}"></label><label>כרטיסייה בתוקף עד${dateSelect('eExp', m.creditsExpire || '')}</label>
-    <label>מנוי בתוקף עד${dateSelect('eUnl', m.unlimitedUntil || '')}</label><label>הערה<input id="eNote" value="${esc(m.note || '')}"></label></div>
+    <label>מנוי בתוקף עד${dateSelect('eUnl', m.unlimitedUntil || '')}</label><label>שיעורים שנספרו לשיעור חינם (מתוך ${every})<input id="ePunch" type="number" min="0" max="${every - 1}" value="${punches}"></label><label style="grid-column:1/-1">הערה<input id="eNote" value="${esc(m.note || '')}"></label></div>
     <button class="pri" id="eOk" type="submit">שמירה</button><p class="msg" id="eMsg2"></p>
     ${hist.length ? `<h3>רכישות אחרונות</h3><ul class="list">${hist.map((o) => `<li><span class="nm">${esc(o.product?.name)}<br><small>${fmtFull(dateOfTs(o.paidAt || o.createdAt))} · ${o.provider === 'manual' ? esc(o.method) : 'אונליין'}</small></span><b>${money(o.sum)}</b></li>`).join('')}</ul>` : ''}</form>`);
   $('edF').addEventListener('submit', (e) => {
@@ -613,14 +613,16 @@ function editForm(uid) {
     busy($('eOk'), async () => {
       const name = $('eName').value.trim();
       if (name.split(/\s+/).length < 2) throw new Error('צריך שם פרטי ושם משפחה');
-      const was = { name: m.name, credits: m.credits || 0, creditsExpire: m.creditsExpire || null, unlimitedUntil: m.unlimitedUntil || null, note: m.note || '' };
-      const upd = changes(was, { name, credits: numOf('eCred', 'כניסות בכרטיסייה'), creditsExpire: readDate('eExp', 'כרטיסייה בתוקף עד') || null, unlimitedUntil: readDate('eUnl', 'מנוי בתוקף עד') || null, note: $('eNote').value.trim() });
+      const was = { name: m.name, credits: m.credits || 0, creditsExpire: m.creditsExpire || null, unlimitedUntil: m.unlimitedUntil || null, punches, note: m.note || '' };
+      const upd = changes(was, { name, credits: numOf('eCred', 'כניסות בכרטיסייה'), creditsExpire: readDate('eExp', 'כרטיסייה בתוקף עד') || null, unlimitedUntil: readDate('eUnl', 'מנוי בתוקף עד') || null, punches: numOf('ePunch', 'שיעורים שנספרו'), note: $('eNote').value.trim() });
+      if (upd.punches >= every) throw new Error(`אפשר לכתוב עד ${every - 1} שיעורים. כדי לתת שיעור חינם, מוסיפים כניסה לכרטיסייה.`);
       const ref = doc(db, `members/${uid}`);
-      // The balance moves by what was added or removed here, so entries she bought or used meanwhile stay counted.
-      if ('credits' in upd) {
+      // Balance and counted classes move by what was added or removed here, so what happened meanwhile stays counted.
+      const moved = ['credits', 'punches'].filter((k) => k in upd);
+      if (moved.length) {
         await runTransaction(db, async (tx) => {
-          const cur = (await tx.get(ref)).data()?.credits || 0;
-          tx.update(ref, { ...upd, credits: Math.max(0, cur + upd.credits - was.credits) });
+          const cur = (await tx.get(ref)).data() || {};
+          tx.update(ref, { ...upd, ...Object.fromEntries(moved.map((k) => [k, Math.max(0, (cur[k] || 0) + upd[k] - was[k])])) });
         });
       } else if (Object.keys(upd).length) await updateDoc(ref, upd);
       closeDialog(); toast('הפרטים נשמרו');

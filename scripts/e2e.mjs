@@ -444,6 +444,8 @@ ok((await rest(A, 'PATCH', `members/${A.uid}?updateMask.fieldPaths=credits`, { f
 ok((await rest(A, 'GET', `orders/${order}`)).status === 200, 'member can read own order');
 ok((await rest(B, 'GET', `orders/${order}`)).status === 403, "member cannot read another member's order");
 ok((await rest(admin, 'PATCH', `members/${A.uid}?updateMask.fieldPaths=credits`, { fields: { credits: { integerValue: '7' } } })).status === 200, 'admin can correct a balance');
+const setPunches = (u) => rest(u, 'PATCH', `members/${A.uid}?updateMask.fieldPaths=punches`, { fields: { punches: { integerValue: '4' } } });
+ok((await setPunches(A)).status === 403 && (await setPunches(admin)).status === 200, 'admin can correct the classes counted towards a free one, a member cannot');
 
 console.log(`\n${pass} passed, ${failN} failed`);
 process.exit(failN ? 1 : 0);
