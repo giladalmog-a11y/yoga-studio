@@ -60,7 +60,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   with a seated figure, plum buttons, the dates in a dark panel; M PLUS Rounded 1c for headings, Assistant for text. `web/src/site.css` was rewritten
   (no override layers; its variables are at the top) and also serves `/terms`. The browser icon is still the green leaf.
 - **Admin site in the same look** (Gilad asked on 2026-12-24): `web/src/styles.css` and `web/admin.html` only, no logic changed; same layout, tables and phone
-  cards. Rose top bar without the illustration. On branch `admin-look` until he approves the screenshots; then merge to `main` and deploy hosting.
+  cards. Rose top bar without the illustration. Live since 2026-12-24, after he approved the screenshots.
 - Undo: tag `before-redesign` is the last version with the old look (build it and deploy hosting), or roll back in Firebase Hosting's release history.
 - Previews: `npx vite build --mode production`, then `npx firebase hosting:channel:deploy <name> --project prod --expires 30d --no-authorized-domains`.
   **Signing in can't work on a preview address**: it isn't an authorized domain in Firebase Auth. On 2026-12-24 Gilad reported
