@@ -54,6 +54,20 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
+## Redesign preview (branch `redesign`, waiting for Gilad's approval)
+
+- Gilad asked on 2026-12-24 for a new look based on a yoga-diary app Shira uses, plus practice tracking and preferences. Take the design
+  language only: not that app's logo, drawings or texts.
+- Preview: https://yoga-d9bd8--design-5nf480tr.web.app (Hosting channel `design`, 30 days per deploy). **Everything in it is made up** and
+  kept in the visitor's browser; it never talks to Firebase. The "הדגמה" button switches colours (studio green / indigo) and who is signed in.
+- Code: `design/` (its own Vite config; `store.js` = demo data and sums, `app.js` = screens, `charts.js`, `app.css`).
+- Local: `npx vite --config design/vite.config.js` (port 5174). Publish: `npx vite build --config design/vite.config.js`, then
+  `npx firebase hosting:channel:deploy design --config firebase.design.json --project prod --expires 30d --no-authorized-domains`.
+- **Don't move it to lili8yoga.com** until Grow finish their site review and Gilad approves the design.
+- Real version still needs: storage and rules for the diary, goals, self-assessment and preferences; reminders, quiet hours and form of address
+  in the WhatsApp messages and the assistant (templates in the masculine need Meta's approval); real sign-in, booking and payment wired in;
+  the privacy text updated (diary data).
+
 ## Data model (Firestore)
 
 - `classes/{id}`: weekly class `{name, day (0=Sun), time 'HH:MM', dur, cap, teacher, style, level, desc, active}`.
