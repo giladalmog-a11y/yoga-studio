@@ -58,7 +58,9 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 
 - **Gilad chose direction 5** and had it put on lili8yoga.com on 2026-12-24, on his explicit request, before Grow's site review ended. Dusty rose wall
   with a seated figure, plum buttons, the dates in a dark panel; M PLUS Rounded 1c for headings, Assistant for text. `web/src/site.css` was rewritten
-  (no override layers; its variables are at the top) and also serves `/terms`. The admin site keeps its own look. The browser icon is still the green leaf.
+  (no override layers; its variables are at the top) and also serves `/terms`. The browser icon is still the green leaf.
+- **Admin site in the same look** (Gilad asked on 2026-12-24): `web/src/styles.css` and `web/admin.html` only, no logic changed; same layout, tables and phone
+  cards. Rose top bar without the illustration. On branch `admin-look` until he approves the screenshots; then merge to `main` and deploy hosting.
 - Undo: tag `before-redesign` is the last version with the old look (build it and deploy hosting), or roll back in Firebase Hosting's release history.
 - Previews: `npx vite build --mode production`, then `npx firebase hosting:channel:deploy <name> --project prod --expires 30d --no-authorized-domains`.
   **Signing in can't work on a preview address**: it isn't an authorized domain in Firebase Auth. On 2026-12-24 Gilad reported
@@ -211,8 +213,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - Cancelling a **one-time** class: nobody registered → it leaves the timetable (`active: false`); someone registered → it
   stays, marked "בוטל", and entries are refunded. Members get no message when a class is cancelled, so the mark matters.
 - The top banner (photo, slogan, "לשיעור הבא שלך", address link) was removed on 2026-12-22 at Gilad's request; the page opens with the
-  timetable. The admin site
-  uses Heebo for headings and prices; the serif there is only in the studio's name.
+  timetable.
 - Class cards on phones are compact (three lines, about 105px; four when a status or style doesn't fit after the name), without smaller
   fonts. **The button stands alone at the side, centred, nothing above or below it** (Gilad, 2026-12-22). The style comes after the name
   and is hidden when the name already contains it (`.in-name`); a status (`.phone-state`) takes its place. Check at 360px too.
