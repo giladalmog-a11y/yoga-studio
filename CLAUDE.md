@@ -50,7 +50,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (97 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (98 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -233,8 +233,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      `docs/assistant-info.txt` is a copy for `try-assistant.mjs`. Gilad
      confirmed from his phone that it answers. **Tone (Gilad, 2026-12-23): matter-of-fact, no humor.** A freer, joking version
      was live for a short while; he disliked it and asked for the earlier rules back (the freer ones are in git, 'speaks more freely'). General yoga questions (food
-     before class, styles, poses) it answers itself, at his request; facts about the studio come only from its data. **Not confirmed**: that Shira's reply from the app
-     silences it (the shape of `smb_message_echoes` is from docs only). If a fresh key is stored, redeploy `answerWhatsApp`.
+     before class, styles, poses) it answers itself, at his request; facts about the studio come only from its data. Shira's replies from the app do arrive (`smb_message_echoes`, seen 2026-12-22/23) and set the pause. If a fresh key is stored, redeploy `answerWhatsApp`.
    - **Shira in the loop (Gilad, 2026-12-23)**: when the assistant hands a chat over, `passToShira` alerts the numbers in `bot/config.alerts` (Shira's private
      one; editable in the admin site), once per wait and again after 2 hours. **She can answer by replying to the alert**: `relay()` finds the customer by the
      quoted message (or the only one waiting; with several it asks her to quote), Claude words her answer without adding facts, it is sent, and she
@@ -264,6 +263,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      The business is still "Not Verified" at Meta (checked 2026-12-23).
      360dialog's own screen may show fewer templates than exist (2026-12-23: 4 of 12, only those Meta had recategorized); trust the script, which asks Meta.
    - Suggested to Gilad, not built: "your card is about to expire".
+   - **360dialog refuses messages sent in the same moment** (429 "Too many requests for one number", 2026-12-24; not in their docs, the cause is inferred: the
+     customer's answer and Shira's alert left in the same second). `whatsapp.js` retries a 429 up to five times; if an alert to Shira still fails, the customer's next message alerts again.
    - API facts (docs.360dialog.com): `https://waba-v2.360dialog.io`, header `D360-API-KEY`. The key is the secret `D360_API_KEY`
      (version 2; version 1 is junk; it ends with a newline, so trim it); a new key in the Hub revokes it. The webhook must answer 200 within 5 seconds.
      Free text is allowed within 24 hours of her last message; the first 1,000 a month are free.

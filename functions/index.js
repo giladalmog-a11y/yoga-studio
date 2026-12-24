@@ -192,13 +192,14 @@ export const eveningReminders = onSchedule({ schedule: '0 19 * * *', timeZone: T
 });
 
 /** Sends the message for each notification doc (WhatsApp if it names a template, else SMS) and records the outcome on it. */
-export const sendNotification = onDocumentCreated({ document: 'notifications/{id}', secrets: [D360_API_KEY] }, async (event) => {
+export const sendNotification = onDocumentCreated({ document: 'notifications/{id}', secrets: [D360_API_KEY], timeoutSeconds: 180 }, async (event) => {
   const n = event.data?.data();
   if (!n || n.status !== 'pending') return;
   const r = n.whatsappText ? await sendText(n.phone, n.whatsappText, D360_API_KEY.value()) : n.template ? await sendTemplate(n.phone, n.template, n.params || [], D360_API_KEY.value()) : await sendSms(n.phone, n.text);
   await event.data.ref.update(r.ok ? { status: 'sent', sentAt: Date.now(), providerId: r.id || null }
     : r.skipped ? { status: 'skipped' } : { status: 'failed', error: r.error || 'unknown' });
   if (!r.ok && !r.skipped) console.error('Message failed', event.params.id, r.error);
+  if (!r.ok && n.chatPhone) await db.doc(`chats/${n.chatPhone}`).update({ alertedAt: 0 }); // Shira wasn't told: alert again on the customer's next message
 });
 
 /* ----------------------------------------------------- WhatsApp assistant -- */

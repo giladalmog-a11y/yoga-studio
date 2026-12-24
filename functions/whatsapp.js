@@ -7,8 +7,20 @@
 
 export const isOn = (name) => (process.env.WHATSAPP_TEMPLATES || '').split(',').map((s) => s.trim()).includes(name);
 
+// 360dialog refuses messages that leave at nearly the same moment (429 "Too many requests for one number"; seen 2026-12-24, not in
+// their docs). A refused message was not sent, so trying again is safe. The random part spreads out messages queued together.
+const RETRY_MS = [1500, 3000, 6000, 10000, 15000];
+
 /** POSTs a message to 360dialog. Returns { ok, id?, error? }; never throws. */
 async function post(phoneE164, content, key) {
+  for (const ms of RETRY_MS) {
+    const r = await postOnce(phoneE164, content, key);
+    if (r.ok || !r.busy) return r;
+    await new Promise((done) => setTimeout(done, ms * (0.6 + Math.random() * 0.8)));
+  }
+  return postOnce(phoneE164, content, key);
+}
+async function postOnce(phoneE164, content, key) {
   key = (key || '').trim(); // the stored secret ends with a newline
   if (!key) return { ok: false, error: 'missing D360_API_KEY' };
   try {
@@ -20,7 +32,7 @@ async function post(phoneE164, content, key) {
     });
     const j = await r.json().catch(() => ({}));
     const id = j.messages?.[0]?.id;
-    return r.ok && id ? { ok: true, id } : { ok: false, error: `${r.status} ${JSON.stringify(j).slice(0, 300)}` };
+    return r.ok && id ? { ok: true, id } : { ok: false, busy: r.status === 429, error: `${r.status} ${JSON.stringify(j).slice(0, 300)}` };
   } catch (e) {
     return { ok: false, error: String(e).slice(0, 300) };
   }

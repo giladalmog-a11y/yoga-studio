@@ -51,6 +51,7 @@ ok((await rejects(call(A, 'saveProfile', { name: 'אחת' })))?.status === 'INVA
 console.log('WhatsApp welcome');
 // Stands in for 360dialog (functions/.env.local: WHATSAPP_TEMPLATES with every template, D360_BASE_URL=http://127.0.0.1:5999).
 const waSent = [], waText = [], claude = [];
+let refused = 0;
 let claudeSays = {};
 const wa = createServer((req, res) => {
   let b = ''; req.on('data', (c) => { b += c; }).on('end', () => {
@@ -62,6 +63,7 @@ const wa = createServer((req, res) => {
       return;
     }
     const m = JSON.parse(b);
+    if (m.template?.name === 'customer_waiting' && !refused++) { res.statusCode = 429; res.end('{"error":"Too many requests for one number"}'); return; }
     (m.type === 'text' ? waText : waSent).push({ path: req.url, key: req.headers['d360-api-key'], ...m });
     res.end(JSON.stringify({ messages: [{ id: m.type === 'text' ? `wamid.bot${run}${waText.length}` : `wamid.t${run}${waSent.length}` }] }));
   });
@@ -296,6 +298,7 @@ console.log('WhatsApp assistant');
   ok(await until(async () => (await chat(Q)).needsReply), 'a question for Shira is listed for her');
   const alerts = () => waSent.filter((m) => m.template.name === 'customer_waiting' && m.template.components[0].parameters[1].text.includes('ניתוח'));
   ok(await until(() => alerts().length === 1) && alerts()[0].to === '972549990000' && alerts()[0].template.components[0].parameters.length === 2 && alerts()[0].template.components[0].parameters[0].text === '0' + Q.slice(4), 'Shira gets a WhatsApp alert with the number and the question', JSON.stringify(alerts()));
+  ok(refused >= 2, 'a message refused as too many at once is sent again');
   const sentAlerts = waSent.length; await say(Q, 'ואחרי חודש?').send(); await quiet();
   ok(waSent.length === sentAlerts && /ניתוח.* \/ ואחרי חודש/.test((await chat(Q)).needsReplyText), 'a second question while waiting sends no second alert, and both are kept');
   ok(claude.at(-1).system[1].text.includes('לא רשום באתר'), 'an unknown number gets no balance');
