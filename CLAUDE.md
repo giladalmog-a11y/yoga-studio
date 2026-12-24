@@ -59,7 +59,8 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - Gilad asked on 2026-12-24 for a new look based on a yoga-diary app Shira uses, plus practice tracking and preferences. Take the design
   language only: not that app's logo, drawings or texts.
 - Preview: https://yoga-d9bd8--design-5nf480tr.web.app (Hosting channel `design`, 30 days per deploy). **Everything in it is made up** and
-  kept in the visitor's browser; it never talks to Firebase. The "הדגמה" button switches colours (studio green / indigo) and who is signed in.
+  kept in the visitor's browser; it never talks to Firebase. The "הדגמה" button switches who is signed in.
+- **Colours: indigo and lavender, chosen by Gilad on 2026-12-24** (not the studio green).
 - Code: `design/` (its own Vite config; `store.js` = demo data and sums, `app.js` = screens, `charts.js`, `app.css`).
 - Local: `npx vite --config design/vite.config.js` (port 5174). Publish: `npx vite build --config design/vite.config.js`, then
   `npx firebase hosting:channel:deploy design --config firebase.design.json --project prod --expires 30d --no-authorized-domains`.

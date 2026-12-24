@@ -1,6 +1,5 @@
 /* The new look: sand page, white rounded cards, one strong colour in three tints, one warm colour for the main action. */
-:root{--bg:#f2ede5;--card:#fffefb;--ink:#231f15;--mute:#655f4e;--line:#e3dccf;--pri:#4b5b33;--on:#fffefb;--t1:#edf0e3;--t2:#d5ddc1;--t3:#b2c094;--cta:#b2552b;--warn:#9a4416;--r:20px;--font:"Heebo","Miriam Libre",sans-serif}
-[data-palette=indigo]{--pri:#3a33bd;--t1:#ecebfb;--t2:#d9d6f5;--t3:#b8b3ec;--line:#e0dbe6}
+:root{--bg:#f2ede5;--card:#fffefb;--ink:#231f15;--mute:#655f4e;--line:#e0dbe6;--pri:#3a33bd;--on:#fffefb;--t1:#ecebfb;--t2:#d9d6f5;--t3:#b8b3ec;--cta:#b2552b;--warn:#9a4416;--r:20px;--font:"Heebo","Miriam Libre",sans-serif}
 *{box-sizing:border-box;margin:0;padding:0}
 html{font-size:16px;-webkit-text-size-adjust:100%;color-scheme:light;scrollbar-gutter:stable}
 [data-size=l]{font-size:18px}[data-size=xl]{font-size:20px}

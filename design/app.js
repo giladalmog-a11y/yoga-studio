@@ -189,7 +189,6 @@ SHEET.log = ({ d }) => {
 SHEET.goals = () => ['יעדים שבועיים', goalsCard(), '<button type="button" class="cta" data-act="close">סיום</button>'];
 SHEET.buy = ({ id }) => { const p = X.PRODUCTS.find((x) => x.id === id); return [p.name, `${card(`<div class="figs"><div><strong>${money(p.price)}</strong><span>${p.monthly ? 'ללא הגבלה, 30 יום' : `${p.credits === 1 ? 'כניסה אחת' : `${p.credits} כניסות`}, ${p.days} יום`}</span></div></div>`)}<label class="agree"><input type="checkbox" id="agree"><span>אני מעל גיל 18 ומאשר/ת את <a href="https://lili8yoga.com/terms" target="_blank" rel="noopener">התקנון</a>, כולל תנאי הביטול</span></label><p class="note" id="agreeMsg">בהדגמה אין תשלום אמיתי. הכניסות יתווספו מיד.</p>`, `<button type="button" class="cta" data-act="pay" data-id="${id}">לתשלום ${money(p.price)}</button>`]; };
 SHEET.demo = () => ['אפשרויות ההדגמה', `<p class="lead">הכול כאן מומצא ונשמר רק בדפדפן הזה. אין הרשמות, תשלומים או הודעות אמיתיות.</p>
-  ${h2('צבעים')}${seg('palette', X.D.palette, [['green', 'ירוק של הסטודיו'], ['indigo', 'כחול ולילך']])}
   ${h2('מי נכנסה')}<div class="chips">${[['regular', 'מתרגלת כבר 8 חודשים'], ['new', 'נרשמה עכשיו'], ['guest', 'אורחת, בלי כניסה']].map(([v, l]) => `<button type="button" class="chip" data-act="who" data-v="${v}" aria-pressed="${X.D.who === v}">${l}</button>`).join('')}</div>`, '<button type="button" class="cta" data-act="close">סיום</button>'];
 
 function renderSheet(reset) {
@@ -210,7 +209,7 @@ $('sheet').addEventListener('click', (e) => { if (e.target === e.currentTarget) 
 /* ------------------------------------------------------------------ render -- */
 const TABS = [['today', 'היום', 'sun'], ['classes', 'שיעורים', 'calendar'], ['journal', 'יומן', 'notebook'], ['progress', 'התקדמות', 'chart'], ['me', 'אני', 'user']];
 function render(top) {
-  document.documentElement.dataset.palette = X.D.palette; document.documentElement.dataset.size = X.D.prefs.size;
+  document.documentElement.dataset.size = X.D.prefs.size;
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   const strip = $('strip')?.scrollLeft, act = document.activeElement, focus = !top && $('view').contains(act) && act.dataset?.act ? keyOf(act) : null;
   $('tabs').innerHTML = TABS.map(([k, l, i]) => `<a href="#${k}"${k === U.tab || (k === 'me' && U.tab === 'prices') ? ' aria-current="page"' : ''}>${icon(i, 25)}<span>${l}</span></a>`).join('');
@@ -249,7 +248,7 @@ const ACT = {
   pref: (b) => { X.D.prefs[b.k] = b.v; X.save(); render(); }, lang: (b) => ACT.pref({ k: 'lang', v: b.v }), size: (b) => ACT.pref({ k: 'size', v: b.v }),
   buy: (b) => { if (guest()) return login(); sheet('buy', { id: b.id }); },
   pay: (b) => { if (!$('agree').checked) { $('agreeMsg').textContent = 'צריך לאשר את התקנון כדי להמשיך.'; $('agreeMsg').classList.add('warn'); $('agree').focus(); return; } const p = X.PRODUCTS.find((x) => x.id === b.id); X.buy(p); close(); location.hash = 'today'; render(true); toast(`${p.name} נוספה לחשבון. תודה!`.replace('מנוי חודשי נוספה', 'המנוי נוסף').replace('שיעור בודד נוספה', 'השיעור נוסף')); },
-  palette: (b) => { X.D.palette = b.v; X.save(); render(); renderSheet(); }, who: (b) => { X.restart(b.v); U.month = today().slice(0, 7); U.week = X.weekStart(today()); render(); renderSheet(); },
+  who: (b) => { X.restart(b.v); U.month = today().slice(0, 7); U.week = X.weekStart(today()); render(); renderSheet(); },
   logout: () => { X.restart('guest'); location.hash = 'today'; render(true); },
 };
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-act]'); if (b && !b.disabled) ACT[b.dataset.act]({ ...b.dataset }); });

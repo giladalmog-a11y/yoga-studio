@@ -33,14 +33,14 @@ export const PRODUCTS = [
 export const byId = (id) => CLASSES.find((c) => c.id === id);
 
 /* ------------------------------------------------------------------- state -- */
-const KEY = 'lili8-design-2';
+const KEY = 'lili8-design-3';
 const PREFS = { lang: 'f', size: 'm', reminder: 'evening', seat: true, weekly: true, monthly: false, lowCard: true, from: '22:00', to: '07:30', shabbat: false, share: false, evalFreq: 'week' };
 const rnd = (seed) => { let x = [...String(seed)].reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619), 2166136261); x ^= x >>> 13; x = Math.imul(x, 1540483477); x ^= x >>> 15; return (x >>> 0) / 4294967296; };
 
 /** who: 'regular' has eight months behind her, 'new' just signed up, 'guest' isn't signed in. */
 export function seed(who = 'regular', keep = {}) {
   const t = today(), s = {
-    v: 1, day: t, who, palette: keep.palette || 'green', name: 'תמר לוי', since: t, prefs: { ...PREFS, ...keep.prefs }, goals: { classes: 2, minutes: 180 },
+    v: 1, day: t, who, name: 'תמר לוי', since: t, prefs: { ...PREFS, ...keep.prefs }, goals: { classes: 2, minutes: 180 },
     credits: 1, expire: addDays(t, 30), monthly: null, log: [], bookings: {}, evals: {}, orders: [], skip: {},
   };
   if (who !== 'regular') return s;
