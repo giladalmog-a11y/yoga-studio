@@ -256,6 +256,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      class called off it is safest to tell the registered women directly too. `VITE_WHATSAPP=on` since then.
      `welcome`: the spelling was corrected and sent for review on 2026-12-24, PENDING. **Once approved add it to `WHATSAPP_TEMPLATES`** and deploy `sendNotification`.
      Editing: change the file, then `wa-templates.mjs edit <name>` (once a day, 10 times in 30 days; it is reviewed again). A deleted name is blocked for 30 days.
+     **Lesson (2026-12-24)**: only `sendNotification` had been deployed, so bookings queued no message (the other functions were from before the messages,
+     and `eveningReminders` didn't exist live). All functions were deployed that day. After changing shared code (`notify()`, `messages.js`) deploy `--only functions`, all of them.
      Status, and submitting what is missing: `npx firebase functions:secrets:access D360_API_KEY@2 --project prod | node scripts/wa-templates.mjs [submit]`.
      **Spelling (Gilad, 2026-12-23): לילינבלום**, two yods before the nun, everywhere.
      `class_booked` tells her to bring a water bottle, while Gilad's notes say there is nothing to bring: ask him.
