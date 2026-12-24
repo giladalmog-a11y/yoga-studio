@@ -24,5 +24,13 @@
   { "name": "answer_from_shira", "text": "היי, בדקתי עם שירה לגבי השאלה ששלחת לסטודיו:\n{{1}}\nיש לך עוד שאלה? אפשר לכתוב לי כאן.",
     "example": ["יש שיעור באנגלית בימי חמישי, ואפשר להירשם אליו באתר."] },
   { "name": "answer_from_shira_en", "lang": "en", "text": "Hi, I checked with Shira about the question you sent the studio:\n{{1}}\nAnything else? You can write to me here.",
-    "example": ["There is a class in English on Thursdays, and you can book it on the website."] }
+    "example": ["There is a class in English on Thursdays, and you can book it on the website."] },
+  { "name": "welcome_m", "text": "היי {{1}}, ברוך הבא ללילינבלום 8 יוגה 🌿\nהחשבון שלך באתר נפתח, ואפשר להירשם לשיעורים: lili8yoga.com\nיש שאלה? אפשר לכתוב לנו כאן.",
+    "example": ["יואב"] },
+  { "name": "waitlist_promoted_m", "text": "היי {{1}}, התפנה מקום ונרשמת לשיעור 🎉\n{{2}}, {{3}}\nלא מתאים לך? כדאי לבטל כמה שיותר מוקדם באתר, כדי שמישהו אחר יוכל להיכנס: lili8yoga.com",
+    "example": ["יואב", "יוגה בוקר", "יום רביעי 24.12 בשעה 09:00"] },
+  { "name": "class_reminder_m", "text": "היי {{1}}, תזכורת לשיעור שלך מחר:\n{{2}}, {{3}}\nלא מסתדר לך להגיע? אפשר לבטל באתר, כדי שמישהו אחר יוכל להיכנס: lili8yoga.com\nנתראה!",
+    "example": ["יואב", "יוגה בוקר", "יום רביעי 24.12 בשעה 09:00"] },
+  { "name": "class_reminder_soon_m", "text": "היי {{1}}, תזכורת לשיעור שלך:\n{{2}}, {{3}}\nלא מסתדר לך להגיע? כדאי לבטל באתר, כדי שמישהו אחר יוכל להיכנס: lili8yoga.com\nנתראה!",
+    "example": ["יואב", "יוגה בוקר", "יום רביעי 24.12 בשעה 09:00"] }
 ]

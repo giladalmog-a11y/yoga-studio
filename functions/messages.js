@@ -1,4 +1,6 @@
 import * as T from './time.js';
+import { genderOf } from './gender.js';
+import { isOn } from './whatsapp.js';
 
 const DAYS_HE = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת'];
 /** 'יום רביעי 24.12 בשעה 18:00' */
@@ -7,9 +9,17 @@ export const dayOf = (d) => `${+d.slice(8, 10)}.${+d.slice(5, 7)}.${d.slice(2, 4
 
 /** The `notifications` doc for a WhatsApp template. The first parameter of every template is her first name. */
 export const message = (template, uid, m, params, extra = {}) => ({
-  type: template, template, uid, phone: m.phone, params: [String(m.name || '').trim().split(/\s+/)[0], ...params.map(String)],
+  type: template, template, gender: genderOf(m), uid, phone: m.phone, params: [String(m.name || '').trim().split(/\s+/)[0], ...params.map(String)],
   ...extra, createdAt: Date.now(), status: 'pending',
 });
+
+/** The texts that differ for a man have a second template, <name>_m; the others read the same either way. */
+const MALE = ['welcome', 'waitlist_promoted', 'class_reminder', 'class_reminder_soon'];
+/** The template to send. Until Meta approves the masculine one the usual one goes out; only the welcome waits, it would greet him as a woman. */
+export function templateFor(n) {
+  if (n.gender !== 'm' || !MALE.includes(n.template)) return n.template;
+  return isOn(`${n.template}_m`) || n.template === 'welcome' ? `${n.template}_m` : n.template;
+}
 
 const SENT = {
   welcome: () => 'ברוכה הבאה, החשבון באתר נפתח',

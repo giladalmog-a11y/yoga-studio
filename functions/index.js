@@ -11,7 +11,8 @@ import { provider } from './payments.js';
 import { toE164, toLocal } from './phone.js';
 import { send as sendSms } from './sms.js';
 import { sendTemplate, sendText } from './whatsapp.js';
-import { message, queueReminders, whenOf, dayOf } from './messages.js';
+import { genderOf } from './gender.js';
+import { message, templateFor, queueReminders, whenOf, dayOf } from './messages.js';
 import { saveIncoming, answer } from './assistant.js';
 import * as T from './time.js';
 
@@ -86,7 +87,7 @@ async function bookFor(uid, { classId, date }, { admin = false, free = false } =
       if (s.startAt <= now) fail('failed-precondition', 'השיעור כבר התחיל');
       if (date > T.addDays(T.studioToday(now), st.bookDays)) fail('failed-precondition', `אפשר להירשם עד ${st.bookDays} ימים מראש`);
     }
-    if (bk.exists && ['booked', 'wait'].includes(bk.data().status)) fail('already-exists', 'כבר רשומה לשיעור הזה');
+    if (bk.exists && ['booked', 'wait'].includes(bk.data().status)) fail('already-exists', 'כבר יש הרשמה לשיעור הזה');
     if (!mem.exists || !mem.data().name) fail('failed-precondition', 'צריך להשלים שם לפני הרשמה');
     const m = mem.data();
     const ent = free ? 'free' : entitlement(m, date);
@@ -199,7 +200,7 @@ export const sendNotification = onDocumentCreated({ document: 'notifications/{id
   // The switches in the admin settings ("נוטיפיקציות"). Only an explicit false is off; if they can't be read, the message goes out.
   const on = (await db.doc('settings/messages').get().catch(() => null))?.data() || {};
   if (on[n.type] === false) { await event.data.ref.update({ status: 'off' }); return; }
-  const r = n.whatsappText ? await sendText(n.phone, n.whatsappText, D360_API_KEY.value()) : n.template ? await sendTemplate(n.phone, n.template, n.params || [], D360_API_KEY.value()) : await sendSms(n.phone, n.text);
+  const r = n.whatsappText ? await sendText(n.phone, n.whatsappText, D360_API_KEY.value()) : n.template ? await sendTemplate(n.phone, templateFor(n), n.params || [], D360_API_KEY.value()) : await sendSms(n.phone, n.text);
   await event.data.ref.update(r.ok ? { status: 'sent', sentAt: Date.now(), providerId: r.id || null }
     : r.skipped ? { status: 'skipped' } : { status: 'failed', error: r.error || 'unknown' });
   if (!r.ok && !r.skipped) console.error('Message failed', event.params.id, r.error);
@@ -239,17 +240,18 @@ export const saveProfile = onCall(async (req) => {
     const m = await tx.get(ref);
     if (m.exists) {
       // Email only when the form sent one (the first-time form asks for the name alone).
-      tx.update(ref, req.data?.email === undefined ? { name } : { name, email });
-      return { created: false };
+      const gender = genderOf({ name, gender: m.data().gender }); // chosen or guessed before: stays
+      tx.update(ref, { name, gender, ...(req.data?.email !== undefined && { email }) });
+      return { created: false, gender };
     }
-    const trial = Math.max(0, Number(st.trialCredits) || 0);
+    const trial = Math.max(0, Number(st.trialCredits) || 0), gender = genderOf({ name });
     tx.set(ref, {
-      name, email, phone, credits: trial, creditsExpire: trial ? T.addDays(T.studioToday(), 30) : null,
+      name, gender, email, phone, credits: trial, creditsExpire: trial ? T.addDays(T.studioToday(), 30) : null,
       unlimitedUntil: null, trialGiven: trial > 0, createdAt: Date.now(),
     });
     // Welcome on WhatsApp, once per person: the profile is created only once.
-    notify(tx, 'welcome', uid, { name, phone }, [], { id: `welcome_${uid}` });
-    return { created: true, trialCredits: trial };
+    notify(tx, 'welcome', uid, { name, phone, gender }, [], { id: `welcome_${uid}` });
+    return { created: true, trialCredits: trial, gender };
   });
 });
 
@@ -450,7 +452,7 @@ export const adminAddMember = onCall(async (req) => {
   const ref = db.doc(`members/${user.uid}`);
   const m = await ref.get();
   if (m.exists) return { uid: user.uid, existed: true };
-  await ref.set({ name, email: '', phone, credits: 0, creditsExpire: null, unlimitedUntil: null, trialGiven: true, createdAt: Date.now() });
+  await ref.set({ name, gender: genderOf({ name }), email: '', phone, credits: 0, creditsExpire: null, unlimitedUntil: null, trialGiven: true, createdAt: Date.now() });
   return { uid: user.uid, existed: false };
 });
 
@@ -505,7 +507,7 @@ export const createCheckout = onCall(async (req) => {
   const uid = requireUser(req);
   const productId = req.data?.productId;
   if (typeof productId !== 'string' || !/^[\w-]{1,60}$/.test(productId)) fail('invalid-argument', 'מוצר לא תקין');
-  if (req.data?.terms !== true) fail('failed-precondition', 'צריך לאשר את התקנון לפני רכישה. רענני את הדף ונסי שוב.');
+  if (req.data?.terms !== true) fail('failed-precondition', 'צריך לאשר את התקנון לפני רכישה. כדאי לרענן את הדף ולנסות שוב.');
   const [pSnap, mSnap] = await Promise.all([db.doc(`products/${productId}`).get(), db.doc(`members/${uid}`).get()]);
   if (!pSnap.exists || pSnap.data().active === false) fail('not-found', 'המוצר לא זמין');
   if (!mSnap.exists || !mSnap.data().name) fail('failed-precondition', 'צריך להשלים שם לפני רכישה');
@@ -545,7 +547,7 @@ export const createCheckout = onCall(async (req) => {
   } catch (e) {
     console.error('createCheckout', e);
     await orderRef.update({ status: 'failed', error: String(e.message).slice(0, 300) });
-    fail('unavailable', 'לא הצלחנו לפתוח את דף התשלום. נסי שוב בעוד רגע.');
+    fail('unavailable', 'לא הצלחנו לפתוח את דף התשלום. אפשר לנסות שוב בעוד רגע.');
   }
 });
 

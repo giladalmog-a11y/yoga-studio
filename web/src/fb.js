@@ -1,6 +1,7 @@
 import { initializeApp } from 'firebase/app';
 import { getAuth, connectAuthEmulator } from 'firebase/auth';
 import { getFirestore, connectFirestoreEmulator } from 'firebase/firestore';
+import { g } from './gender.js';
 import { getFunctions, connectFunctionsEmulator, httpsCallable } from 'firebase/functions';
 
 // Production: put the web app config from the Firebase console in .env.production as
@@ -29,7 +30,7 @@ export async function call(name, data) {
     return (await httpsCallable(fns, name)(data)).data;
   } catch (e) {
     const known = e.code && e.code !== 'functions/internal' && e.code !== 'functions/unavailable' || /[\u0590-\u05FF]/.test(e.message || '');
-    const err = new Error(known ? e.message : 'משהו השתבש. נסי שוב בעוד רגע.');
+    const err = new Error(known ? e.message : `משהו השתבש. ${g('נסי', 'נסה')} שוב בעוד רגע.`);
     err.code = e.code;
     err.details = e.details;
     throw err;

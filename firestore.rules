@@ -27,10 +27,11 @@ service cloud.firestore {
       allow update: if isAdmin() && onlyChanges(['cap', 'teacher', 'room', 'name']);
     }
 
-    // A member's balance. Members read their own; admins may correct balances.
+    // A member's balance. Members read their own and choose how they are addressed; admins may correct balances.
     match /members/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
       allow update: if isAdmin() && onlyChanges(['name', 'email', 'credits', 'creditsExpire', 'unlimitedUntil', 'note']);
+      allow update: if signedIn() && request.auth.uid == uid && onlyChanges(['gender']) && request.resource.data.gender in ['f', 'm'];
     }
 
     match /bookings/{id} {

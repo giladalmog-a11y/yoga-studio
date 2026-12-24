@@ -4,7 +4,8 @@
 // for the runtime and ask again while it says it isn't initialized.
 const SRC = 'https://cdn.meshulam.co.il/sdk/gs.min.js';
 const NOT_READY = /not initialized|was not loaded/i;
-const LOAD_ERR = 'לא הצלחנו לטעון את טופס התשלום. נסי שוב.';
+import { g } from './gender.js';
+const loadErr = () => `לא הצלחנו לטעון את טופס התשלום. ${g('נסי', 'נסה')} שוב.`;
 const WAIT = 15000;
 
 let script = null, env = '', initAt = 0;
@@ -14,7 +15,7 @@ const loadScript = () => (script ||= new Promise((res, rej) => {
   const sc = document.createElement('script');
   sc.src = SRC; sc.async = true;
   sc.onload = () => res();
-  sc.onerror = () => { script = null; sc.remove(); rej(new Error(LOAD_ERR)); };
+  sc.onerror = () => { script = null; sc.remove(); rej(new Error(loadErr())); };
   document.head.appendChild(sc);
 }));
 
@@ -28,7 +29,7 @@ function failed(kind, r) {
   console.error('Grow wallet', kind, r);
   if (!cur) return;
   // Grow's own messages are in Hebrew; anything else is technical and doesn't help her.
-  const text = /[א-ת]/.test(msg) ? msg : cur.opened ? 'התשלום נכשל' : LOAD_ERR;
+  const text = /[א-ת]/.test(msg) ? msg : cur.opened ? 'התשלום נכשל' : loadErr();
   if (cur.opened) cur.on.fail(text);
   else { const c = cur; cur = null; c.reject(new Error(text)); }
 }
@@ -65,7 +66,7 @@ export async function openWallet({ authCode, orderId, environment, on, wanted = 
   if (env !== environment || (!window.growRuntime && Date.now() - initAt > 5000)) init(environment);
   const until = Date.now() + WAIT;
   while (!window.growRuntime) {
-    if (Date.now() > until) { env = ''; throw new Error(LOAD_ERR); }
+    if (Date.now() > until) { env = ''; throw new Error(loadErr()); }
     if (!wanted()) return false;
     await new Promise((r) => setTimeout(r, 100));
   }
@@ -74,6 +75,6 @@ export async function openWallet({ authCode, orderId, environment, on, wanted = 
     cur = { authCode, orderId, until, opened: false, on, resolve, reject };
     render();
     // No answer at all: free the page. The payment stays current, in case the form still comes up.
-    setTimeout(() => reject(new Error(LOAD_ERR)), 30_000);
+    setTimeout(() => reject(new Error(loadErr())), 30_000);
   });
 }

@@ -130,6 +130,9 @@ svg{flex-shrink:0}
 .my-list li small{color:var(--mute);font-size:16px}
 .my-list .btn{height:42px;padding:0 16px;font-size:16px}
 .my-list .empty{display:block;color:var(--mute);text-align:center}
+.gender{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:12px;background:#fff;border-radius:99px}
+.gender button{min-height:44px;border-radius:99px;font-size:16px}
+.gender button[aria-pressed=true]{background:var(--ink);color:#fff;font-weight:600}
 .account-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;font-size:16px}
 .account-links a,.account-links button{min-height:44px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
 .account-links>span:empty{display:none}

@@ -1,7 +1,8 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { collection, doc, getDocFromServer, getDocsFromServer, disableNetwork, enableNetwork, onSnapshot, query, where } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, getDocsFromServer, disableNetwork, enableNetwork, onSnapshot, query, where, updateDoc } from 'firebase/firestore';
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
+import { g, gender, setGender } from './gender.js';
 import { $, esc, DAYS, today, addDays, dow, fmt, money, studioEpoch, toast, busy } from './util.js';
 import { icon } from './icons.js';
 import { openWallet, warmUpWallet } from './grow.js';
@@ -150,6 +151,7 @@ onAuthStateChanged(auth, (user) => {
   subs.push(onSnapshot(doc(db, `members/${user.uid}`), { includeMetadataChanges: true }, (s) => {
     if (!s.exists() && s.metadata.fromCache) return;
     applyMember(s.exists() ? s.data() : null); render();
+    if (!s.metadata.fromCache) fillGender(s.data());
   }, (err) => { console.error(err); S.loadErr = true; render(); }));
   subs.push(onSnapshot(myBookingsQuery(user.uid), (q) => {
     applyMine(q.docs);
@@ -184,6 +186,19 @@ function applyMember(data) {
   const ov = S.memberOv;
   if (ov && ov.until < Date.now()) S.memberOv = null;
   S.member = data && S.memberOv ? { ...data, credits: S.memberOv.credits } : data;
+  setGender(data?.gender);
+}
+/** Members from before the choice existed: the server guesses it from the name, once. */
+let genderAsked = false;
+function fillGender(data) {
+  if (genderAsked || !data?.name || data.gender) return;
+  genderAsked = true;
+  call('saveProfile', { name: data.name }).catch(() => {});
+}
+/** How the site and the messages address her or him, from now on. Written directly: it shows at once and goes back if it can't be saved. */
+async function chooseGender(v) {
+  if (!S.user || v === gender()) return;
+  try { await updateDoc(doc(db, `members/${S.user.uid}`), { gender: v }); } catch (e) { console.error(e); toast(`הבחירה לא נשמרה. ${g('נסי', 'נסה')} שוב.`); }
 }
 function rememberCredits(credits) {
   if (typeof credits !== 'number' || !S.member) return;
@@ -246,7 +261,7 @@ function nextClassDay(from) {
 // The site promises WhatsApp messages only once they are really sent (VITE_WHATSAPP in .env.production).
 // Each message can also be switched off in the admin settings, and then it isn't promised either.
 const WA = (name) => import.meta.env.VITE_WHATSAPP === 'on' && S.messages?.[name] !== false;
-const ifSeat = () => WA('waitlist_promoted') ? 'אם יתפנה מקום תירשמי אוטומטית ותקבלי הודעת וואטסאפ. כדאי לבדוק גם באזור האישי' : 'אם יתפנה מקום תירשמי אוטומטית. כדאי לבדוק באזור האישי';
+const ifSeat = () => WA('waitlist_promoted') ? 'אם יתפנה מקום ' + g('תירשמי אוטומטית ותקבלי', 'תירשם אוטומטית ותקבל') + ' הודעת וואטסאפ. כדאי לבדוק גם באזור האישי' : `אם יתפנה מקום ${g('תירשמי', 'תירשם')} אוטומטית. כדאי לבדוק באזור האישי`;
 const WAIT_BTN = '<button type="button" class="btn is-wait" disabled>רגע…</button>';
 
 /** What a class offers this person right now: the button, a short state line, a dialog notice. */
@@ -254,7 +269,7 @@ function offer(d, c, o = occurrence(d, c)) {
   const left = o.cap - o.count, b = o.booking, m = S.member, h = S.settings.cancelHours;
   const book = (label, pri) => (S.inflight.has(`${c.id}|${d}`) ? WAIT_BTN : `<button type="button" class="btn${pri ? ' btn-pri' : ''}" data-book="${esc(c.id)}" data-date="${d}">${label}</button>`);
   const cancelBtn = (label) => (S.inflight.has(b.id) ? WAIT_BTN : `<button type="button" class="btn btn-cancel" data-cancel="${esc(b.id)}">${label}</button>`);
-  if (o.cancelled) return { btn: '', state: '<span class="full">השיעור בוטל</span>', title: 'השיעור בוטל', text: 'השיעור לא יתקיים בתאריך הזה. מי שנרשמה קיבלה את הכניסה בחזרה.' };
+  if (o.cancelled) return { btn: '', state: '<span class="full">השיעור בוטל</span>', title: 'השיעור בוטל', text: `השיעור לא יתקיים בתאריך הזה. ${g('מי שנרשמה קיבלה', 'מי שנרשם קיבל')} את הכניסה בחזרה.` };
   if (o.startAt <= Date.now()) return { btn: '<button type="button" class="btn" disabled>התחיל</button>', state: '', title: 'השיעור כבר התחיל', text: 'אפשר לבחור שיעור אחר במערכת.' };
   if (b?.status === 'booked') return {
     btn: cancelBtn('ביטול'), state: `<span class="state">${icon('check', 12)} נרשמת</span>`, booked: b,
@@ -262,7 +277,7 @@ function offer(d, c, o = occurrence(d, c)) {
   };
   if (b?.status === 'wait') return {
     btn: cancelBtn('<span>יציאה<span class="only-wide"> מההמתנה</span></span>'), state: '<span class="state"><span class="only-wide">ברשימת ההמתנה</span><span class="only-narrow">בהמתנה</span></span>',
-    title: 'את ברשימת ההמתנה', text: `${ifSeat()}.`,
+    title: `${g('את', 'אתה')} ברשימת ההמתנה`, text: `${ifSeat()}.`,
   };
   if (left <= 0) return { btn: book('להמתנה'), state: '<span class="full">השיעור מלא</span>', title: 'השיעור מלא', text: `אפשר להיכנס לרשימת ההמתנה. ${ifSeat()}.` };
   const trial = +S.settings.trialCredits || 0;
@@ -354,7 +369,7 @@ function renderClasses() {
   if (!S.loaded) {
     $('classCount').textContent = '';
     $('clist').innerHTML = S.loadFailed
-      ? `<div class="empty-state">${icon('leaf', 22)}<h4>לא הצלחנו לטעון את המערכת</h4><p>בדקי את החיבור לאינטרנט ונסי שוב.</p><button type="button" class="btn" id="reload">רענון</button></div>`
+      ? `<div class="empty-state">${icon('leaf', 22)}<h4>לא הצלחנו לטעון את המערכת</h4><p>${g('בדקי את החיבור לאינטרנט ונסי', 'בדוק את החיבור לאינטרנט ונסה')} שוב.</p><button type="button" class="btn" id="reload">רענון</button></div>`
       : `<div class="empty-state"><span class="spin" aria-hidden="true"></span><p style="margin:10px 0 0">טוען את מערכת השעות…</p></div>`;
     return;
   }
@@ -390,9 +405,9 @@ function renderAccount() {
     return;
   }
   note.innerHTML = S.products.length
-    ? `<div class="booking-note"><span class="status-dot"></span><div><strong>צריכה עוד כניסות?</strong><p>כרטיסיות ומנויים במחירון.</p><button type="button" class="btn" data-shop>למחירון</button></div></div>` : '';
+    ? `<div class="booking-note"><span class="status-dot"></span><div><strong>${g('צריכה', 'צריך')} עוד כניסות?</strong><p>כרטיסיות ומנויים במחירון.</p><button type="button" class="btn" data-shop>למחירון</button></div></div>` : '';
   const admin = S.isAdmin ? '<a href="/admin.html">לאתר הניהול</a>' : '<span></span>';
-  if (S.loadErr) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>לא הצלחנו לטעון</h3><p style="color:var(--muted-foreground);font-size:15px;margin-bottom:14px">בדקי את החיבור ונסי שוב.</p><div class="account-links"><button type="button" id="reload" style="color:var(--primary)">רענון</button><button type="button" id="logout">יציאה</button></div></div>`; return; }
+  if (S.loadErr) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>לא הצלחנו לטעון</h3><p style="color:var(--muted-foreground);font-size:15px;margin-bottom:14px">${g('בדקי את החיבור ונסי', 'בדוק את החיבור ונסה')} שוב.</p><div class="account-links"><button type="button" id="reload" style="color:var(--primary)">רענון</button><button type="button" id="logout">יציאה</button></div></div>`; return; }
   if (S.member === undefined) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>טוען…</h3></div>`; return; }
   if (!ready()) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>עוד צעד קטן</h3><p style="color:var(--muted-foreground);font-size:15px;margin-bottom:14px">כדי להירשם לשיעורים נשאר רק לכתוב את שמך.</p><button type="button" class="btn btn-pri" id="profileBtn" style="width:100%">השלמת הרשמה</button><div class="account-links" style="margin-top:14px">${admin}<button type="button" id="logout">יציאה</button></div></div>`; return; }
 
@@ -406,10 +421,11 @@ function renderAccount() {
   const f2 = mon ? `<div><b>${credits}</b><span>בכרטיסייה</span></div>` : `<div class="${credExp ? 'low' : ''}"><b>${fmt(m.creditsExpire)}</b><span>בתוקף עד</span></div>`;
   const items = list.map((b) => `<li><span><b>${esc(b.className)}</b><small>יום ${DAYS[dow(b.date)]} ${fmt(b.date)} · ${esc(b.time)}${b.status === 'wait' ? ' · ברשימת המתנה' : ''}</small></span>
     <span class="acts">${S.inflight.has(b.id) ? WAIT_BTN : `<button type="button" class="btn" data-cancel="${esc(b.id)}">${b.status === 'wait' ? 'יציאה מההמתנה' : 'ביטול'}</button>`}</span></li>`).join('')
-    || '<li class="empty">עוד לא נרשמת לשיעורים.<br>בחרי יום ושיעור במערכת.</li>';
+    || `<li class="empty">עוד לא נרשמת לשיעורים.<br>${g('בחרי', 'אפשר לבחור')} יום ושיעור במערכת.</li>`;
   box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>שלום, ${esc(firstName(m.name))}</h3>
     <div class="account-figs">${f1}${f2}<div><b>${upcoming}</b><span>שיעורים קרובים</span></div></div>
     <h4>השיעורים הקרובים שלי</h4><ul class="my-list">${items}</ul>
+    <h4 id="gdLabel">באיזו לשון האפליקציה פונה</h4><div class="gender" role="group" aria-labelledby="gdLabel">${[['f', 'בלשון נקבה'], ['m', 'בלשון זכר']].map(([v, label]) => `<button type="button" data-gender="${v}" aria-pressed="${v === gender()}">${label}</button>`).join('')}</div>
     <div class="account-links">${admin}<button type="button" id="editDetails">עדכון פרטים</button><button type="button" id="logout">יציאה</button></div></div>`;
 }
 
@@ -427,7 +443,7 @@ function renderShop() {
 
 function renderPolicy() {
   const h = esc(S.settings.cancelHours);
-  $('policy').innerHTML = `<strong>מדיניות ביטולים</strong><p>ביטול עד ${h} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, הראשונה ברשימת ההמתנה נרשמת אוטומטית${WA('waitlist_promoted') ? ' ומקבלת הודעת וואטסאפ' : ', וכדאי לבדוק באזור האישי'}. מי שנכנסה מרשימת ההמתנה פחות מ-${h} שעות לפני השיעור יכולה לבטל בלי לאבד כניסה.</p>`;
+  $('policy').innerHTML = `<strong>מדיניות ביטולים</strong><p>ביטול עד ${h} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, ${g('הראשונה ברשימת ההמתנה נרשמת', 'הראשון ברשימת ההמתנה נרשם')} אוטומטית${WA('waitlist_promoted') ? ` ${g('ומקבלת', 'ומקבל')} הודעת וואטסאפ` : ', וכדאי לבדוק באזור האישי'}. ${g('מי שנכנסה', 'מי שנכנס')} מרשימת ההמתנה פחות מ-${h} שעות לפני השיעור ${g('יכולה', 'יכול')} לבטל בלי לאבד כניסה.</p>`;
 }
 
 /* ---------------------------------------------------------------- dialog -- */
@@ -529,7 +545,7 @@ function openBuy(forClass) {
       ${online ? `<button type="button" class="btn btn-pri" data-buy="${esc(p.id)}"${c ? ` data-for-class="${esc(c.id)}" data-for-date="${forClass.date}"` : ''}>לרכישה</button>` : ''}</div>`;
   }).join('') || '<p class="muted">המחירון יעודכן בקרוב.</p>';
   openModal('buy', `<h2 class="dialog-title">צריך כרטיסייה</h2>
-    <p class="muted">${esc(why)} ${c ? `כדי להירשם ל${esc(c.name)} ${online ? 'בחרי כרטיסייה, ואחרי התשלום נרשום אותך לשיעור אוטומטית.' : 'צריך כרטיסייה או מנוי בתוקף.'}` : ''}</p>
+    <p class="muted">${esc(why)} ${c ? `כדי להירשם ל${esc(c.name)} ${online ? `${g('בחרי', 'בחר')} כרטיסייה, ואחרי התשלום נרשום אותך לשיעור אוטומטית.` : 'צריך כרטיסייה או מנוי בתוקף.'}` : ''}</p>
     <div class="buy-list">${cards}</div>
     ${online ? '' : '<div class="dialog-notice"><strong>רכישה בסטודיו</strong><p>רכישה באתר תיפתח בקרוב. בינתיים אפשר לרכוש בסטודיו, והכניסות ייטענו לחשבון שלך.</p></div>'}
     <div class="dialog-actions"><button type="button" class="btn" data-dismiss>חזרה למערכת</button></div>`);
@@ -545,7 +561,7 @@ function openCheckout(productId) {
   warmUp();
   openModal('checkout', `<h2 class="dialog-title">סיכום הרכישה</h2>
     <div class="buy-item"><div><b>${esc(p.name)}</b><small>${esc(productDetail(p))}</small></div><span class="price">${money(p.price)}</span></div>
-    <label class="agree"><input type="checkbox" id="agree"><span>אני מעל גיל 18 ומאשרת את <a href="/terms" target="_blank" rel="noopener">התקנון</a>, כולל תנאי הביטול</span></label>
+    <label class="agree"><input type="checkbox" id="agree"><span>אני מעל גיל 18 ${g('ומאשרת', 'ומאשר')} את <a href="/terms" target="_blank" rel="noopener">התקנון</a>, כולל תנאי הביטול</span></label>
     <p class="agree-msg" id="agreeMsg" role="alert"></p>
     <div class="dialog-actions"><button type="button" class="btn btn-pri" data-pay="${esc(p.id)}">לתשלום</button><button type="button" class="btn" data-dismiss>חזרה</button></div>`);
 }
@@ -553,7 +569,7 @@ function openCheckout(productId) {
 /** Sign-in in the dialog, remembering what she was about to do. */
 function needLogin(pending) {
   S.pending = pending;
-  if (loadingMember()) { toast(S.loadErr ? 'לא הצלחנו לטעון את הפרטים שלך. בדקי את החיבור ונסי שוב.' : 'רגע, הפרטים שלך נטענים…'); if (S.loadErr) S.pending = null; return; }
+  if (loadingMember()) { toast(S.loadErr ? `לא הצלחנו לטעון את הפרטים שלך. ${g('בדקי את החיבור ונסי', 'בדוק את החיבור ונסה')} שוב.` : 'רגע, הפרטים שלך נטענים…'); if (S.loadErr) S.pending = null; return; }
   if (S.user) { openProfile(); return; }
   const c = pending?.classId && S.classes.get(pending.classId);
   const text = c ? `כדי להירשם ל${c.name} נשלח לך קוד חד-פעמי ב-SMS. בפעם הראשונה נבקש גם את שמך.`
@@ -577,7 +593,8 @@ function openProfile() {
     busy(ok, async () => {
       ok.classList.add('is-busy'); ok.innerHTML = '<span class="spin" aria-hidden="true"></span>שומרת…';
       const r = await call('saveProfile', { name: $('pfName').value }).finally(() => { ok.classList.remove('is-busy'); ok.textContent = 'המשך'; });
-      if (r.created && r.trialCredits) toast(`ברוכה הבאה! קיבלת ${r.trialCredits === 1 ? 'שיעור ניסיון' : r.trialCredits + ' שיעורי ניסיון'}`);
+      setGender(r.gender);
+      if (r.created && r.trialCredits) toast(`${g('ברוכה הבאה', 'ברוך הבא')}! קיבלת ${r.trialCredits === 1 ? 'שיעור ניסיון' : r.trialCredits + ' שיעורי ניסיון'}`);
     }, $('pfMsg')).catch(() => {});
   });
 }
@@ -644,6 +661,7 @@ document.addEventListener('click', (e) => {
   if (t.dataset.card !== undefined && t.tagName !== 'BUTTON') { if (!e.target.closest('a')) openClass(t.dataset.card); return; }
   if (t.dataset.dismiss !== undefined) { closeModal(); render(); return; }
   if (t.dataset.goto) { closeModal(); $(t.dataset.goto).scrollIntoView({ behavior: 'smooth' }); return; }
+  if (t.dataset.gender) { chooseGender(t.dataset.gender); return; }
   if (t.dataset.info) { openInfo(t.dataset.info); return; }
   if (t.id === 'headerBtn') {
     if (!S.authReady) $('schedule').scrollIntoView({ behavior: 'smooth' });
@@ -740,7 +758,7 @@ function doCancel(btn, bookingId, acceptLate = false) {
     } catch (e) {
       if (!e.details?.late) { setTimeout(() => refreshMine(), 2000); throw e; } // it may have gone through anyway
       openModal('late', `<h2 class="dialog-title">ביטול מאוחר</h2><p class="muted">${esc(b?.className || 'השיעור')} מתחיל בעוד פחות מ-${esc(e.details.cancelHours)} שעות, ולכן הכניסה לא תוחזר לכרטיסייה. לבטל בכל זאת?</p>
-        <div class="dialog-actions"><button type="button" class="btn btn-pri" id="lateOk" data-id="${esc(bookingId)}">לבטל בכל זאת</button><button type="button" class="btn" data-dismiss>להישאר רשומה</button></div>`);
+        <div class="dialog-actions"><button type="button" class="btn btn-pri" id="lateOk" data-id="${esc(bookingId)}">לבטל בכל זאת</button><button type="button" class="btn" data-dismiss>${g('להישאר רשומה', 'להישאר רשום')}</button></div>`);
     } finally { S.inflight.delete(bookingId); render(); }
   }).catch(() => {});
 }

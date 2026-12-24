@@ -4,11 +4,12 @@
 // security (wrong key, wrong sum, replay) and Firestore rules.
 import { createServer } from 'node:http';
 import { studioEpoch } from '../functions/time.js';
+import { guessGender, FEMALE, MALE } from '../functions/gender.js';
 import { redact } from '../functions/assistant.js';
 import { readFileSync } from 'node:fs';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
-import { queueReminders, reminderTimes } from '../functions/messages.js';
+import { queueReminders, reminderTimes, templateFor } from '../functions/messages.js';
 
 process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
 const P = 'demo-yoga', AUTH = 'http://127.0.0.1:9099', FN = `http://127.0.0.1:5001/${P}/europe-west1`, FS = `http://127.0.0.1:8080/v1/projects/${P}/databases/(default)/documents`;
@@ -47,6 +48,12 @@ console.log('Sign-in and profiles');
 const admin = await signIn(phones.admin), A = await signIn(phones.a), B = await signIn(phones.b), C = await signIn(phones.c);
 for (const [u, n] of [[A, 'אביב אלף'], [B, 'בת בית'], [C, 'גל גימל']]) await call(u, 'saveProfile', { name: n });
 ok((await member(A.uid)).name === 'אביב אלף', 'profile saved');
+ok((await member(A.uid)).gender === 'm' && (await member(B.uid)).gender === 'f' && ['נועם כהן', 'Yossi Levi', "ג'ורג' לוי"].every((n) => guessGender(n) === 'm') && ['שירה לוי', 'Anna K', 'שי לי כהן', 'פלונית כהן'].every((n) => guessGender(n) === 'f') && ![...MALE].some((n) => FEMALE.has(n)), 'form of address is guessed from the first name');
+const pickGender = (user, uid, body) => fetch(`${FS}/members/${uid}?${Object.keys(body).map((k) => `updateMask.fieldPaths=${k}`).join('&')}`, { method: 'PATCH', headers: { authorization: `Bearer ${user.token}`, 'content-type': 'application/json' }, body: JSON.stringify({ fields: body }) }).then((r) => r.status);
+const G = (v) => ({ gender: { stringValue: v } });
+ok(await pickGender(A, A.uid, G('f')) === 200 && await pickGender(A, A.uid, G('x')) === 403 && await pickGender(A, B.uid, G('m')) === 403 && await pickGender(A, A.uid, { ...G('m'), credits: { integerValue: '99' } }) === 403, 'a member chooses it for herself, and nothing else');
+await call(A, 'saveProfile', { name: 'אביב אלף' });
+ok((await member(A.uid)).gender === 'f', 'and saving the details keeps the choice');
 ok((await rejects(call(A, 'saveProfile', { name: 'אחת' })))?.status === 'INVALID_ARGUMENT', 'single-word name rejected');
 
 console.log('WhatsApp welcome');
@@ -76,6 +83,10 @@ for (let i = 0; i < 40 && (await welcome())?.status === 'pending'; i++) await ne
 const w0 = waSent.find((m) => m.to === newPhone.slice(1));
 ok((await welcome())?.status === 'sent' && w0?.path === '/messages' && w0.key === 'local-test', 'new member gets the welcome message', JSON.stringify(await welcome()));
 ok(w0?.template?.name === 'welcome' && w0.template.language.code === 'he' && w0.template.components[0].parameters[0].text === 'נועה', 'welcome uses the template and her first name');
+const manPhone = '+97255' + String(Date.now()).slice(-7), Y = await signIn(manPhone);
+await call(Y, 'saveProfile', { name: 'יואב חדש' });
+for (let i = 0; i < 40 && !waSent.some((m) => m.to === manPhone.slice(1)); i++) await new Promise((r) => setTimeout(r, 250));
+ok(waSent.find((m) => m.to === manPhone.slice(1))?.template.name === 'welcome_m', 'a man is welcomed as a man');
 await call(N, 'saveProfile', { name: 'נועה אחרת' });
 await new Promise((r) => setTimeout(r, 1500));
 ok(waSent.filter((m) => m.to === newPhone.slice(1)).length === 1, 'changing the name sends nothing more');
@@ -264,9 +275,12 @@ console.log('Evening reminder');
   await queueReminders(db, at(today, '18:00')); await queueReminders(db, at(rd, '15:05')); await queueReminders(db, at(rd, '15:15'));
   const soon = await waTo(phones.a, 'class_reminder_soon');
   ok(await sent(A) === 3 && soon?.[1] === 'שיעור מחר' && !(await queued(B)), 'two times, two reminders; on the day itself the text without "tomorrow"', JSON.stringify([await sent(A), soon]));
+  await db.doc('settings/messages').set({ reminders: [4] });
+  await pickGender(A, A.uid, G('m')); await queueReminders(db, at(rd, '14:00')); await pickGender(A, A.uid, G('f'));
+  ok((await waTo(phones.a, 'class_reminder_soon_m'))?.[1] === 'שיעור מחר', 'someone addressed as a man gets the masculine text');
   await db.doc('settings/messages').set({ reminders: [2], class_reminder: false });
   await queueReminders(db, at(rd, '16:00'));
-  ok(await sent(A) === 3, 'switched off: none');
+  ok(await sent(A) === 4, 'switched off: none');
   await db.doc('settings/messages').delete();
   const early = { date: rd, time: '07:00' }, is = (list, ...want) => JSON.stringify(reminderTimes(early, list)) === JSON.stringify(want);
   ok(is([3], at(today, '21:00')) && is([3, 'evening'], at(today, '19:00')) && is([3, 2], at(today, '21:00')) && is(undefined, at(today, '19:00')), 'no reminders at night: moved to 21:00, and not twice in one evening');
@@ -279,7 +293,12 @@ console.log('WhatsApp templates');
   await new Promise((r) => setTimeout(r, 1500));
   const vars = Object.fromEntries(JSON.parse(readFileSync(new URL('../docs/whatsapp-templates.json', import.meta.url))).map((t) => [t.name, new Set(t.text.match(/\{\{\d\}\}/g)).size]));
   const bad = waSent.filter((m) => vars[m.template.name] !== m.template.components[0].parameters.length);
-  ok(!bad.length && Object.keys(vars).filter((n) => !/^customer_waiting|^answer_from/.test(n)).every((n) => waSent.some((m) => m.template.name === n)), 'every template was sent, with the number of values its text has', JSON.stringify(bad.slice(0, 2)));
+  ok(!bad.length && Object.keys(vars).filter((n) => !/^customer_waiting|^answer_from|_m$/.test(n)).every((n) => waSent.some((m) => m.template.name === n)), 'every template was sent, with the number of values its text has', JSON.stringify(bad.slice(0, 2)));
+  const men = Object.keys(vars).filter((n) => n.endsWith('_m')), pick = (template, gender) => templateFor({ template, gender });
+  process.env.WHATSAPP_TEMPLATES = men.join();
+  const on = men.every((n) => pick(n.slice(0, -2), 'm') === n && pick(n.slice(0, -2), 'f') === n.slice(0, -2) && vars[n] === vars[n.slice(0, -2)]) && pick('class_booked', 'm') === 'class_booked';
+  process.env.WHATSAPP_TEMPLATES = '';
+  ok(men.length === 4 && on && pick('class_reminder', 'm') === 'class_reminder' && pick('welcome', 'm') === 'welcome_m', 'masculine texts: for men only, and until approved the usual one (never the feminine welcome)');
   ok(waSent.filter((m) => m.to === phones.a.slice(1) && m.template.name === 'purchase_received').length === 2, 'a repeated payment notice sends one message');
 }
 

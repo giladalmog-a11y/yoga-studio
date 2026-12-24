@@ -331,8 +331,9 @@ const NOTIFS = [
 ];
 $('notifList').innerHTML = NOTIFS.map(([who, list]) => `<h3>${who}</h3><ul class="notifs">${list.map(([key, name, when, off]) => {
   const textOf = (k) => { const t = TEMPLATES.find((x) => x.name === k); return esc(t.text.replace(/\{\{(\d)\}\}/g, (_, i) => t.example[i - 1])); };
+  const male = (k) => (TEMPLATES.some((x) => x.name === `${k}_m`) ? `<small>למי שפונים אליו בלשון זכר:</small><p>${textOf(`${k}_m`)}</p>` : '');
   return `<li><label><span><b>${name}</b><small>${when}</small>${AT_META.includes(key) ? '<small class="wait">מחכה לאישור של וואטסאפ, ועוד לא נשלחת</small>' : ''}${off ? `<small class="off">${off}</small>` : ''}</span><input type="checkbox" role="switch" data-notif="${key}" disabled></label>${key === 'class_reminder' ? '<div id="remTimes"></div>' : ''}
-    <details><summary>הטקסט של ההודעה</summary><p>${textOf(key)}</p>${key === 'class_reminder' ? `<small>וכשהתזכורת לא יוצאת יום לפני השיעור:</small><p>${textOf('class_reminder_soon')}</p>` : ''}</details></li>`;
+    <details><summary>הטקסט של ההודעה</summary><p>${textOf(key)}</p>${male(key)}${key === 'class_reminder' ? `<small>וכשהתזכורת לא יוצאת יום לפני השיעור:</small><p>${textOf('class_reminder_soon')}</p>${male('class_reminder_soon')}` : ''}</details></li>`;
 }).join('')}</ul>`).join('');
 function renderNotifs(on) {
   $('notifList').querySelectorAll('[data-notif]').forEach((el) => { if (!el.dataset.saving) { el.checked = on[el.dataset.notif] !== false; el.disabled = false; } });
