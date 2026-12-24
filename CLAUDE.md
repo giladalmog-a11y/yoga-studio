@@ -54,6 +54,49 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
+## New design of the customer site (branch `redesign`, not live yet)
+
+- **Gilad chose direction 5 on 2026-12-24** and asked to put it on the real site without losing any function. Done on this branch: `web/index.html`,
+  a clean rewrite of `web/src/site.css` (no more override layers), `web/terms.html`. `customer.js` changed only in "עד" before the end time, and in keeping
+  the shown dates when the width changes (turning a phone used to jump to other dates; the live site still has that bug). The admin site is unchanged.
+- Preview (30 days per deploy): https://yoga-d9bd8--redesign-puh68s5v.web.app . It shows the real timetable. **Signing in doesn't work there**, since the address isn't an authorized
+  domain in Firebase Auth; test signed-in screens with the emulators.
+  Publish: `npx vite build --mode production`, then `npx firebase hosting:channel:deploy redesign --project prod --expires 30d --no-authorized-domains`.
+- **To go live** (only after Grow's review ends and Gilad approves): merge to `main`, deploy hosting, and `answerWhatsApp` (the spelling איינגאר in
+  `functions/assistant.js`). Then rewrite the older design notes under Decisions. The browser icon is still the green leaf.
+
+## Design directions explored (`design/looks/`)
+
+- **Gilad liked direction 2 on 2026-12-24** (`design/looks/2.html`: props illustration, peach wall, dark teal, butter yellow, Rubik, a colour
+  per teacher). Next: carry the final choice over to the real customer site on this branch. Not on lili8yoga.com before Grow's review ends and he approves.
+
+- He then asked for two more in the same spirit but different colours. The first pair (Neve Tzedek street, three women practising; in git history)
+  was "a bit much", so `/4` and `/5` are now quiet: misty blue with window, blankets and mat; dusty rose with one seated figure. **Now narrowed to 2 and 5** (the link opens on 2;
+  1, 3 and 4 still open by address). His decisions for the new design: spelling is **איינגאר**; the subtitle is only "סטודיו ליוגה"; the date strip,
+  arrows, "היום" and the two filters work exactly as on the live site (`dates()` in `common.js` is a port of `customer.js`); delicate fonts
+  (Suez One and Bona Nova were rejected, the latter as "a Torah font"): 2 = Fredoka light, 5 = M PLUS Rounded 1c 400/500 (light was too thin), body text Assistant in both.
+  In 5 the date panel is the dark plum.
+  The live site still has the old subtitle and spelling (also `functions/assistant.js`): change them together with the new design, or when he asks.
+- On 2026-12-24 Gilad dropped the diary app below ("עזוב את זה"): **the current site and its features stay**, only the look is being explored.
+- Three home pages with the same sample content: https://yoga-d9bd8--looks-4cqejikh.web.app (`/` = like the app screenshots he sent, `/2` = illustrated,
+  colourful studio corner, `/3` = black on white, large serif type). Code: `design/looks/`, static, no build, no Firebase.
+- Publish: `npx firebase hosting:channel:deploy looks --config firebase.looks.json --project prod --expires 30d --no-authorized-domains`.
+
+## Dropped: diary app preview (branch `redesign`)
+
+- Gilad asked on 2026-12-24 for a new look based on a yoga-diary app Shira uses, plus practice tracking and preferences. Take the design
+  language only: not that app's logo, drawings or texts.
+- Preview: https://yoga-d9bd8--design-5nf480tr.web.app (Hosting channel `design`, 30 days per deploy). **Everything in it is made up** and
+  kept in the visitor's browser; it never talks to Firebase. The "הדגמה" button switches who is signed in.
+- **Colours: indigo and lavender, chosen by Gilad on 2026-12-24** (not the studio green).
+- Code: `design/` (its own Vite config; `store.js` = demo data and sums, `app.js` = screens, `charts.js`, `app.css`).
+- Local: `npx vite --config design/vite.config.js` (port 5174). Publish: `npx vite build --config design/vite.config.js`, then
+  `npx firebase hosting:channel:deploy design --config firebase.design.json --project prod --expires 30d --no-authorized-domains`.
+- **Don't move it to lili8yoga.com** until Grow finish their site review and Gilad approves the design.
+- Real version still needs: storage and rules for the diary, goals, self-assessment and preferences; reminders, quiet hours and form of address
+  in the WhatsApp messages and the assistant (templates in the masculine need Meta's approval); real sign-in, booking and payment wired in;
+  the privacy text updated (diary data).
+
 ## Data model (Firestore)
 
 - `classes/{id}`: weekly class `{name, day (0=Sun), time 'HH:MM', dur, cap, teacher, style, level, desc, active}`.
@@ -79,7 +122,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 95 passed
+node scripts/e2e.mjs                                  # must stay 99 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -178,7 +221,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   desktop is unchanged. Check at 360px too.
 - The day strip scrolls sideways (Gilad, 2026-12-23): all open weeks in one row, seven days showing. The date label and arrows follow what
   is in view; scrolling alone doesn't change the chosen day. `renderWeek` rewrites the strip only when it changed, or a live update cuts a swipe.
-- Header subtitle: "סטודיו ליוגה בהשראת איינגר".
+- Header subtitle: "סטודיו ליוגה בהשראת איינגר" on the live site; only "סטודיו ליוגה" in the new design.
 
 ## Open items (update as they change)
 

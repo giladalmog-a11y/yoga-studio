@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="robots" content="noindex, nofollow">
+<title>לילינבלום 8, כיוון 3</title><link rel="icon" href="data:,"><link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@300..700&family=Assistant:wght@400..700&display=swap" rel="stylesheet"><link rel="stylesheet" href="/base.css">
+<style>
+:root{--ink:#111;--mute:#5c5c5c;--mark:#ffe45c;--line:#111}
+body{background:#fff;color:var(--ink);font:400 17px/1.5 Assistant,sans-serif}#app{max-width:1180px;margin:auto;padding:0 20px 40px}
+.se,h1,h2,time,.no{font-family:"Frank Ruhl Libre",serif;font-weight:400}
+header{padding:18px 0 14px}h1{font-size:clamp(56px,16.500vw,190px);line-height:.86;letter-spacing:-.025em;font-weight:500;white-space:nowrap}.sub{display:flex;justify-content:space-between;gap:16px;align-items:baseline;margin-top:14px;flex-wrap:wrap}
+nav.main{display:flex;gap:20px;flex-wrap:wrap}nav.main a,.lnk{display:inline-block;padding:9px 0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:5px}
+.ctl{border-top:3px solid;display:flex;justify-content:space-between;align-items:center;gap:6px 24px;flex-wrap:wrap;padding:8px 0}.ctl div{display:flex;align-items:center;gap:4px 14px}.ctl button{min-height:44px}.ctl .wk{font-size:20px;font-weight:700}.ctl .ar{width:44px;display:grid;place-items:center}.ctl .ar:disabled{opacity:.25}.ctl [aria-pressed]{color:var(--mute);padding:0 2px}.ctl [aria-pressed=true]{color:var(--ink);font-weight:700;box-shadow:inset 0 -10px var(--mark);min-height:28px}
+.day{border-top:1px solid;padding:16px 0 6px;display:grid;gap:4px}.dn{display:flex;align-items:baseline;gap:12px}.no{font-size:62px;line-height:.9;font-weight:300}.dn span:last-child{font-size:19px;font-weight:700;line-height:1.2}.dn small{display:block;font-weight:400;font-size:16px;color:var(--mute)}
+.c{display:grid;grid-template-columns:76px 1fr auto;gap:12px;align-items:center;padding:12px 0;margin-inline:-10px;padding-inline:10px}.c+.c{border-top:1px solid #d9d9d9}.c.in{background:var(--mark)}.c.past{color:var(--mute)}.c time{font-size:28px;line-height:1}.c h3{font-size:20px;font-weight:700;line-height:1.25}.c p{color:var(--mute);font-size:16px}.c.in p{color:#3d3500}
+.book{min-height:46px;padding:0 4px;font-weight:700;font-size:18px;white-space:nowrap}.book:before{content:"";display:inline-block;width:13px;height:13px;border-radius:50%;border:2px solid;margin-inline-end:8px;vertical-align:-1px}.in .book:before{background:var(--ink)}.book.quiet{font-weight:400}.book:disabled:before{display:none}.book:not(:disabled):hover{text-decoration:underline;text-underline-offset:5px}
+h2{font-size:clamp(44px,7vw,84px);line-height:1;font-weight:500;margin:64px 0 18px}
+.pr{border-top:3px solid}.pr li{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 16px;border-bottom:1px solid;padding:14px 0}.pr strong{font-size:22px;display:block;line-height:1.25}.pr p{color:var(--mute)}.pr .se{font-size:46px;line-height:1;font-weight:400}.pr .lnk{font-weight:700;grid-column:2;text-align:end}
+.info{display:grid;gap:26px;margin-top:56px;border-top:3px solid;padding-top:20px}.info h3{font-size:20px}
+@media (width>=900px){.day{grid-template-columns:250px 1fr;padding:18px 0}.no{font-size:92px}.c{grid-template-columns:120px 1fr auto;margin-inline:0}.c time{font-size:38px}.c>div{display:grid;grid-template-columns:1.1fr 1fr;align-items:baseline;gap:16px}.c h3{font-size:23px}.book{min-width:110px;text-align:start}.pr li{grid-template-columns:1.2fr 1.4fr auto 110px}.pr .lnk{grid-column:auto}.info{grid-template-columns:repeat(3,1fr)}}
+@media (width<900px){.pr p{grid-column:1}.pr .se{grid-column:2;grid-row:1}}
+</style></head><body><div id="app"></div>
+<script type="module">
+import * as X from '/common.js';
+const ar = (d) => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="${d}"/></svg>`;
+X.start(() => {
+  const { S, card } = X, days = [0, 1, 2, 3, 4, 5, 6].map((i) => X.add(S.week, i)).filter((d) => X.on(d).length);
+  return `<header><h1>לילינבלום 8</h1><div class="sub"><span>סטודיו ליוגה, תל אביב</span><nav class="main" aria-label="ניווט ראשי"><a href="#prices">מחירון</a><a href="#studio">הסטודיו</a><button type="button" class="lnk" data-say="הכרטיסייה בתוקף עד ${X.dayMonth(card.until)}.">תמר, ${card.left} כניסות</button></nav></div></header>
+  <main><div class="ctl"><div><button type="button" class="ar" data-week="-1" aria-label="השבוע הקודם" ${X.canPrev() ? '' : 'disabled'}>${ar('M5 12h14m-6-6 6 6-6 6')}</button><span class="wk">${X.range(S.week)}</span><button type="button" class="ar" data-week="1" aria-label="השבוע הבא" ${X.canNext() ? '' : 'disabled'}>${ar('M19 12H5m6-6-6 6 6 6')}</button></div><div role="group" aria-label="מורה">${X.TEACHERS.map(([v, l]) => `<button type="button" data-teacher="${v}" aria-pressed="${v === S.teacher}">${v ? l : 'הכול'}</button>`).join('')}</div></div>
+  ${days.map((d) => `<section class="day"><div class="dn"><span class="no">${X.num(d)}</span><span>${X.when(d)}<small>${X.month(d)}</small></span></div><div>${X.on(d).map((c) => { const a = X.act(d, c); return `<div class="c${X.isIn(d, c) ? ' in' : ''}${a.off ? ' past' : ''}"><time>${c.time}</time><div><h3>${c.name}</h3><p>${c.teacher} · ${c.level}${a.state && !X.isIn(d, c) ? ` · ${a.state}` : ''}</p></div>${X.book(d, c)}</div>`; }).join('')}</div></section>`).join('') || '<p class="day">אין שיעורים של המורה השבוע.</p>'}</main>
+  <section id="prices"><h2>מחירון</h2><ul class="pr">${X.PRICES.map((p) => `<li><strong>${p.name}</strong><p>${p.what}, ${p.days} יום${p.each ? `. ₪${p.each} לשיעור` : ''}</p><span class="se">₪${p.price}</span><button type="button" class="lnk" data-say="בהדגמה אין תשלום.">לרכישה</button></li>`).join('')}</ul><p style="margin-top:14px">${X.POLICY}</p></section>
+  <footer class="info" id="studio"><div><h3>לפני שמגיעים</h3><p>${X.BEFORE.join(' ')}</p></div><div><h3>פעם ראשונה ביוגה?</h3><p>${X.FIRST}</p></div><div><h3>הסטודיו</h3><p>לילינבלום 8, תל אביב<br><a class="lnk" href="tel:+972502405854"><bdi dir="ltr">050-2405854</bdi></a> &nbsp; <a class="lnk" href="https://lili8yoga.com/terms">תקנון ופרטיות</a></p></div></footer>`;
+}, 3);
+</script></body></html>
