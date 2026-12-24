@@ -9,7 +9,7 @@ import { openWallet, warmUpWallet } from './grow.js';
 
 const S = {
   authReady: false, user: null, member: undefined, loadErr: false, isAdmin: false,
-  settings: { cancelHours: 4, bookDays: 14, trialCredits: 1 }, classes: new Map(), sessions: new Map(), mine: new Map(), products: [],
+  settings: { cancelHours: 4, bookDays: 14, trialCredits: 1, loyaltyEvery: 10 }, classes: new Map(), sessions: new Map(), mine: new Map(), products: [],
   day: null, fStyle: 'all', fTeacher: 'all', loaded: false, loadFailed: false,
   pending: null, running: false, paying: null, modal: null, profileDismissed: false,
   overrides: new Map(), // bookingId -> { status, doc, until }: what she just did, until the server agrees
@@ -423,10 +423,19 @@ function renderAccount() {
     <span class="acts">${S.inflight.has(b.id) ? WAIT_BTN : `<button type="button" class="btn" data-cancel="${esc(b.id)}">${b.status === 'wait' ? 'יציאה מההמתנה' : 'ביטול'}</button>`}</span></li>`).join('')
     || `<li class="empty">עוד לא נרשמת לשיעורים.<br>${g('בחרי', 'אפשר לבחור')} יום ושיעור במערכת.</li>`;
   box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>שלום, ${esc(firstName(m.name))}</h3>
-    <div class="account-figs">${f1}${f2}<div><b>${upcoming}</b><span>שיעורים קרובים</span></div></div>
+    <div class="account-figs">${f1}${f2}<div><b>${upcoming}</b><span>שיעורים קרובים</span></div></div>${mon ? '' : punchBar(m)}
     <h4>השיעורים הקרובים שלי</h4><ul class="my-list">${items}</ul>
     <h4 id="gdLabel">באיזו לשון האפליקציה פונה</h4><div class="gender" role="group" aria-labelledby="gdLabel">${[['f', 'בלשון נקבה'], ['m', 'בלשון זכר']].map(([v, label]) => `<button type="button" data-gender="${v}" aria-pressed="${v === gender()}">${label}</button>`).join('')}</div>
     <div class="account-links">${admin}<button type="button" id="editDetails">עדכון פרטים</button><button type="button" id="logout">יציאה</button></div></div>`;
+}
+
+/** Classes counted towards a free one (functions/loyalty.js counts them once a class is over). Entries only, so not with a monthly plan. */
+function punchBar(m) {
+  const every = Math.min(99, Math.max(3, Math.round(+S.settings.loyaltyEvery) || 10)), n = Math.min(every, Math.max(0, m.punches || 0)), left = Math.max(1, every - n);
+  const text = m.freeAt > Date.now() - 7 * 864e5 && n < every / 2 ? 'קיבלת שיעור חינם! הוא כבר בכרטיסייה שלך.'
+    : left === 1 ? 'עוד שיעור אחד ומקבלים שיעור חינם' : `עוד ${left} שיעורים ומקבלים שיעור חינם`;
+  return `<div class="punch"><div><b>בדרך לשיעור חינם</b><span>${n} מתוך ${every}</span></div>
+    <div class="punch-bar" role="progressbar" aria-label="שיעורים שנספרו לשיעור חינם" aria-valuemin="0" aria-valuemax="${every}" aria-valuenow="${n}"><i style="width:${(n / every) * 100}%"></i></div><small>${text}</small></div>`;
 }
 
 function renderShop() {

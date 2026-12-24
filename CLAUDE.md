@@ -47,11 +47,12 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `functions/assistant.js` | The WhatsApp assistant (Claude): incoming messages, what it knows, its rules, the answer |
 | `functions/messages.js` | Message building, class reminders and their times |
 | `functions/gender.js`, `web/src/gender.js` | Form of address: name list and guess (server), `g(feminine, masculine)` for texts (site) |
+| `functions/loyalty.js` | The free class after every N classes |
 | `functions/time.js`, `functions/phone.js` | Studio time zone (Asia/Jerusalem) helpers, E.164 phone helpers |
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (115 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (121 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -106,11 +107,11 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   checks `c.day === dow(d) && (!c.date || c.date === d)` (customer `classesOn`, admin `onDate`, server `bookFor`).
 - `sessions/{date}_{classId}`: one occurrence: counts, cap, teacher, startAt, cancelled. Created lazily.
 - `bookings/{sessionId}_{uid}`: `status` booked | wait | cancelled, `paidWith` credit | monthly | free.
-- `members/{uid}`: `{name, email, phone (E.164), credits, creditsExpire, unlimitedUntil, note, trialGiven, gender}`. `gender` ('f' / 'm') = how to address her or him; the member may write only this field.
+- `members/{uid}`: `{name, email, phone (E.164), credits, creditsExpire, unlimitedUntil, note, trialGiven, gender, punches, freeAt}`. `gender` ('f' / 'm') = how to address her or him; the member may write only this field.
 - `admins/{+9725…}`: admin by phone. `owner: true` = senior admin ("ראשית"): can't be removed and is set only outside the
   site (Gilad and Shira). Admins added from the settings page are regular and removable.
 - `orders/{id}`: purchases (`provider` grow | manual, `status`, `test`, `payDetails`). `products/{id}`: price list.
-- `settings/studio`: name, address, cancelHours, bookDays, trialCredits, onlinePayments, teachers.
+- `settings/studio`: name, address, cancelHours, bookDays, trialCredits, loyaltyEvery, onlinePayments, teachers.
 - `bot/config`: the assistant's `{on, info, alerts}`. `chats/{+972…}`: `{pausedUntil, needsReply, needsReplyText, …}` with `messages/{id}` (server only,
   deleted after 30 days by TTL on `expireAt`). `botUsage/{date}`: daily limits.
 - `settings/messages`: `{<template>: false}` = that automatic WhatsApp message is switched off (admin site, tab "נוטיפיקציות"). Missing = on.
@@ -126,7 +127,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 115 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 121 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -218,6 +219,10 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   The assistant gets "לשון פנייה" with the balance, and `askRelay` gets it too. Before anyone signed in on a device the site is feminine. The admin site isn't affected.
   WhatsApp: only texts that differ have a second template `<name>_m` (`MALE` in `messages.js`): `welcome_m`, `waitlist_promoted_m`, `class_reminder_m`, `class_reminder_soon_m`. **Submitted on
   2026-12-24; once approved add them to `WHATSAPP_TEMPLATES`** and deploy functions. Until then men get the usual text ("מישהי אחרת"), and no welcome.
+- **Free class after N classes (Gilad, 2026-12-24)**: progress bar in the personal area under the balance figures; N in the admin settings (`loyaltyEvery`, 3 to 99, his limits; default 10 was
+  Claude's choice). `countClasses` (every 15 minutes) counts classes that ended: one punch per booking paid with an entry (trial and free ones too), no-shows included, monthly plan not included
+  (Claude's reading of his "ניקובים"; he was told). At N the free entry joins the card by itself and the card is valid for at least 30 more days. An entry given back after the class takes the punch back.
+  Counting started on 2026-12-24, no history. No WhatsApp message about it (would need a template).
 - Payments: Grow API plan with the in-site Growin Wallet SDK (best customer experience over cost).
 - Rooms ("אולם"), add-to-calendar and the "השיעורים הבאים" filler were removed at Gilad's request. Don't bring them back unasked.
 - Cancelling a **one-time** class: nobody registered → it leaves the timetable (`active: false`); someone registered → it

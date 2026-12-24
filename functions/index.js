@@ -12,6 +12,7 @@ import { toE164, toLocal } from './phone.js';
 import { send as sendSms } from './sms.js';
 import { sendTemplate, sendText } from './whatsapp.js';
 import { genderOf } from './gender.js';
+import { countPunches } from './loyalty.js';
 import { message, templateFor, queueReminders, whenOf, dayOf } from './messages.js';
 import { saveIncoming, answer } from './assistant.js';
 import * as T from './time.js';
@@ -105,6 +106,7 @@ async function bookFor(uid, { classId, date }, { admin = false, free = false } =
       return { status: 'wait', position: s.waitCount, credits: m.credits || 0 };
     }
     s.count += 1;
+    s.counted = false; // added after the class: countPunches looks at it again
     if (ent === 'credit') tx.update(memRef, { credits: FieldValue.increment(-1) });
     tx.set(sesRef, s);
     tx.set(bkRef, { ...base, status: 'booked', paidWith: ent });
@@ -113,6 +115,9 @@ async function bookFor(uid, { classId, date }, { admin = false, free = false } =
     return { status: 'booked', credits: (m.credits || 0) - (ent === 'credit' ? 1 : 0) };
   });
 }
+
+/** An entry given back after the class was counted: the punch goes too. */
+const unpunch = (b) => (b.punched ? { punches: FieldValue.increment(-1) } : {});
 
 async function cancelBooking(bookingId, { actor, admin = false, acceptLate = false, refund } = {}) {
   if (typeof bookingId !== 'string' || !/^[\w-]{1,200}$/.test(bookingId)) fail('invalid-argument', 'הזמנה לא תקינה');
@@ -154,7 +159,7 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
     const mems = await Promise.all(waitQ.docs.map((d) => tx.get(db.doc(`members/${d.data().uid}`))));
 
     tx.update(bkRef, { status: 'cancelled', cancelledAt: now, late, refunded: giveBack, cancelledBy: admin ? 'admin' : 'member' });
-    if (giveBack) tx.update(db.doc(`members/${b.uid}`), { credits: FieldValue.increment(1) });
+    if (giveBack) tx.update(db.doc(`members/${b.uid}`), { credits: FieldValue.increment(1), ...unpunch(b) });
     if (s.startAt > now && own.exists) {
       const entry = giveBack ? 'חזרה לכרטיסייה שלך' : b.paidWith !== 'credit' ? 'אין שינוי בחשבון שלך'
         : late ? `לא חזרה, כי הביטול היה פחות מ-${st.cancelHours} שעות לפני השיעור` : 'לא חזרה לכרטיסייה';
@@ -191,6 +196,12 @@ function notify(tx, template, uid, m, params, { id, ...extra } = {}) {
  *  deleting the live function.) */
 export const eveningReminders = onSchedule({ schedule: '*/15 * * * *', timeZone: T.TZ, retryCount: 2 }, async () => {
   console.log('reminders queued:', await queueReminders(db));
+});
+
+/** Counts the classes that ended towards the free class. */
+export const countClasses = onSchedule({ schedule: '*/15 * * * *', timeZone: T.TZ }, async () => {
+  const n = await countPunches(db);
+  if (n) console.log('classes counted:', n);
 });
 
 /** Sends the message for each notification doc (WhatsApp if it names a template, else SMS) and records the outcome on it. */
@@ -298,7 +309,7 @@ export const adminCancelSession = onCall(async (req) => {
     for (const [i, d] of list.entries()) {
       const b = d.data();
       const back = b.status === 'booked' && b.paidWith === 'credit';
-      if (back) { tx.update(db.doc(`members/${b.uid}`), { credits: FieldValue.increment(1) }); refunded++; }
+      if (back) { tx.update(db.doc(`members/${b.uid}`), { credits: FieldValue.increment(1), ...unpunch(b) }); refunded++; }
       tx.update(d.ref, { status: 'cancelled', cancelledAt: now, refunded: back, cancelledBy: 'session' });
       if (s.startAt > now) notify(tx, 'class_called_off', b.uid, mems[i].data(), [s.name, whenOf(s)], { bookingId: d.id });
     }

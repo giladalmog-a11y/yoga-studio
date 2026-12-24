@@ -10,6 +10,7 @@ import * as T from './time.js';
 import { toE164, toLocal } from './phone.js';
 import { summary } from './messages.js';
 import { genderOf } from './gender.js';
+import { loyaltyEvery } from './loyalty.js';
 import { sendText, sendTemplate, isOn } from './whatsapp.js';
 
 const MODEL = 'claude-opus-5-6';
@@ -129,14 +130,14 @@ export async function knowledge(db, auth, phone, { info = '', first = false, now
     const valid = (m.credits || 0) > 0 && (!m.creditsExpire || m.creditsExpire >= today);
     me = [m.unlimitedUntil && m.unlimitedUntil >= today ? `יש ${la} מנוי ללא הגבלה עד ${dmy(m.unlimitedUntil)}.` : `אין ${la} מנוי פעיל.`,
       valid ? `נשארו ${la} ${m.credits} כניסות${m.creditsExpire ? `, בתוקף עד ${dmy(m.creditsExpire)}` : ''}.`
-        : (m.credits || 0) > 0 ? `היו ${la} ${m.credits} כניסות, אבל התוקף שלהן נגמר ב-${dmy(m.creditsExpire)}.` : `אין ${la} כניסות בכרטיסייה.`, `לשון פנייה: ${la === 'לו' ? 'זכר' : 'נקבה'}.`].join(' ');
+        : (m.credits || 0) > 0 ? `היו ${la} ${m.credits} כניסות, אבל התוקף שלהן נגמר ב-${dmy(m.creditsExpire)}.` : `אין ${la} כניסות בכרטיסייה.`, `בדרך לשיעור החינם הבא: ${Math.max(0, m.punches || 0)} מתוך ${loyaltyEvery(s)} שיעורים.`, `לשון פנייה: ${la === 'לו' ? 'זכר' : 'נקבה'}.`].join(' ');
   }
   const clockOf = (t) => new Intl.DateTimeFormat('en-GB', { timeZone: T.TZ, hour: '2-digit', minute: '2-digit' }).format(t), clock = clockOf(now);
   // The studio's automatic messages are in her WhatsApp chat too, but not among the stored chat messages.
   const auto = (await db.collection('notifications').where('phone', '==', phone).where('createdAt', '>', now - 3 * DAY).orderBy('createdAt', 'desc').limit(8).get()).docs
     .map((d) => d.data()).filter((n) => n.status === 'sent' && summary(n)).reverse().map((n) => `- ${dm(T.studioToday(n.createdAt))} ${clockOf(n.createdAt)}: ${summary(n)}`);
   return [
-    `${RULES}\n\n${POLICY.replace('{H}', s.cancelHours)}\n\nכתובת הסטודיו: ${s.address || 'לא ידועה'}\n\nמחירון:\n${prices.join('\n') || '- עוד לא פורסם'}${s.trialCredits > 0 ? `\nמי שנרשמת לאתר בפעם הראשונה מקבלת ${s.trialCredits === 1 ? 'שיעור ניסיון אחד' : `${s.trialCredits} שיעורי ניסיון`} במתנה.` : ''}${descs.length ? `\n\nעל השיעורים:\n${descs.join('\n')}` : ''}\n\nמידע שהסטודיו כתב:\n${info.trim() || '(עוד לא נכתב)'}`,
+    `${RULES}\n\n${POLICY.replace('{H}', s.cancelHours)}\n\nכתובת הסטודיו: ${s.address || 'לא ידועה'}\n\nמחירון:\n${prices.join('\n') || '- עוד לא פורסם'}${s.trialCredits > 0 ? `\nמי שנרשמת לאתר בפעם הראשונה מקבלת ${s.trialCredits === 1 ? 'שיעור ניסיון אחד' : `${s.trialCredits} שיעורי ניסיון`} במתנה.` : ''}\nאחרי כל ${loyaltyEvery(s)} שיעורים עם כניסה מהכרטיסייה מקבלים שיעור חינם, שמתווסף לכרטיסייה מעצמו (שיעורים במנוי חודשי לא נספרים).${descs.length ? `\n\nעל השיעורים:\n${descs.join('\n')}` : ''}\n\nמידע שהסטודיו כתב:\n${info.trim() || '(עוד לא נכתב)'}`,
     `עכשיו: יום ${DAYS_HE[T.dayOfWeek(today)]} ${dmy(today)}, ${clock}.${first ? ' זו תחילת שיחה.' : ''}\n\nהשיעורים הקרובים (ההרשמה פתוחה ${s.bookDays} ימים קדימה):\n${lines.join('\n') || '- אין שיעורים בתקופה הזו'}\n\nמי שכותבת: ${me}${auto.length ? `\n\nהודעות אוטומטיות שנשלחו אליה בימים האחרונים:\n${auto.join('\n')}` : ''}`,
   ];
 }

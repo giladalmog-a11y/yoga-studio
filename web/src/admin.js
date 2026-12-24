@@ -7,7 +7,7 @@ import TEMPLATES from '../../docs/whatsapp-templates.json';
 import { $, esc, DAYS, today, addDays, dow, fmt, fmtFull, endT, rng, money, studioEpoch, dateOfTs, timeOfTs, toast, openDialog, closeDialog, busy } from './util.js';
 
 const A = {
-  settings: { name: 'סטודיו יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1, teachers: [], rooms: [] },
+  settings: { name: 'סטודיו יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1, loyaltyEvery: 10, teachers: [], rooms: [] },
   classes: new Map(), sessions: new Map(), members: new Map(), products: [], orders: [],
   wk: 0, filt: 'all', dlg: null, dlgBookings: [], ordMonth: '', ordFilt: 'all',
 };
@@ -275,14 +275,14 @@ function labelRows(tbody) {
 let settingsIn = false, settingsShown = {};
 const readSettings = () => ({
   name: $('sName').value.trim() || 'לילינבלום 8 יוגה', address: $('sAddr').value.trim().slice(0, 120), cancelHours: Math.max(0, +$('sCancelH').value || 0),
-  bookDays: Math.max(1, +$('sBookD').value || 14), trialCredits: Math.max(0, +$('sTrial').value || 0), onlinePayments: $('sOnline').checked,
+  bookDays: Math.max(1, +$('sBookD').value || 14), trialCredits: Math.max(0, +$('sTrial').value || 0), loyaltyEvery: +$('sLoyal').value, onlinePayments: $('sOnline').checked,
   teachers: $('sTeach').value.split(',').map((x) => x.trim()).filter(Boolean),
 });
 const lockSettings = (on) => $('setF').querySelectorAll('input, select, textarea, button').forEach((el) => { el.disabled = on; });
 function renderSettings() {
   if (settingsIn && document.activeElement?.closest('#setF')) return;
   const s = A.settings;
-  $('sName').value = s.name || ''; $('sAddr').value = s.address || ''; $('sCancelH').value = s.cancelHours; $('sBookD').value = s.bookDays; $('sTrial').value = s.trialCredits;
+  $('sName').value = s.name || ''; $('sAddr').value = s.address || ''; $('sCancelH').value = s.cancelHours; $('sBookD').value = s.bookDays; $('sTrial').value = s.trialCredits; $('sLoyal').value = s.loyaltyEvery;
   $('sOnline').checked = s.onlinePayments === true; $('sTeach').value = (s.teachers || []).join(', ');
   $('custLink').innerHTML = `דף ההרשמה ללקוחות: <bdi dir="ltr">${esc(location.origin)}/</bdi>`;
   settingsShown = readSettings(); settingsIn = true; lockSettings(false);
@@ -658,6 +658,9 @@ $('setF').addEventListener('submit', (e) => {
   if (!settingsIn) return;
   busy($('sSaveSet'), async () => {
     for (const [id, label] of [['sCancelH', 'ביטול עם החזר'], ['sBookD', 'הרשמה פתוחה'], ['sTrial', 'שיעורי ניסיון']]) numOf(id, label);
+    const every = numOf('sLoyal', 'שיעור חינם');
+    if (every < 3 || every > 99) throw new Error('שיעור חינם אפשר לתת אחרי 3 עד 99 שיעורים');
+    $('sLoyal').value = every;
     const now = readSettings(), upd = changes(settingsShown, now);
     if (Object.keys(upd).length) await setDoc(doc(db, 'settings/studio'), upd, { merge: true });
     settingsShown = now;
