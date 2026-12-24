@@ -250,7 +250,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      `notify()` in `functions/index.js` queues each one in the same transaction as the action; nothing is sent about a class that
      already started, or when she leaves a waitlist herself.
    - **All 12 templates were approved on 2026-12-24.** A template is sent only if its name is in `WHATSAPP_TEMPLATES` (`functions/.env.yoga-d9bd8`; deploy
-     `sendNotification` and `answerWhatsApp` after a change). **On since 2026-12-24: all but `welcome`.** Not yet confirmed on a real phone.
+     `sendNotification` and `answerWhatsApp` after a change). **On since 2026-12-24: all but `welcome`.** Gilad confirmed on his phone that messages arrive after booking/cancelling (2026-12-24).
      **Gilad's decision (2026-12-24): keep as MARKETING** the four Meta moved there (`welcome`, `booking_cancelled`, `waitlist_promoted`, `class_called_off`); don't
      reword them. He was told that Meta limits marketing per person (error 131049) and may not deliver, so the site also says to check the personal area, and for a
      class called off it is safest to tell the registered women directly too. `VITE_WHATSAPP=on` since then.
