@@ -54,7 +54,18 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
-## Design directions (branch `redesign`, 2, 4 or 5)
+## New design of the customer site (branch `redesign`, not live yet)
+
+- **Gilad chose direction 5 on 2026-12-24** and asked to put it on the real site without losing any function. Done on this branch: `web/index.html`,
+  a clean rewrite of `web/src/site.css` (no more override layers), `web/terms.html`. `customer.js` changed only in "עד" before the end time, and in keeping
+  the shown dates when the width changes (turning a phone used to jump to other dates; the live site still has that bug). The admin site is unchanged.
+- Preview (30 days per deploy): https://yoga-d9bd8--redesign-puh68s5v.web.app . It shows the real timetable. **Signing in doesn't work there**, since the address isn't an authorized
+  domain in Firebase Auth; test signed-in screens with the emulators.
+  Publish: `npx vite build --mode production`, then `npx firebase hosting:channel:deploy redesign --project prod --expires 30d --no-authorized-domains`.
+- **To go live** (only after Grow's review ends and Gilad approves): merge to `main`, deploy hosting, and `answerWhatsApp` (the spelling איינגאר in
+  `functions/assistant.js`). Then rewrite the older design notes under Decisions. The browser icon is still the green leaf.
+
+## Design directions explored (`design/looks/`)
 
 - **Gilad liked direction 2 on 2026-12-24** (`design/looks/2.html`: props illustration, peach wall, dark teal, butter yellow, Rubik, a colour
   per teacher). Next: carry the final choice over to the real customer site on this branch. Not on lili8yoga.com before Grow's review ends and he approves.
@@ -111,7 +122,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 95 passed
+node scripts/e2e.mjs                                  # must stay 99 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -210,7 +221,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   desktop is unchanged. Check at 360px too.
 - The day strip scrolls sideways (Gilad, 2026-12-23): all open weeks in one row, seven days showing. The date label and arrows follow what
   is in view; scrolling alone doesn't change the chosen day. `renderWeek` rewrites the strip only when it changed, or a live update cuts a swipe.
-- Header subtitle: "סטודיו ליוגה בהשראת איינגר".
+- Header subtitle: "סטודיו ליוגה בהשראת איינגר" on the live site; only "סטודיו ליוגה" in the new design.
 
 ## Open items (update as they change)
 

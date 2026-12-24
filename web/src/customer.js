@@ -300,7 +300,9 @@ function scrollDays(d, smooth) {
   const n = Math.round((Date.parse(d) - Date.parse(firstDay())) / 864e5);
   $('days').scrollTo({ left: -n * dayStep(), behavior: smooth && !matchMedia('(prefers-reduced-motion: reduce)').matches ? 'smooth' : 'instant' });
 }
+let shownDay = null, stripWidth = 0; // for a resize: see the listener below
 function renderWeekLabel(from = shownFrom()) {
+  shownDay = from; stripWidth = $('days').clientWidth;
   const to = addDays(from, 6);
   const label = monthName(from) === monthName(to)
     ? `${+from.slice(8)} – ${+to.slice(8)} ב${monthName(from)} ${to.slice(0, 4)}`
@@ -368,7 +370,7 @@ function renderClasses() {
   $('clist').innerHTML = list.map((c) => {
     const o = occurrence(d, c), f = offer(d, c, o), st = styleOf(c);
     return `<article class="class-card${f.booked ? ' is-booked' : ''}${o.cancelled ? ' is-off' : ''}" data-card="${esc(c.id)}" tabindex="0" aria-label="${esc(o.name)}, ${esc(o.time)}">
-      <div class="class-time"><strong>${esc(o.time)}</strong><span>${endOf(o.time, o.dur)}</span><span class="time-period">${period(o.time)}</span></div>
+      <div class="class-time"><strong>${esc(o.time)}</strong><span>עד ${endOf(o.time, o.dur)}</span><span class="time-period">${period(o.time)}</span></div>
       <div class="class-info style-${st}"><span class="style-tag${o.name.includes(STYLES[st].label) ? ' in-name' : ''}"><span></span>${esc(STYLES[st].label)}</span><h4>${esc(o.name)}</h4>${/class="(state|full)"/.test(f.state || '') ? `<span class="phone-state">${f.state}</span>` : ''}
         <div class="class-meta">${o.teacher ? `<span>${esc(o.teacher)}</span><span class="meta-divider">·</span>` : ''}<span>${icon('clock', 11)}${esc(o.dur)} דק׳</span></div>
         <span class="level">${esc(levelOf(c))}</span></div>
@@ -448,7 +450,7 @@ function openClass(classId, d = S.day) {
   const c = S.classes.get(classId);
   if (!c) return;
   const o = occurrence(d, c), f = offer(d, c, o), st = styleOf(c);
-  openModal('class', `<span class="style-tag style-${st}" style="justify-self:start;font-size:10px"><span></span>${esc(STYLES[st].label)}</span>
+  openModal('class', `<span class="style-tag style-${st}" style="justify-self:start"><span></span>${esc(STYLES[st].label)}</span>
     <h2 class="dialog-title">${esc(o.name)}</h2>
     <p class="muted">${esc(descOf(c))}</p>
     <div class="dialog-details">
@@ -629,7 +631,8 @@ $('fTeacher').addEventListener('change', (e) => { S.fTeacher = e.target.value; r
 
 $('days').addEventListener('scroll', () => renderWeekLabel(), { passive: true });
 $('days').addEventListener('pointerdown', () => { goingTo = null; });
-addEventListener('resize', () => renderWeekLabel());
+// Turning the phone changes the width of a day but not the scroll position, so other dates would slide into view.
+addEventListener('resize', () => { if (shownDay && $('days').clientWidth !== stripWidth) scrollDays(shownDay, false); renderWeekLabel(); });
 
 document.addEventListener('click', (e) => {
   if (e.target.matches('[data-back]')) { closeModal(); render(); return; }
