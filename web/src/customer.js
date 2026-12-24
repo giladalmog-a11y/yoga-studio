@@ -244,7 +244,7 @@ function nextClassDay(from) {
 
 // The site promises WhatsApp messages only once they are really sent (VITE_WHATSAPP in .env.production).
 const WA = import.meta.env.VITE_WHATSAPP === 'on';
-const IF_SEAT = WA ? 'אם יתפנה מקום תירשמי אוטומטית ותקבלי הודעת וואטסאפ' : 'אם יתפנה מקום תירשמי אוטומטית. כדאי לבדוק באזור האישי';
+const IF_SEAT = WA ? 'אם יתפנה מקום תירשמי אוטומטית ותקבלי הודעת וואטסאפ. כדאי לבדוק גם באזור האישי' : 'אם יתפנה מקום תירשמי אוטומטית. כדאי לבדוק באזור האישי';
 const WAIT_BTN = '<button type="button" class="btn is-wait" disabled>רגע…</button>';
 
 /** What a class offers this person right now: the button, a short state line, a dialog notice. */

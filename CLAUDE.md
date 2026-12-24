@@ -250,15 +250,14 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      `notify()` in `functions/index.js` queues each one in the same transaction as the action; nothing is sent about a class that
      already started, or when she leaves a waitlist herself.
    - **All 12 templates were approved on 2026-12-24.** A template is sent only if its name is in `WHATSAPP_TEMPLATES` (`functions/.env.yoga-d9bd8`; deploy
-     `sendNotification` and `answerWhatsApp` after a change). **On since 2026-12-24: the eight UTILITY ones.** Not yet confirmed on a real phone.
-     **Off, waiting for Gilad: the four Meta moved to MARKETING** (`welcome`, `booking_cancelled`, `waitlist_promoted`, `class_called_off`). Marketing costs more, is
-     never free, and Meta may silently not deliver it (per-person limit, error 131049; or she opted out), which is bad for a class called off or a seat that
-     opened. Way out: reword without anything inviting ("נשמח לראות אותך", "להרשמה לשיעור אחר") and send again as UTILITY. An approved text can be edited once
-     a day, 10 times in 30 days, and is reviewed again; whether its category can change that way isn't clear in Meta's docs, so a new name is the safe way. A deleted name is
-     blocked for 30 days. A category can also be appealed within 60 days in Meta's Business Support.
-     `VITE_WHATSAPP` stays off until `waitlist_promoted` (or its replacement) is on: that text promises a WhatsApp message when a seat opens.
+     `sendNotification` and `answerWhatsApp` after a change). **On since 2026-12-24: all but `welcome`.** Not yet confirmed on a real phone.
+     **Gilad's decision (2026-12-24): keep as MARKETING** the four Meta moved there (`welcome`, `booking_cancelled`, `waitlist_promoted`, `class_called_off`); don't
+     reword them. He was told that Meta limits marketing per person (error 131049) and may not deliver, so the site also says to check the personal area, and for a
+     class called off it is safest to tell the registered women directly too. `VITE_WHATSAPP=on` since then.
+     `welcome`: the spelling was corrected and sent for review on 2026-12-24, PENDING. **Once approved add it to `WHATSAPP_TEMPLATES`** and deploy `sendNotification`.
+     Editing: change the file, then `wa-templates.mjs edit <name>` (once a day, 10 times in 30 days; it is reviewed again). A deleted name is blocked for 30 days.
      Status, and submitting what is missing: `npx firebase functions:secrets:access D360_API_KEY@2 --project prod | node scripts/wa-templates.mjs [submit]`.
-     **Spelling (Gilad, 2026-12-23): לילינבלום**, two yods before the nun, everywhere. The approved `welcome` still has the old spelling: correct it before switching it on.
+     **Spelling (Gilad, 2026-12-23): לילינבלום**, two yods before the nun, everywhere.
      `class_booked` tells her to bring a water bottle, while Gilad's notes say there is nothing to bring: ask him.
      The business is still "Not Verified" at Meta (checked 2026-12-23).
      360dialog's own screen may show fewer templates than exist (2026-12-23: 4 of 12, only those Meta had recategorized); trust the script, which asks Meta.
