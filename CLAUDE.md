@@ -59,8 +59,8 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - **Gilad liked direction 2 on 2026-12-24** (`design/looks/2.html`: props illustration, peach wall, dark teal, butter yellow, Rubik, a colour
   per teacher). Next: carry the final choice over to the real customer site on this branch. Not on lili8yoga.com before Grow's review ends and he approves.
 
-- He then asked for two more in the same spirit but different colours: `/4` (Neve Tzedek street by the sea: sky blue, navy, bougainvillea pink) and
-  `/5` (three women practising: lilac, dark plum, coral, poster lettering). **Final choice between 2, 4 and 5 is open.**
+- He then asked for two more in the same spirit but different colours. The first pair (Neve Tzedek street, three women practising; in git history)
+  was "a bit much", so `/4` and `/5` are now quiet: misty blue with window, blankets and mat; dusty rose with one seated figure. **Final choice between 2, 4 and 5 is open.**
 - On 2026-12-24 Gilad dropped the diary app below ("עזוב את זה"): **the current site and its features stay**, only the look is being explored.
 - Three home pages with the same sample content: https://yoga-d9bd8--looks-4cqejikh.web.app (`/` = like the app screenshots he sent, `/2` = illustrated,
   colourful studio corner, `/3` = black on white, large serif type). Code: `design/looks/`, static, no build, no Firebase.
