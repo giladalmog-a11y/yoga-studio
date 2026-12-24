@@ -63,7 +63,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   was "a bit much", so `/4` and `/5` are now quiet: misty blue with window, blankets and mat; dusty rose with one seated figure. **Now narrowed to 2 and 5** (the link opens on 2;
   1, 3 and 4 still open by address). His decisions for the new design: spelling is **איינגאר**; the subtitle is only "סטודיו ליוגה"; the date strip,
   arrows, "היום" and the two filters work exactly as on the live site (`dates()` in `common.js` is a port of `customer.js`); delicate fonts
-  (Suez One and Bona Nova were rejected, the latter as "a Torah font"): 2 = Fredoka light, 5 = M PLUS Rounded 1c light, body text Assistant in both.
+  (Suez One and Bona Nova were rejected, the latter as "a Torah font"): 2 = Fredoka light, 5 = M PLUS Rounded 1c 400/500 (light was too thin), body text Assistant in both.
   In 5 the date panel is the dark plum.
   The live site still has the old subtitle and spelling (also `functions/assistant.js`): change them together with the new design, or when he asks.
 - On 2026-12-24 Gilad dropped the diary app below ("עזוב את זה"): **the current site and its features stay**, only the look is being explored.
