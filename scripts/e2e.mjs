@@ -288,6 +288,33 @@ console.log('Evening reminder');
   ok(is(['evening 20:30'], at(today, '20:30')) && is([3, 'evening 21:30'], at(today, '21:30')) && is([3, 'evening 16:00'], at(today, '16:00')) && is(['evening 03:00']), 'the evening reminder goes out at the chosen time');
 }
 
+console.log('Free class after N classes');
+{
+  const pd = addDays(today, 1), end = studioEpoch(pd, '12:00'), id = (i) => `pn${i}${run}`, bid = (i) => `${pd}_${id(i)}_${C.uid}`;
+  for (const i of [1, 2, 3, 4]) await db.doc(`classes/${id(i)}`).set({ day: dow(pd), time: `0${5 + i}:00`, dur: 60, name: `ניקוב ${i}`, teacher: 'נועה', cap: 5, active: true });
+  const st0 = (await db.doc('settings/studio').get()).data();
+  await db.doc('settings/studio').update({ loyaltyEvery: 3 });
+  await db.doc(`members/${C.uid}`).update({ credits: 4, creditsExpire: addDays(today, 2), unlimitedUntil: null, punches: 0 });
+  const go = (now) => countPunches(db, now), c = () => member(C.uid), cBook = (i) => call(C, 'book', { classId: id(i), date: pd });
+  await cBook(1); await cBook(2);
+  await go(studioEpoch(pd, '06:59'));
+  ok(!(await c()).punches, 'a class counts only once it is over');
+  await go(end); await go(end);
+  ok((await c()).punches === 2 && (await c()).credits === 2, 'each class counts once');
+  await call(admin, 'adminCancel', { bookingId: bid(2) });
+  ok((await c()).punches === 1 && (await c()).credits === 3, 'an entry given back takes the punch back');
+  await cBook(3); await cBook(2); await go(end);
+  const w = await c();
+  ok(w.punches === 0 && w.credits === 2 && w.creditsExpire === addDays(pd, 30) && w.freeAt === end, 'the third class gives a free one, good for 30 days', JSON.stringify(w));
+  const told = await waTo(phones.c, 'free_class');
+  ok(told?.[0] === 'גל' && told[1] === '3' && told[2].startsWith('עד ') && !(await waTo(phones.c, 'free_class', 2)), 'and she is told once on WhatsApp', JSON.stringify(told));
+  await db.doc(`members/${C.uid}`).update({ unlimitedUntil: addDays(today, 5) });
+  await cBook(4); await go(end);
+  ok((await c()).punches === 0, 'a class in a monthly plan is not counted');
+  ok(loyaltyEvery({ loyaltyEvery: 1 }) === 3 && loyaltyEvery({ loyaltyEvery: 500 }) === 99 && loyaltyEvery({}) === 10 && punch({ punches: 2, credits: 3, creditsExpire: '2020-01-01' }, 3, end).credits === 1, 'the number stays between 3 and 99, and expired entries do not come back');
+  await db.doc('settings/studio').set(st0);
+}
+
 console.log('WhatsApp templates');
 {
   await waTo(phones.a, 'purchase_received', 2);
@@ -406,31 +433,6 @@ console.log('Notification switches');
   await call(A, 'book', { classId: nid, date: nd });
   ok(tried(await last('class_booked', 2)), 'and it is sent again once switched on');
   await db.doc('settings/messages').delete();
-}
-
-console.log('Free class after N classes');
-{
-  const pd = addDays(today, 1), end = studioEpoch(pd, '12:00'), id = (i) => `pn${i}${run}`, bid = (i) => `${pd}_${id(i)}_${C.uid}`;
-  for (const i of [1, 2, 3, 4]) await db.doc(`classes/${id(i)}`).set({ day: dow(pd), time: `0${5 + i}:00`, dur: 60, name: `ניקוב ${i}`, teacher: 'נועה', cap: 5, active: true });
-  const st0 = (await db.doc('settings/studio').get()).data();
-  await db.doc('settings/studio').update({ loyaltyEvery: 3 });
-  await db.doc(`members/${C.uid}`).update({ credits: 4, creditsExpire: addDays(today, 2), unlimitedUntil: null, punches: 0 });
-  const go = (now) => countPunches(db, now), c = () => member(C.uid), cBook = (i) => call(C, 'book', { classId: id(i), date: pd });
-  await cBook(1); await cBook(2);
-  await go(studioEpoch(pd, '06:59'));
-  ok(!(await c()).punches, 'a class counts only once it is over');
-  await go(end); await go(end);
-  ok((await c()).punches === 2 && (await c()).credits === 2, 'each class counts once');
-  await call(admin, 'adminCancel', { bookingId: bid(2) });
-  ok((await c()).punches === 1 && (await c()).credits === 3, 'an entry given back takes the punch back');
-  await cBook(3); await cBook(2); await go(end);
-  const w = await c();
-  ok(w.punches === 0 && w.credits === 2 && w.creditsExpire === addDays(pd, 30) && w.freeAt === end, 'the third class gives a free one, good for 30 days', JSON.stringify(w));
-  await db.doc(`members/${C.uid}`).update({ unlimitedUntil: addDays(today, 5) });
-  await cBook(4); await go(end);
-  ok((await c()).punches === 0, 'a class in a monthly plan is not counted');
-  ok(loyaltyEvery({ loyaltyEvery: 1 }) === 3 && loyaltyEvery({ loyaltyEvery: 500 }) === 99 && loyaltyEvery({}) === 10 && punch({ punches: 2, credits: 3, creditsExpire: '2020-01-01' }, 3, end).credits === 1, 'the number stays between 3 and 99, and expired entries do not come back');
-  await db.doc('settings/studio').set(st0);
 }
 
 console.log('Firestore rules');

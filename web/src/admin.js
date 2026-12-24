@@ -314,7 +314,7 @@ $('botF').addEventListener('submit', (e) => {
 });
 /** The automatic WhatsApp messages, each with a switch: settings/messages {template: false}. Missing = on. sendNotification obeys it.
  *  A new template must be added here too. AT_META: sent only once Meta approves it (and WHATSAPP_TEMPLATES has it). */
-const AT_META = ['welcome', 'class_reminder_soon'];
+const AT_META = ['welcome', 'class_reminder_soon', 'free_class'];
 const NOTIFS = [
   ['ללקוחות', [
     ['welcome', 'ברוכה הבאה', 'אחרי ההרשמה הראשונה לאתר'],
@@ -325,6 +325,7 @@ const NOTIFS = [
     ['waitlist_promoted', 'התפנה מקום', 'כשנרשמה אוטומטית מרשימת ההמתנה', 'כשזה כבוי, היא תדע שנרשמה רק אם תבדוק באתר.'],
     ['class_called_off', 'השיעור בוטל', 'כשהסטודיו מבטל שיעור, לכל מי שרשומה', 'כשזה כבוי, צריך לעדכן את הרשומות בעצמכם.'],
     ['class_time_changed', 'השעה השתנתה', 'כשמשנים שעה של שיעור, לכל מי שרשומה', 'כשזה כבוי, צריך לעדכן את הרשומות בעצמכם.'],
+    ['free_class', 'שיעור חינם', 'כשמגיעים לסוף הבר, עד רבע שעה אחרי סוף השיעור'],
     ['purchase_received', 'אישור רכישה', 'אחרי תשלום באתר או מכירה בסטודיו'],
   ]],
   ['לשירה', [['customer_waiting', 'לקוחה מחכה לתשובה', 'כשהעוזרת לא יודעת לענות. נשלחת למספר שבהגדרות', 'כשזה כבוי, מי שמחכה לתשובה מופיעה רק בהגדרות, תחת "העוזרת בוואטסאפ".']]],

@@ -1,6 +1,7 @@
 // A free class after every N classes: a class paid with an entry is one punch, counted once it is over (as the policy says, not showing
 // up counts too). members.punches = punches towards the next free class; N = settings/studio.loyaltyEvery.
 import * as T from './time.js';
+import { message, dayOf } from './messages.js';
 
 const FREE_DAYS = 30; // a free class is good for at least this long
 /** N, always 3 to 99. */
@@ -31,7 +32,10 @@ export async function countPunches(db, now = Date.now()) {
         const b = (await tx.get(ref)).data(), memRef = db.doc(`members/${b.uid}`), mem = await tx.get(memRef);
         if (b.status !== 'booked' || b.punched || !mem.exists) return 0;
         tx.update(ref, { punched: true });
-        tx.update(memRef, punch(mem.data(), every, now));
+        const m = mem.data(), upd = punch(m, every, now);
+        tx.update(memRef, upd);
+        // She hears of the free class soon after the class that earned it.
+        if (upd.freeAt && m.phone) tx.set(db.collection('notifications').doc(), message('free_class', b.uid, m, [every, upd.creditsExpire ? `עד ${dayOf(upd.creditsExpire)}` : 'ללא הגבלת זמן'], { bookingId: ref.id }));
         return 1;
       });
     }

@@ -52,7 +52,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (122 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (123 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -127,11 +127,11 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 122 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 123 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
-`WHATSAPP_TEMPLATES=` all seventeen names, `D360_BASE_URL=http://127.0.0.1:5999`,
+`WHATSAPP_TEMPLATES=` all eighteen names, `D360_BASE_URL=http://127.0.0.1:5999`,
 `ANTHROPIC_BASE_URL=http://127.0.0.1:5999`, `BOT_DEBOUNCE_MS=1200`. `functions/.secret.local`: `D360_API_KEY=local-test`,
 `ANTHROPIC_API_KEY=local-claude`, `WA_WEBHOOK_TOKEN=local-hook`.
 
@@ -222,7 +222,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - **Free class after N classes (Gilad, 2026-12-24)**: progress bar in the personal area under the balance figures; N in the admin settings (`loyaltyEvery`, 3 to 99, his limits; default 10 was
   Claude's choice). `countClasses` (every 15 minutes) counts classes that ended: one punch per booking paid with an entry (trial and free ones too), no-shows included, monthly plan not included
   (Claude's reading of his "ניקובים"; he was told). At N the free entry joins the card by itself and the card is valid for at least 30 more days. An entry given back after the class takes the punch back.
-  Counting started on 2026-12-24, no history. Admins can correct the count in the member's edit dialog (up to N-1; a free class is given by adding an entry). No WhatsApp message about it (would need a template).
+  Counting started on 2026-12-24, no history. Admins can correct the count in the member's edit dialog (up to N-1; a free class is given by adding an entry). WhatsApp message `free_class` (Gilad asked, 2026-12-24), queued by `countPunches` with the grant, so up to 15 minutes after the class ends.
+  **Submitted on 2026-12-24; once approved** add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `admin.js`, deploy functions and hosting.
 - Payments: Grow API plan with the in-site Growin Wallet SDK (best customer experience over cost).
 - Rooms ("אולם"), add-to-calendar and the "השיעורים הבאים" filler were removed at Gilad's request. Don't bring them back unasked.
 - Cancelling a **one-time** class: nobody registered → it leaves the timetable (`active: false`); someone registered → it

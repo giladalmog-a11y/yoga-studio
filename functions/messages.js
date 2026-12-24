@@ -31,6 +31,7 @@ const SENT = {
   class_time_changed: ([c, w]) => `השתנתה השעה של שיעור שנרשמה אליו. המועד החדש: ${c}, ${w}`,
   class_reminder: ([c, w]) => `תזכורת לשיעור ${c}, ${w}`,
   class_reminder_soon: ([c, w]) => `תזכורת לשיעור ${c}, ${w}`,
+  free_class: ([n, until]) => `השלימה ${n} שיעורים וקיבלה שיעור חינם שנוסף לכרטיסייה. תוקף הכרטיסייה: ${until}`,
   purchase_received: ([p, sum, until]) => `אישור רכישה: ${p}, ${sum} ₪, בתוקף עד ${until}`,
 };
 /** What a sent notification told the customer, in short and without her name, for the assistant. '' if it isn't a customer's message. */
