@@ -54,7 +54,10 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
-## Design directions (branch `redesign`, waiting for Gilad to choose)
+## Design directions (branch `redesign`, Gilad chose 2)
+
+- **Gilad chose direction 2 on 2026-12-24** (`design/looks/2.html`: props illustration, peach wall, dark teal, butter yellow, Rubik, a colour
+  per teacher). Next: carry it over to the real customer site on this branch. Not on lili8yoga.com before Grow's review ends and he approves.
 
 - On 2026-12-24 Gilad dropped the diary app below ("עזוב את זה"): **the current site and its features stay**, only the look is being explored.
 - Three home pages with the same sample content: https://yoga-d9bd8--looks-4cqejikh.web.app (`/` = like the app screenshots he sent, `/2` = illustrated,
