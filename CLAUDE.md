@@ -54,16 +54,15 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
-## New design of the customer site (branch `redesign`, not live yet)
+## Design of the customer site (live since 2026-12-24)
 
-- **Gilad chose direction 5 on 2026-12-24** and asked to put it on the real site without losing any function. Done on this branch: `web/index.html`,
-  a clean rewrite of `web/src/site.css` (no more override layers), `web/terms.html`. `customer.js` changed only in "עד" before the end time, and in keeping
-  the shown dates when the width changes (turning a phone used to jump to other dates; the live site still has that bug). The admin site is unchanged.
-- Preview (30 days per deploy): https://yoga-d9bd8--redesign-puh68s5v.web.app . It shows the real timetable. **Signing in doesn't work there**, since the address isn't an authorized
-  domain in Firebase Auth; test signed-in screens with the emulators.
-  Publish: `npx vite build --mode production`, then `npx firebase hosting:channel:deploy redesign --project prod --expires 30d --no-authorized-domains`.
-- **To go live** (only after Grow's review ends and Gilad approves): merge to `main`, deploy hosting, and `answerWhatsApp` (the spelling איינגאר in
-  `functions/assistant.js`). Then rewrite the older design notes under Decisions. The browser icon is still the green leaf.
+- **Gilad chose direction 5** and had it put on lili8yoga.com on 2026-12-24, on his explicit request, before Grow's site review ended. Dusty rose wall
+  with a seated figure, plum buttons, the dates in a dark panel; M PLUS Rounded 1c for headings, Assistant for text. `web/src/site.css` was rewritten
+  (no override layers; its variables are at the top) and also serves `/terms`. The admin site keeps its own look. The browser icon is still the green leaf.
+- Undo: tag `before-redesign` is the last version with the old look (build it and deploy hosting), or roll back in Firebase Hosting's release history.
+- Previews: `npx vite build --mode production`, then `npx firebase hosting:channel:deploy <name> --project prod --expires 30d --no-authorized-domains`.
+  **Signing in can't work on a preview address**: it isn't an authorized domain in Firebase Auth. On 2026-12-24 Gilad reported
+  `invalid-recaptcha-token` at sign-in while a preview was his latest link; which address he used wasn't confirmed.
 
 ## Design directions explored (`design/looks/`)
 
@@ -76,13 +75,12 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   arrows, "היום" and the two filters work exactly as on the live site (`dates()` in `common.js` is a port of `customer.js`); delicate fonts
   (Suez One and Bona Nova were rejected, the latter as "a Torah font"): 2 = Fredoka light, 5 = M PLUS Rounded 1c 400/500 (light was too thin), body text Assistant in both.
   In 5 the date panel is the dark plum.
-  The live site still has the old subtitle and spelling (also `functions/assistant.js`): change them together with the new design, or when he asks.
 - On 2026-12-24 Gilad dropped the diary app below ("עזוב את זה"): **the current site and its features stay**, only the look is being explored.
 - Three home pages with the same sample content: https://yoga-d9bd8--looks-4cqejikh.web.app (`/` = like the app screenshots he sent, `/2` = illustrated,
   colourful studio corner, `/3` = black on white, large serif type). Code: `design/looks/`, static, no build, no Firebase.
 - Publish: `npx firebase hosting:channel:deploy looks --config firebase.looks.json --project prod --expires 30d --no-authorized-domains`.
 
-## Dropped: diary app preview (branch `redesign`)
+## Dropped: diary app preview (`design/`)
 
 - Gilad asked on 2026-12-24 for a new look based on a yoga-diary app Shira uses, plus practice tracking and preferences. Take the design
   language only: not that app's logo, drawings or texts.
@@ -213,15 +211,14 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - Cancelling a **one-time** class: nobody registered → it leaves the timetable (`active: false`); someone registered → it
   stays, marked "בוטל", and entries are refunded. Members get no message when a class is cancelled, so the mark matters.
 - The top banner (photo, slogan, "לשיעור הבא שלך", address link) was removed on 2026-12-22 at Gilad's request; the page opens with the
-  timetable. Larger text and filled buttons: the last block of `site.css` has the final word on sizes. Headings and prices use
-  Heebo like the rest of the site, in the admin site too; the serif is only in the studio's name.
+  timetable. The admin site
+  uses Heebo for headings and prices; the serif there is only in the studio's name.
 - Class cards on phones are compact (three lines, about 105px; four when a status or style doesn't fit after the name), without smaller
   fonts. **The button stands alone at the side, centred, nothing above or below it** (Gilad, 2026-12-22). The style comes after the name
-  and is hidden when the name already contains it (`.in-name`); a status (`.phone-state`) takes its place. Last block of `site.css`;
-  desktop is unchanged. Check at 360px too.
+  and is hidden when the name already contains it (`.in-name`); a status (`.phone-state`) takes its place. Check at 360px too.
 - The day strip scrolls sideways (Gilad, 2026-12-23): all open weeks in one row, seven days showing. The date label and arrows follow what
   is in view; scrolling alone doesn't change the chosen day. `renderWeek` rewrites the strip only when it changed, or a live update cuts a swipe.
-- Header subtitle: "סטודיו ליוגה בהשראת איינגר" on the live site; only "סטודיו ליוגה" in the new design.
+- Header subtitle: only "סטודיו ליוגה". The spelling is **איינגאר** everywhere.
 
 ## Open items (update as they change)
 
