@@ -54,7 +54,14 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
-## Redesign preview (branch `redesign`, waiting for Gilad's approval)
+## Design directions (branch `redesign`, waiting for Gilad to choose)
+
+- On 2026-12-24 Gilad dropped the diary app below ("עזוב את זה"): **the current site and its features stay**, only the look is being explored.
+- Three home pages with the same sample content: https://yoga-d9bd8--looks-4cqejikh.web.app (`/` = like the app screenshots he sent, `/2` = illustrated,
+  colourful studio corner, `/3` = black on white, large serif type). Code: `design/looks/`, static, no build, no Firebase.
+- Publish: `npx firebase hosting:channel:deploy looks --config firebase.looks.json --project prod --expires 30d --no-authorized-domains`.
+
+## Dropped: diary app preview (branch `redesign`)
 
 - Gilad asked on 2026-12-24 for a new look based on a yoga-diary app Shira uses, plus practice tracking and preferences. Take the design
   language only: not that app's logo, drawings or texts.
