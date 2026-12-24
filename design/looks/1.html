@@ -54,6 +54,6 @@ X.start(() => {
     <h2>לפני שמגיעים</h2><div class="card">${X.BEFORE.map((t, i) => `<p class="tip">${ic(i ? I.leaf : I.clock)}<span>${t}</span></p>`).join('')}</div></section></div>
   <section id="prices"><h2>מחירון</h2><div class="two four">${X.PRICES.map((p, i) => `<div class="card${i === 2 ? ' hot' : ''}"><h3>${p.name}</h3><strong>₪${p.price}</strong><p>${p.what}<br>בתוקף ${p.days} יום${p.each ? `<br>₪${p.each} לשיעור` : ''}</p><button type="button" class="pill" data-say="בהדגמה אין תשלום.">לרכישה</button></div>`).join('')}</div><p style="margin:12px 6px">${X.POLICY}</p></section>
   <section id="studio"><h2>פעם ראשונה ביוגה?</h2><div class="card"><p class="tip"><span>${X.FIRST}</span></p></div></section>
-  <footer>לילינבלום 8 · סטודיו ליוגה בהשראת איינגר<br><a href="tel:+972502405854"><bdi dir="ltr">050-2405854</bdi></a><a href="https://lili8yoga.com/terms">תקנון ופרטיות</a></footer>`;
+  <footer>לילינבלום 8 · סטודיו ליוגה<br><a href="tel:+972502405854"><bdi dir="ltr">050-2405854</bdi></a><a href="https://lili8yoga.com/terms">תקנון ופרטיות</a></footer>`;
 }, 1);
 </script></body></html>

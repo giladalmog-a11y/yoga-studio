@@ -60,7 +60,11 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   per teacher). Next: carry the final choice over to the real customer site on this branch. Not on lili8yoga.com before Grow's review ends and he approves.
 
 - He then asked for two more in the same spirit but different colours. The first pair (Neve Tzedek street, three women practising; in git history)
-  was "a bit much", so `/4` and `/5` are now quiet: misty blue with window, blankets and mat; dusty rose with one seated figure. **Final choice between 2, 4 and 5 is open.**
+  was "a bit much", so `/4` and `/5` are now quiet: misty blue with window, blankets and mat; dusty rose with one seated figure. **Now narrowed to 2 and 5** (the link opens on 2;
+  1, 3 and 4 still open by address). His decisions for the new design: spelling is **איינגאר**; the subtitle is only "סטודיו ליוגה"; the date strip,
+  arrows, "היום" and the two filters work exactly as on the live site (`dates()` in `common.js` is a port of `customer.js`); more characterful fonts:
+  2 = Suez One + Alef, 5 = Bona Nova + Alef, digits from Rubik/Assistant subsets because those faces have old-style digits.
+  The live site still has the old subtitle and spelling (also `functions/assistant.js`): change them together with the new design, or when he asks.
 - On 2026-12-24 Gilad dropped the diary app below ("עזוב את זה"): **the current site and its features stay**, only the look is being explored.
 - Three home pages with the same sample content: https://yoga-d9bd8--looks-4cqejikh.web.app (`/` = like the app screenshots he sent, `/2` = illustrated,
   colourful studio corner, `/3` = black on white, large serif type). Code: `design/looks/`, static, no build, no Firebase.
