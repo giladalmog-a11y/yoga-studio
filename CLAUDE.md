@@ -241,31 +241,27 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      gets a copy of what was sent. The assistant then goes on with the customer.
      **What the customer hears (Gilad, 2026-12-23)**: that the assistant is going to check with Shira and will come back to her, and that it can take a while
      because Shira is not always near her phone; then "בדקתי עם שירה: …". If Shira answers from the Business app she has taken over, and the assistant is quiet. Only those numbers can do this. More than 24 hours after the customer's
-     last message it goes out as the template `answer_from_shira` (`_en` when the answer is in English; submitted 2026-12-23, PENDING; add both to
-     `WHATSAPP_TEMPLATES` once approved and deploy `answerWhatsApp`); until then Shira is told to answer from the Business app. Not yet confirmed on real phones.
-     The alert is free text if she wrote to the studio's number in the last day; otherwise the template `customer_waiting`, submitted to Meta 2026-12-23,
-     PENDING. **Until it is approved and added to `WHATSAPP_TEMPLATES` (then deploy `sendNotification`) it isn't sent**, only listed in the admin site.
+     last message it goes out as the template `answer_from_shira` (`_en` when the answer is in English; both on since 2026-12-24). Not yet confirmed on real phones.
+     The alert is free text if she wrote to the studio's number in the last day; otherwise the template `customer_waiting` (on since 2026-12-24).
      The Business app is on Gilad's phone; Shira needs it as a linked device only to see whole chats or answer directly.
    - Nine templates for customers, texts in `docs/whatsapp-templates.json` (Hebrew, UTILITY): `welcome`, `class_booked`, `booking_cancelled`,
      `waitlist_joined`, `waitlist_promoted`, `class_called_off` (by the studio), `class_time_changed`, `purchase_received` (site or desk), `class_reminder`
      (`eveningReminders`, daily at 19:00 for tomorrow's classes; skips anyone registered in the last 3 hours).
      `notify()` in `functions/index.js` queues each one in the same transaction as the action; nothing is sent about a class that
      already started, or when she leaves a waitlist herself.
-   - **No template is live.** Each template is sent only if its name is in `WHATSAPP_TEMPLATES` (`functions/.env.yoga-d9bd8`, empty now).
-     `welcome` was submitted to Meta on 2026-12-22 as UTILITY; the same evening **Meta moved it to MARKETING**, still PENDING. The other eight were submitted the same evening
-     with Gilad's approval (PENDING, UTILITY).
+   - **All 12 templates were approved on 2026-12-24.** A template is sent only if its name is in `WHATSAPP_TEMPLATES` (`functions/.env.yoga-d9bd8`; deploy
+     `sendNotification` and `answerWhatsApp` after a change). **On since 2026-12-24: the eight UTILITY ones.** Not yet confirmed on a real phone.
+     **Off, waiting for Gilad: the four Meta moved to MARKETING** (`welcome`, `booking_cancelled`, `waitlist_promoted`, `class_called_off`). Marketing costs more, is
+     never free, and Meta may silently not deliver it (per-person limit, error 131049; or she opted out), which is bad for a class called off or a seat that
+     opened. Way out: reword without anything inviting ("נשמח לראות אותך", "להרשמה לשיעור אחר") and send again as UTILITY. An approved text can be edited once
+     a day, 10 times in 30 days, and is reviewed again; whether its category can change that way isn't clear in Meta's docs, so a new name is the safe way. A deleted name is
+     blocked for 30 days. A category can also be appealed within 60 days in Meta's Business Support.
+     `VITE_WHATSAPP` stays off until `waitlist_promoted` (or its replacement) is on: that text promises a WhatsApp message when a seat opens.
      Status, and submitting what is missing: `npx firebase functions:secrets:access D360_API_KEY@2 --project prod | node scripts/wa-templates.mjs [submit]`.
-     Likely holding up the approvals (2026-12-23): the Hub shows the WhatsApp Business Account as "Pending", the business isn't verified, and the display name isn't
-     approved. 360dialog's docs: the first step for a stuck account is Meta business verification (up to 14 business days; Gilad does it), and ask their support
-     if a template waits over 48 hours or the account over 7 days.
-     **Spelling (Gilad, 2026-12-23): לילינבלום**, two yods before the nun, everywhere. The `welcome` template still has the old spelling at Meta: a pending text can't be
-     edited, so correct it there and in the file once Meta answers, before switching it on.
+     **Spelling (Gilad, 2026-12-23): לילינבלום**, two yods before the nun, everywhere. The approved `welcome` still has the old spelling: correct it before switching it on.
+     `class_booked` tells her to bring a water bottle, while Gilad's notes say there is nothing to bring: ask him.
+     The business is still "Not Verified" at Meta (checked 2026-12-23).
      360dialog's own screen may show fewer templates than exist (2026-12-23: 4 of 12, only those Meta had recategorized); trust the script, which asks Meta.
-     An approved text can't just be edited in the file: Meta has to approve the change. If Meta moves one to MARKETING, tell
-     Gilad before switching it on (it costs more).
-     **To go live:** add the approved names to `WHATSAPP_TEMPLATES` → deploy hosting and all functions → test with a real sign-up.
-     Also set `VITE_WHATSAPP=on` in `.env.production`: until then the site says "check your personal area" instead of promising a
-     WhatsApp message.
    - Suggested to Gilad, not built: "your card is about to expire".
    - API facts (docs.360dialog.com): `https://waba-v2.360dialog.io`, header `D360-API-KEY`. The key is the secret `D360_API_KEY`
      (version 2; version 1 is junk; it ends with a newline, so trim it); a new key in the Hub revokes it. The webhook must answer 200 within 5 seconds.
