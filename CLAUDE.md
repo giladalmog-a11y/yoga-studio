@@ -50,7 +50,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (98 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (99 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -236,6 +236,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      confirmed from his phone that it answers. **Tone (Gilad, 2026-12-23): matter-of-fact, no humor.** A freer, joking version
      was live for a short while; he disliked it and asked for the earlier rules back (the freer ones are in git, 'speaks more freely'). General yoga questions (food
      before class, styles, poses) it answers itself, at his request; facts about the studio come only from its data. Shira's replies from the app do arrive (`smb_message_echoes`, seen 2026-12-22/23) and set the pause. If a fresh key is stored, redeploy `answerWhatsApp`.
+     **It also gets the automatic messages she was sent in the last 3 days** (`summary()` in `messages.js`, without her name; since 2026-12-24). Before that it
+     answered "תודה" after a booking confirmation with "news" about the same class. A thank you gets one short sentence, and it doesn't correct earlier
+     answers on its own when the timetable changed, only when asked or when she is about to come at the old time.
    - **Shira in the loop (Gilad, 2026-12-23)**: when the assistant hands a chat over, `passToShira` alerts the numbers in `bot/config.alerts` (Shira's private
      one; editable in the admin site), once per wait and again after 2 hours. **She can answer by replying to the alert**: `relay()` finds the customer by the
      quoted message (or the only one waiting; with several it asks her to quote), Claude words her answer without adding facts, it is sent, and she

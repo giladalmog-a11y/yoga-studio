@@ -11,6 +11,20 @@ export const message = (template, uid, m, params, extra = {}) => ({
   ...extra, createdAt: Date.now(), status: 'pending',
 });
 
+const SENT = {
+  welcome: () => 'ברוכה הבאה, החשבון באתר נפתח',
+  class_booked: ([c, w]) => `אישור הרשמה לשיעור ${c}, ${w}`,
+  booking_cancelled: ([c, w, e]) => `ההרשמה לשיעור ${c}, ${w} בוטלה. הכניסה: ${e}`,
+  waitlist_joined: ([c, w]) => `כניסה לרשימת ההמתנה לשיעור ${c}, ${w}`,
+  waitlist_promoted: ([c, w]) => `התפנה מקום, ונרשמה מרשימת ההמתנה לשיעור ${c}, ${w}`,
+  class_called_off: ([c, w]) => `הסטודיו ביטל את השיעור ${c}, ${w}`,
+  class_time_changed: ([c, w]) => `השתנתה השעה של שיעור שנרשמה אליו. המועד החדש: ${c}, ${w}`,
+  class_reminder: ([c, w]) => `תזכורת לשיעור ${c}, ${w}`,
+  purchase_received: ([p, sum, until]) => `אישור רכישה: ${p}, ${sum} ₪, בתוקף עד ${until}`,
+};
+/** What a sent notification told the customer, in short and without her name, for the assistant. '' if it isn't a customer's message. */
+export const summary = (n) => (n.uid && SENT[n.template]?.((n.params || []).slice(1))) || '';
+
 /** Queues a reminder for everyone booked for tomorrow. Someone who registered in the last 3 hours just got a
  *  confirmation, so she is skipped. One doc per booking, so running twice sends once. Returns how many were queued. */
 export async function queueReminders(db, now = Date.now()) {

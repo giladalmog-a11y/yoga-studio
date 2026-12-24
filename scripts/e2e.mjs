@@ -291,6 +291,7 @@ console.log('WhatsApp assistant');
   ok(claude.length === 1 && waText.length === 1 && waText[0].to === phones.a.slice(1) && waText[0].text.body === claudeSays.reply, 'two messages in a row (one delivered twice) get one answer', JSON.stringify([claude.length, waText]));
   ok(c0?.key === 'Bearer local-claude' && c0.model === 'claude-opus-5-6' && !c0.tools, 'asks Claude, with no tools it could act with');
   ok(sys.includes(`נשארו לה ${left} כניסות`) && sys.includes('חניה: ברחוב') && /₪/.test(sys) && /מקומות פנויים/.test(sys), 'knows her balance, the notes, prices and free places', sys.slice(-500));
+  ok(/הודעות אוטומטיות שנשלחו אליה[^]*אישור (הרשמה|רכישה)/.test(sys), 'knows which automatic messages she got', sys.slice(-300));
   ok(!sys.includes('בת בית') && !sys.includes('אביב אלף') && !JSON.stringify(c0).includes('038217618') && JSON.stringify(c0.messages).includes('ויש מקום מחר'), 'no names and no ID number are sent to Claude');
 
   claudeSays = { reply: 'שירה תחזור אלייך.', needs_shira: true };

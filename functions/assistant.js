@@ -8,6 +8,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import * as T from './time.js';
 import { toE164, toLocal } from './phone.js';
+import { summary } from './messages.js';
 import { sendText, sendTemplate, isOn } from './whatsapp.js';
 
 const MODEL = 'claude-opus-5-6';
@@ -71,6 +72,9 @@ const RULES = `את העוזרת האוטומטית של הסטודיו "ליל�
 - אם שואלים לאילו שיעורים היא רשומה: רואים את זה באתר, ב"האזור שלי".
 - לא נותנים עצה רפואית. פציעה, כאב, היריון, אחרי לידה או מצב רפואי: ממליצים להתייעץ עם רופאה, ובודקים עם שירה.
 - מה שכבר נמסר בשיחה הזו בשם שירה הוא מידע שאפשר להסתמך עליו.
+- אם היא רק מודה, מאשרת או נפרדת: משפט קצר אחד, ובלי להוסיף מידע, עדכון, תיקון או הצעה שלא ביקשה.
+- מערכת השעות משתנה כל הזמן, ומה שכתבת קודם בשיחה היה נכון לשעתו. אם המידע למטה שונה, זו לא טעות: לא מתנצלים ולא מתקנים מיוזמתך, גם לא בסוף תשובה על משהו אחר. מי שרשומה לשיעור מקבלת הודעה אוטומטית על כל שינוי בו. עונים לפי המידע העדכני רק כששואלים על זה, או כשהיא כותבת שתגיע לשיעור שהשתנה או כבר לא קיים.
+- "הודעות אוטומטיות" שמופיעות למטה נשלחו אליה מהסטודיו באותה שיחת וואטסאפ, והיא רואה אותן. ייתכן שהיא מגיבה להן ולא לך. לא חוזרים על מה שכתוב בהן כאילו הוא חדש.
 - לא מבקשים תעודת זהות, פרטי אשראי, סיסמאות או קודים.
 - לא מוסרים מידע על לקוחות אחרות. היתרה שכתובה למטה שייכת למי שכותבת, ואותה מותר לומר לה אם שאלה.
 - שאלות שלא קשורות לסטודיו או ליוגה: אומרים בנימוס שאפשר לעזור רק בענייני הסטודיו.
@@ -121,10 +125,13 @@ export async function knowledge(db, auth, phone, { info = '', first = false, now
       valid ? `נשארו לה ${m.credits} כניסות${m.creditsExpire ? `, בתוקף עד ${dmy(m.creditsExpire)}` : ''}.`
         : (m.credits || 0) > 0 ? `היו לה ${m.credits} כניסות, אבל התוקף שלהן נגמר ב-${dmy(m.creditsExpire)}.` : 'אין לה כניסות בכרטיסייה.'].join(' ');
   }
-  const clock = new Intl.DateTimeFormat('en-GB', { timeZone: T.TZ, hour: '2-digit', minute: '2-digit' }).format(now);
+  const clockOf = (t) => new Intl.DateTimeFormat('en-GB', { timeZone: T.TZ, hour: '2-digit', minute: '2-digit' }).format(t), clock = clockOf(now);
+  // The studio's automatic messages are in her WhatsApp chat too, but not among the stored chat messages.
+  const auto = (await db.collection('notifications').where('phone', '==', phone).where('createdAt', '>', now - 3 * DAY).orderBy('createdAt', 'desc').limit(8).get()).docs
+    .map((d) => d.data()).filter((n) => n.status === 'sent' && summary(n)).reverse().map((n) => `- ${dm(T.studioToday(n.createdAt))} ${clockOf(n.createdAt)}: ${summary(n)}`);
   return [
     `${RULES}\n\n${POLICY.replace('{H}', s.cancelHours)}\n\nכתובת הסטודיו: ${s.address || 'לא ידועה'}\n\nמחירון:\n${prices.join('\n') || '- עוד לא פורסם'}${s.trialCredits > 0 ? `\nמי שנרשמת לאתר בפעם הראשונה מקבלת ${s.trialCredits === 1 ? 'שיעור ניסיון אחד' : `${s.trialCredits} שיעורי ניסיון`} במתנה.` : ''}${descs.length ? `\n\nעל השיעורים:\n${descs.join('\n')}` : ''}\n\nמידע שהסטודיו כתב:\n${info.trim() || '(עוד לא נכתב)'}`,
-    `עכשיו: יום ${DAYS_HE[T.dayOfWeek(today)]} ${dmy(today)}, ${clock}.${first ? ' זו תחילת שיחה.' : ''}\n\nהשיעורים הקרובים (ההרשמה פתוחה ${s.bookDays} ימים קדימה):\n${lines.join('\n') || '- אין שיעורים בתקופה הזו'}\n\nמי שכותבת: ${me}`,
+    `עכשיו: יום ${DAYS_HE[T.dayOfWeek(today)]} ${dmy(today)}, ${clock}.${first ? ' זו תחילת שיחה.' : ''}\n\nהשיעורים הקרובים (ההרשמה פתוחה ${s.bookDays} ימים קדימה):\n${lines.join('\n') || '- אין שיעורים בתקופה הזו'}\n\nמי שכותבת: ${me}${auto.length ? `\n\nהודעות אוטומטיות שנשלחו אליה בימים האחרונים:\n${auto.join('\n')}` : ''}`,
   ];
 }
 
