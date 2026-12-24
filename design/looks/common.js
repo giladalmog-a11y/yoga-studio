@@ -47,7 +47,7 @@ S.booked.add(key(firstFree.d, firstFree.c));
 let toastT;
 export function toast(t) { const el = document.getElementById('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('on'), 3200); }
 export function start(render, n) {
-  document.body.insertAdjacentHTML('afterbegin', `<nav class="pick" aria-label="כיווני עיצוב"><span>כיוון</span>${[1, 2, 3].map((i) => `<a href="${i === 1 ? '/' : `/${i}`}"${i === n ? ' aria-current="page"' : ''}>${i}</a>`).join('')}</nav>`);
+  document.body.insertAdjacentHTML('afterbegin', `<nav class="pick" aria-label="כיווני עיצוב"><span>כיוון</span>${[1, 2, 3, 4, 5].map((i) => `<a href="${i === 1 ? '/' : `/${i}`}"${i === n ? ' aria-current="page"' : ''}>${i}</a>`).join('')}</nav>`);
   document.body.insertAdjacentHTML('beforeend', '<div id="toast" role="status"></div>');
   const draw = () => {
     const strip = document.querySelector('[data-keep]')?.scrollLeft, a = document.activeElement, k = a && JSON.stringify(a.dataset);
