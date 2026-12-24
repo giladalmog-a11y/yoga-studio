@@ -317,7 +317,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      must be added to `NOTIFS`. **When `welcome` is approved, also remove it from `AT_META` there** and deploy hosting. The assistant's answers have only its own switch.
    - **Reminder times (Gilad, 2026-12-24)**: up to four, chosen in the same tab; `reminderTimes()` in `messages.js` works them out. Nothing goes out between 22:00 and 7:00:
      it moves to 21:00 the evening before, or is dropped if another reminder is due that evening (Claude's choice, Gilad was told). The approved `class_reminder` says "מחר", so a
-     reminder on any other day uses the template **`class_reminder_soon`: not submitted to Meta yet, waiting for Gilad's OK**. Until it is approved such reminders are skipped, and
+     reminder on any other day uses the template **`class_reminder_soon`: submitted on 2026-12-24 with Gilad's OK, PENDING (UTILITY)**. Until it is approved such reminders are skipped, and
      the tab says so. Once approved: add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `admin.js`, deploy functions and hosting.
    - Suggested to Gilad, not built: "your card is about to expire".
    - **360dialog refuses messages sent in the same moment** (429 "Too many requests for one number", 2026-12-24; not in their docs, the cause is inferred: the
