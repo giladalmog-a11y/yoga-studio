@@ -352,9 +352,28 @@ console.log('WhatsApp assistant');
   wa.close();
 }
 
+console.log('Notification switches');
+{
+  const nd = addDays(today, 2), nid = 'sw' + run, bid = `${nd}_${nid}_${A.uid}`;
+  await db.doc(`classes/${nid}`).set({ day: dow(nd), time: '18:00', dur: 60, name: 'מתג', teacher: 'נועה', cap: 5, active: true });
+  await db.doc(`members/${A.uid}`).update({ credits: 5, creditsExpire: null });
+  const last = async (type, n = 1) => { for (let i = 0; i < 40; i++) { const l = (await db.collection('notifications').where('bookingId', '==', bid).get()).docs.map((d) => d.data()).filter((x) => x.type === type && x.status !== 'pending'); if (l.length >= n) return l.sort((x, y) => y.createdAt - x.createdAt)[0].status; await new Promise((r) => setTimeout(r, 250)); } return 'none'; };
+  await db.doc('settings/messages').set({ class_booked: false });
+  await call(A, 'book', { classId: nid, date: nd });
+  ok(await last('class_booked') === 'off', 'a message that is switched off is not sent');
+  await call(A, 'cancel', { bookingId: bid });
+  const tried = (x) => ['sent', 'failed'].includes(x); // the stand-in for 360dialog is closed by now
+  ok(tried(await last('booking_cancelled')), 'the others still are');
+  await db.doc('settings/messages').set({ class_booked: true });
+  await call(A, 'book', { classId: nid, date: nd });
+  ok(tried(await last('class_booked', 2)), 'and it is sent again once switched on');
+  await db.doc('settings/messages').delete();
+}
+
 console.log('Firestore rules');
 const rest = (user, method, path, body) => fetch(`${FS}/${path}`, { method, headers: { authorization: `Bearer ${user.token}`, 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
 ok((await rest(A, 'PATCH', `classes/hack${run}`, { fields: { name: { stringValue: 'x' } } })).status === 403, 'member cannot write the timetable');
+ok((await rest(A, 'PATCH', 'settings/messages', { fields: { class_booked: { booleanValue: false } } })).status === 403, 'member cannot switch messages off');
 ok((await rest(A, 'GET', `members/${B.uid}`)).status === 403, "member cannot read another member's balance");
 ok((await rest(A, 'GET', `chats/${phones.a}`)).status === 403 && (await rest(A, 'GET', 'bot/config')).status === 403 && (await rest(admin, 'GET', `chats/${phones.a}`)).status === 200, 'WhatsApp chats are readable by admins only');
 ok((await rest(A, 'GET', `members/${A.uid}`)).status === 200, 'member can read own balance');

@@ -15,6 +15,7 @@ export default defineConfig(({ command }) => ({
     },
   },
   server: {
+    fs: { allow: ['..'] }, // docs/whatsapp-templates.json, shown in the admin settings
     port: 5173,
     strictPort: true,
     proxy: {

@@ -195,6 +195,9 @@ export const eveningReminders = onSchedule({ schedule: '0 19 * * *', timeZone: T
 export const sendNotification = onDocumentCreated({ document: 'notifications/{id}', secrets: [D360_API_KEY], timeoutSeconds: 180 }, async (event) => {
   const n = event.data?.data();
   if (!n || n.status !== 'pending') return;
+  // The switches in the admin settings ("נוטיפיקציות"). Only an explicit false is off; if they can't be read, the message goes out.
+  const on = (await db.doc('settings/messages').get().catch(() => null))?.data() || {};
+  if (on[n.type] === false) { await event.data.ref.update({ status: 'off' }); return; }
   const r = n.whatsappText ? await sendText(n.phone, n.whatsappText, D360_API_KEY.value()) : n.template ? await sendTemplate(n.phone, n.template, n.params || [], D360_API_KEY.value()) : await sendSms(n.phone, n.text);
   await event.data.ref.update(r.ok ? { status: 'sent', sentAt: Date.now(), providerId: r.id || null }
     : r.skipped ? { status: 'skipped' } : { status: 'failed', error: r.error || 'unknown' });

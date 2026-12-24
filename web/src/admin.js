@@ -3,6 +3,7 @@ import { collection, doc, getDocFromServer, getDocsFromServer, disableNetwork, e
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { phoneField, bindPhone, readPhone, formatPhone as toLocal } from './phone.js';
+import TEMPLATES from '../../docs/whatsapp-templates.json';
 import { $, esc, DAYS, today, addDays, dow, fmt, fmtFull, endT, rng, money, studioEpoch, dateOfTs, timeOfTs, toast, openDialog, closeDialog, busy } from './util.js';
 
 const A = {
@@ -49,6 +50,7 @@ onAuthStateChanged(auth, async (user) => {
   subs.push(onSnapshot(doc(db, 'settings/studio'), { includeMetadataChanges: true }, (s) => {
     if (!s.exists() && s.metadata.fromCache) return; // a weak connection, not "no settings"
     A.settings = { ...A.settings, ...(s.data() || {}) }; brand(); renderSettings(); renderAll(); }));
+  subs.push(onSnapshot(doc(db, 'settings/messages'), { includeMetadataChanges: true }, (s) => { if (s.exists() || !s.metadata.fromCache) renderNotifs(s.data() || {}); }, (e) => console.error('messages', e)));
   if (!(import.meta.env.DEV && localStorage.__stallTest)) subs.push(onSnapshot(collection(db, 'classes'), (q) => { A.classes = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); markLoaded(); renderAll(); }, (e) => console.error('classes', e)));
   subs.push(onSnapshot(collection(db, 'members'), (q) => { A.members = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); }));
   subs.push(onSnapshot(collection(db, 'admins'), (q) => { A.admins = q.docs.map((d) => ({ phone: d.id, ...d.data() })); renderAdmins(); }, (e) => console.error('admins', e)));
@@ -310,6 +312,39 @@ $('botF').addEventListener('submit', (e) => {
     toast('נשמר');
   }, $('botMsg')).catch(() => {});
 });
+/** The automatic WhatsApp messages, each with a switch: settings/messages {template: false}. Missing = on. sendNotification obeys it.
+ *  A new template must be added here too. AT_META: sent only once Meta approves it (and WHATSAPP_TEMPLATES has it). */
+const AT_META = ['welcome'];
+const NOTIFS = [
+  ['ללקוחות', [
+    ['welcome', 'ברוכה הבאה', 'אחרי ההרשמה הראשונה לאתר'],
+    ['class_booked', 'אישור הרשמה לשיעור', 'מיד אחרי שנרשמה, או שרשמתם אותה'],
+    ['class_reminder', 'תזכורת לשיעור', 'בשבע בערב, יום לפני השיעור'],
+    ['booking_cancelled', 'אישור ביטול הרשמה', 'אחרי שההרשמה לשיעור בוטלה'],
+    ['waitlist_joined', 'כניסה לרשימת המתנה', 'כשהשיעור מלא והיא נכנסה לרשימה'],
+    ['waitlist_promoted', 'התפנה מקום', 'כשנרשמה אוטומטית מרשימת ההמתנה', 'כשזה כבוי, היא תדע שנרשמה רק אם תבדוק באתר.'],
+    ['class_called_off', 'השיעור בוטל', 'כשהסטודיו מבטל שיעור, לכל מי שרשומה', 'כשזה כבוי, צריך לעדכן את הרשומות בעצמכם.'],
+    ['class_time_changed', 'השעה השתנתה', 'כשמשנים שעה של שיעור, לכל מי שרשומה', 'כשזה כבוי, צריך לעדכן את הרשומות בעצמכם.'],
+    ['purchase_received', 'אישור רכישה', 'אחרי תשלום באתר או מכירה בסטודיו'],
+  ]],
+  ['לשירה', [['customer_waiting', 'לקוחה מחכה לתשובה', 'כשהעוזרת לא יודעת לענות. נשלחת למספר שהוגדר למעלה', 'כשזה כבוי, מי שמחכה לתשובה מופיעה רק כאן בהגדרות.']]],
+];
+$('notifList').innerHTML = NOTIFS.map(([who, list]) => `<h3>${who}</h3><ul class="notifs">${list.map(([key, name, when, off]) => {
+  const t = TEMPLATES.find((x) => x.name === key), text = t.text.replace(/\{\{(\d)\}\}/g, (_, i) => t.example[i - 1]);
+  return `<li><label><span><b>${name}</b><small>${when}</small>${AT_META.includes(key) ? '<small class="wait">מחכה לאישור של וואטסאפ, ועוד לא נשלחת</small>' : ''}${off ? `<small class="off">${off}</small>` : ''}</span><input type="checkbox" role="switch" data-notif="${key}" disabled></label>
+    <details><summary>הטקסט של ההודעה</summary><p>${esc(text)}</p></details></li>`;
+}).join('')}</ul>`).join('');
+function renderNotifs(on) {
+  $('notifList').querySelectorAll('[data-notif]').forEach((el) => { if (!el.dataset.saving) { el.checked = on[el.dataset.notif] !== false; el.disabled = false; } });
+}
+async function saveNotif(el) {
+  const on = el.checked, name = el.closest('label').querySelector('b').textContent;
+  el.dataset.saving = '1'; el.disabled = true; $('notifMsg').textContent = '';
+  try { await setDoc(doc(db, 'settings/messages'), { [el.dataset.notif]: on }, { merge: true }); toast(`"${name}" ${on ? 'הופעלה' : 'כובתה'}`); }
+  catch (e) { el.checked = !on; $('notifMsg').textContent = `לא נשמר: ${e.message}`; }
+  delete el.dataset.saving; el.disabled = false;
+}
+
 /** Questions the assistant passed on. A chat leaves the list when Shira answers in the app, or with the button. */
 function renderBotWait(list) {
   list.sort((a, b) => (b.needsReplyAt || 0) - (a.needsReplyAt || 0));
@@ -612,6 +647,7 @@ $('ordMonth').addEventListener('change', (e) => { A.ordMonth = e.target.value; r
 
 document.addEventListener('change', (e) => {
   const t = e.target;
+  if (t.dataset?.notif) { saveNotif(t); return; }
   if (t.dataset?.att) updateDoc(doc(db, `bookings/${t.dataset.att}`), { attended: t.checked }).catch((err) => { toast(err.message); t.checked = !t.checked; });
 });
 

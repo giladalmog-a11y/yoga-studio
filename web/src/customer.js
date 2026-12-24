@@ -59,6 +59,7 @@ $('year').textContent = today().slice(0, 4);
 
 /* ---------------------------------------------------------- public data -- */
 onSnapshot(doc(db, 'settings/studio'), (s) => applySettings(s));
+onSnapshot(doc(db, 'settings/messages'), (s) => { S.messages = s.data() || {}; render(); }, () => {});
 function applySettings(s) {
   if (s.exists()) S.settings = { ...S.settings, ...s.data() };
   const name = S.settings.name || 'לילינבלום 8 יוגה', main = name.replace(/\s*יוגה\s*$/, '') || name;
@@ -243,8 +244,9 @@ function nextClassDay(from) {
 }
 
 // The site promises WhatsApp messages only once they are really sent (VITE_WHATSAPP in .env.production).
-const WA = import.meta.env.VITE_WHATSAPP === 'on';
-const IF_SEAT = WA ? 'אם יתפנה מקום תירשמי אוטומטית ותקבלי הודעת וואטסאפ. כדאי לבדוק גם באזור האישי' : 'אם יתפנה מקום תירשמי אוטומטית. כדאי לבדוק באזור האישי';
+// Each message can also be switched off in the admin settings, and then it isn't promised either.
+const WA = (name) => import.meta.env.VITE_WHATSAPP === 'on' && S.messages?.[name] !== false;
+const ifSeat = () => WA('waitlist_promoted') ? 'אם יתפנה מקום תירשמי אוטומטית ותקבלי הודעת וואטסאפ. כדאי לבדוק גם באזור האישי' : 'אם יתפנה מקום תירשמי אוטומטית. כדאי לבדוק באזור האישי';
 const WAIT_BTN = '<button type="button" class="btn is-wait" disabled>רגע…</button>';
 
 /** What a class offers this person right now: the button, a short state line, a dialog notice. */
@@ -260,9 +262,9 @@ function offer(d, c, o = occurrence(d, c)) {
   };
   if (b?.status === 'wait') return {
     btn: cancelBtn('<span>יציאה<span class="only-wide"> מההמתנה</span></span>'), state: '<span class="state"><span class="only-wide">ברשימת ההמתנה</span><span class="only-narrow">בהמתנה</span></span>',
-    title: 'את ברשימת ההמתנה', text: `${IF_SEAT}.`,
+    title: 'את ברשימת ההמתנה', text: `${ifSeat()}.`,
   };
-  if (left <= 0) return { btn: book('להמתנה'), state: '<span class="full">השיעור מלא</span>', title: 'השיעור מלא', text: `אפשר להיכנס לרשימת ההמתנה. ${IF_SEAT}.` };
+  if (left <= 0) return { btn: book('להמתנה'), state: '<span class="full">השיעור מלא</span>', title: 'השיעור מלא', text: `אפשר להיכנס לרשימת ההמתנה. ${ifSeat()}.` };
   const trial = +S.settings.trialCredits || 0;
   const text = !S.user ? `בלחיצה על הרשמה נבקש מספר נייד לאימות.${trial ? ' בפעם הראשונה מחכה לך שיעור ניסיון.' : ''}`
     : !entitlement(m, d) ? 'אין לך כרטיסייה בתוקף לתאריך הזה. בלחיצה על הרשמה אפשר לבחור כרטיסייה.'
@@ -425,7 +427,7 @@ function renderShop() {
 
 function renderPolicy() {
   const h = esc(S.settings.cancelHours);
-  $('policy').innerHTML = `<strong>מדיניות ביטולים</strong><p>ביטול עד ${h} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, הראשונה ברשימת ההמתנה נרשמת אוטומטית${WA ? ' ומקבלת הודעת וואטסאפ' : ', וכדאי לבדוק באזור האישי'}. מי שנכנסה מרשימת ההמתנה פחות מ-${h} שעות לפני השיעור יכולה לבטל בלי לאבד כניסה.</p>`;
+  $('policy').innerHTML = `<strong>מדיניות ביטולים</strong><p>ביטול עד ${h} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, הראשונה ברשימת ההמתנה נרשמת אוטומטית${WA('waitlist_promoted') ? ' ומקבלת הודעת וואטסאפ' : ', וכדאי לבדוק באזור האישי'}. מי שנכנסה מרשימת ההמתנה פחות מ-${h} שעות לפני השיעור יכולה לבטל בלי לאבד כניסה.</p>`;
 }
 
 /* ---------------------------------------------------------------- dialog -- */
@@ -564,7 +566,7 @@ function needLogin(pending) {
 
 function openProfile() {
   if (S.modal === 'profile') return;
-  openModal('profile', `<form class="login" id="pfF" novalidate><h2>נעים להכיר</h2><p>כדי להירשם לשיעורים נצטרך את שמך המלא.${WA ? ' עדכונים על ההרשמות שלך יגיעו בוואטסאפ.' : ''}</p>
+  openModal('profile', `<form class="login" id="pfF" novalidate><h2>נעים להכיר</h2><p>כדי להירשם לשיעורים נצטרך את שמך המלא.${WA('class_booked') ? ' עדכונים על ההרשמות שלך יגיעו בוואטסאפ.' : ''}</p>
     <label>שם מלא<input id="pfName" autocomplete="name" required></label>
     <button class="pri" id="pfOk" type="submit">המשך</button><p class="msg" id="pfMsg"></p>
     <button class="link" type="button" id="logout">יציאה</button></form>`);
@@ -601,7 +603,7 @@ function openDetails(why = '') {
 }
 
 const bookedMsg = (r, c, d) => (r.status === 'wait'
-  ? `נכנסת לרשימת ההמתנה ל${c.name}. ${IF_SEAT}`
+  ? `נכנסת לרשימת ההמתנה ל${c.name}. ${ifSeat()}`
   : `נרשמת ל${c.name}, יום ${DAYS[dow(d)]} ב-${c.time}`);
 
 async function runPending() {
