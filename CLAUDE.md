@@ -58,7 +58,8 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 
 - **Gilad chose direction 5** and had it put on lili8yoga.com on 2026-12-24, on his explicit request, before Grow's site review ended. Dusty rose wall
   with a seated figure, plum buttons, the dates in a dark panel; M PLUS Rounded 1c for headings, Assistant for text. `web/src/site.css` was rewritten
-  (no override layers; its variables are at the top) and also serves `/terms`. The browser icon is still the green leaf.
+  (no override layers; its variables are at the top) and also serves `/terms`. The browser icon is the leaf in plum and pink
+  (`?v=2` in its links makes browsers fetch it again; raise it when the icon changes). "שעון ישראל" and "תרגול לכל קצב…" were removed at his request.
 - **Admin site in the same look** (Gilad asked on 2026-12-24): `web/src/styles.css` and `web/admin.html` only, no logic changed; same layout, tables and phone
   cards. Rose top bar without the illustration. Live since 2026-12-24, after he approved the screenshots.
 - Undo: tag `before-redesign` is the last version with the old look (build it and deploy hosting), or roll back in Firebase Hosting's release history.
