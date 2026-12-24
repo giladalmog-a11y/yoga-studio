@@ -199,6 +199,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    paid sandbox orders got one notification each, no resend and no "did not confirm" warning, so approveTransaction worked
    (example: transactionId 587740). `approvedAt` on the order records the approval;
    until it's set, each resend from Grow retries it (without crediting again).
+   **2026-12-24: Grow confirmed the wallet transactions work**; the site is in review (up to two business days). After that they set up the account and send
+   the production identifiers.
    **When the identifiers arrive:**
    1. `functions/.env.yoga-d9bd8`: production `GROW_USER_ID` and `GROW_PAGE_CODE`, `GROW_BASE_URL=https://secure.meshulam.co.il`.
       If they also give an apiKey: the code doesn't send one yet; it goes in Secret Manager, never in chat or git.
