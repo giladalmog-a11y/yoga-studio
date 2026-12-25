@@ -52,7 +52,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (130 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (131 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -141,7 +141,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 130 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 131 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -343,7 +343,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      message that is off (`WA()` in `customer.js`). The list and descriptions are `NOTIFS` in `admin.js`, the texts come from `docs/whatsapp-templates.json`; a new template
      must be added to `NOTIFS`, to the list in `openNotifs` (`customer.js`) and to `firestore.rules`. **When `welcome` is approved, also remove it from `AT_META` in `web/src/reminders.js`** and deploy hosting. The assistant's answers have only its own switch.
    - **Each customer's own choice (Gilad, 2026-12-25)**: button "התראות" (called "נוטיפיקציות" until 2026-12-25, in both sites) in the personal area, same switches and reminder times without the texts. What Shira sets is the
-     default. The welcome isn't listed (already sent by then), nor messages still in `AT_META`; reminder times that need `class_reminder_soon` are offered only once it is approved.
+     default. **His rule (2026-12-25): once a customer changed a specific message (or the reminder times), nothing the admin does later affects it for her; whatever she never touched follows
+     the admin.** The "changed by her" flag is the key's presence in `members.notifs`, so never write defaults into it. An open window follows live changes (`showNotifs`). The welcome isn't listed (already sent by then), nor messages still in `AT_META`; reminder times that need `class_reminder_soon` are offered only once it is approved.
      The row of times is shared by both sites: `web/src/reminders.js`.
    - **Reminder times (Gilad, 2026-12-24)**: up to four, chosen in the same tab; `reminderTimes()` in `messages.js` works them out. Nothing goes out between 22:00 and 7:00:
      it moves to 21:00 the evening before, or is dropped if another reminder is due that evening (Claude's choice, Gilad was told). The approved `class_reminder` says "מחר", so a

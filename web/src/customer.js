@@ -61,7 +61,7 @@ $('year').textContent = today().slice(0, 4);
 
 /* ---------------------------------------------------------- public data -- */
 onSnapshot(doc(db, 'settings/studio'), (s) => applySettings(s));
-onSnapshot(doc(db, 'settings/messages'), (s) => { S.messages = s.data() || {}; render(); }, () => {});
+onSnapshot(doc(db, 'settings/messages'), (s) => { S.messages = s.data() || {}; render(); showNotifs(); }, () => {});
 function applySettings(s) {
   if (s.exists()) S.settings = { ...S.settings, ...s.data() };
   const name = S.settings.name || 'לילינבלום 8 יוגה', main = name.replace(/\s*יוגה\s*$/, '') || name;
@@ -151,7 +151,7 @@ onAuthStateChanged(auth, (user) => {
   // she is new; until it answers she stays "loading" (metadata changes: its "really doesn't exist" comes as one).
   subs.push(onSnapshot(doc(db, `members/${user.uid}`), { includeMetadataChanges: true }, (s) => {
     if (!s.exists() && s.metadata.fromCache) return;
-    applyMember(s.exists() ? s.data() : null); render();
+    applyMember(s.exists() ? s.data() : null); render(); showNotifs();
     if (!s.metadata.fromCache) fillGender(s.data());
   }, (err) => { console.error(err); S.loadErr = true; render(); }));
   subs.push(onSnapshot(myBookingsQuery(user.uid), (q) => {
@@ -637,6 +637,12 @@ function openNotifs() {
     onlyReady: true, save: (times) => saveNotif('reminders', times),
     fail: (msg) => { if ($('ntMsg')) $('ntMsg').textContent = msg && notSaved(); },
   });
+  showNotifs();
+}
+/** The window follows changes while it is open: what she never touched moves with the studio, her own choices stay. */
+function showNotifs() {
+  if (S.modal !== 'notifs' || !picker) return;
+  document.querySelectorAll('#modal [data-notif]').forEach((el) => { if (!el.disabled) el.checked = getsMsg(el.dataset.notif); });
   picker.show(S.member?.notifs?.reminders || S.messages?.reminders);
 }
 const notSaved = () => `השינוי לא נשמר. ${g('נסי', 'נסה')} שוב.`;

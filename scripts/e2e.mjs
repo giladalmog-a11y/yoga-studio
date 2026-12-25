@@ -447,6 +447,9 @@ console.log('Notification switches');
   ok(await pick(false, 3) === 'off', 'she switched it off for herself: not sent');
   await db.doc('settings/messages').set({ class_booked: false });
   ok(tried(await pick(true, 4)), 'off for the studio, on for her: sent');
+  for (const v of [true, false]) await db.doc('settings/messages').set({ class_booked: v, booking_cancelled: false }); // the studio changes its mind twice
+  await call(A, 'cancel', { bookingId: bid }); await call(A, 'book', { classId: nid, date: nd });
+  ok(tried(await last('class_booked', 5)) && await last('booking_cancelled', 4) === 'off', 'her choice survives every later change by the studio; a message she never touched follows it');
   await db.doc(`members/${A.uid}`).update({ notifs: {} });
   await db.doc('settings/messages').delete();
 }
