@@ -67,9 +67,9 @@
         <aside>
           <div id="account"></div>
           <div class="good-to-know">
-            <h4>לפני שמגיעים</h4>
-            <p><span data-icon="clock"></span><span>כדאי להגיע כמה דקות לפני<br>השיעור כדי להתמקם בנחת.</span></p>
-            <p><span data-icon="shirt"></span><span>לבשו משהו נוח<br>והביאו בקבוק מים.</span></p>
+            <h4 id="arriveTitle">לפני שמגיעים</h4>
+            <p><span data-icon="clock"></span><span class="lines" id="arriveClock">כדאי להגיע כמה דקות לפני<br>השיעור כדי להתמקם בנחת.</span></p>
+            <p><span data-icon="shirt"></span><span class="lines" id="arriveShirt">לבשו משהו נוח<br>והביאו בקבוק מים.</span></p>
           </div>
           <div id="bookingNote"></div>
         </aside>
@@ -81,7 +81,7 @@
         <div class="section-heading"><h2>מחירון</h2></div>
         <div class="price-grid" id="shop"></div>
         <p class="price-note" id="payNote"></p>
-        <div class="policy" id="policy"></div>
+        <div class="policy" id="policy"><strong>מדיניות ביטולים</strong><p class="lines" id="policyText"></p></div>
       </div>
     </section>
 </main>

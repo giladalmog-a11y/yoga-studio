@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { studioEpoch } from '../functions/time.js';
 import { guessGender, FEMALE, MALE } from '../functions/gender.js';
 import { styleFor, parseStyles } from '../web/src/style.js';
+import { DEFAULT_TEXTS, fillText, policyText, textToSave } from '../web/src/texts.js';
 import { countPunches, punch, loyaltyEvery } from '../functions/loyalty.js';
 import { redact } from '../functions/assistant.js';
 import { readFileSync } from 'node:fs';
@@ -573,6 +574,13 @@ console.log('Classes per week (the graph in the personal area)');
   ok(steadyFrom(day) === '2026-10-04' && ns(s(b('2026-10-03'), b('2026-10-04'), b('2026-12-19'), b('2026-12-20'), b('2026-12-25'))) === '100000000012', 'weeks run Sunday to Saturday, twelve of them');
   ok(s(b('2026-12-24', '09:00', 'cancelled'), b('2026-12-24', '10:00', 'wait'), b('2026-12-25', '11:30'), b('2026-12-26')).total === 0, 'only classes that ended, not cancelled ones or a waitlist');
   ok(s(b('2026-12-14'), b('2026-12-07')).streak === 2 && s(b('2026-12-21'), b('2026-12-14')).streak === 2 && s(b('2026-12-07')).streak === 0, "the current week doesn't break a streak before it is over, a skipped one does");
+}
+
+console.log('Texts of the site');
+{
+  const st = { cancelHours: 7, name: 'סטודיו', address: 'רחוב 1' }, all = Object.values(DEFAULT_TEXTS).map((t) => fillText(t, st)).join(' ');
+  ok(!/[{}]/.test(all) && all.includes('עד 7 שעות') && all.includes('ברוכים הבאים לסטודיו') && fillText(policyText((f, m) => m, false), st).includes('הראשון ברשימת'), 'the settings are filled into the texts');
+  ok(textToSave('policy', ` ${DEFAULT_TEXTS.policy}\r\n`) === '' && textToSave('policy', ' ') === '' && textToSave('policy', 'א\r\nב') === 'א\nב', 'an untouched or emptied text follows the original');
 }
 
 console.log('Class styles');

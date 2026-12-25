@@ -52,7 +52,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (170 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (172 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -128,6 +128,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   site (Gilad and Shira). Admins added from the settings page are regular and removable.
 - `orders/{id}`: purchases (`provider` grow | manual, `status`, `test`, `payDetails`). `products/{id}`: price list.
 - `settings/studio`: name, address, cancelHours, bookDays, trialCredits, loyaltyEvery, debtAfter, debtMax, onlinePayments, teachers, styles.
+- `settings/texts`: texts of the customer site that were edited in the admin settings (`web/src/texts.js` has the originals and the keys). Missing or empty = the original.
 - `bot/config`: the assistant's `{on, info, alerts}`. `chats/{+972…}`: `{pausedUntil, needsReply, needsReplyText, …}` with `messages/{id}` (server only,
   deleted after 30 days by TTL on `expireAt`). `botUsage/{date}`: daily limits.
 - `settings/messages`: `{<template>: false}` = that automatic WhatsApp message is switched off (admin site, tab "התראות וואטסאפ"). Missing = on.
@@ -144,7 +145,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 170 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 172 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -243,6 +244,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   (Claude's reading of his "ניקובים"; he was told). At N the free entry joins the card by itself and the card is valid for at least 30 more days. An entry given back after the class takes the punch back.
   Counting started on 2026-12-24, no history. Admins can correct the count in the member's edit dialog (up to N-1; a free class is given by adding an entry). WhatsApp message `free_class` (Gilad asked, 2026-12-24), queued by `countPunches` with the grant, so up to 15 minutes after the class ends.
   **Submitted on 2026-12-24; once approved** add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `web/src/reminders.js`, deploy functions and hosting.
+- **Editable texts (Gilad, 2026-12-25)**: "טקסטים באתר" in the admin settings: title and body of the windows "הסטודיו" and "פעם ראשונה ביוגה?", the box "לפני שמגיעים" (title, clock line, shirt line), the body of "מדיניות ביטולים".
+  `{שם}`, `{כתובת}`, `{שעות}` are filled in from the settings. Only text: the rules themselves, `/terms` and what the assistant says don't follow it. An edited policy is the same for women and men.
 - **Class styles are a list in the admin settings** (Gilad, 2026-12-25; under the teachers, separated by commas; missing = the four original ones). `web/src/style.js` serves both sites. A class stores the label;
   older ones have a key (`vinyasa`…). Not chosen = found in the class's name, else "יוגה". A style taken off the list stays on classes that chose it, like a teacher. Added styles get one of four colours by their place in the list.
 - **"כניסות עד היום" in the admin members table (Gilad, 2026-12-25)**: classes that took place and she was registered to, cancelled ones out, no-shows in; the same count as for the debt.

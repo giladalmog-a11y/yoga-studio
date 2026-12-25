@@ -9,11 +9,12 @@ import { AT_META, reminderPicker } from './reminders.js';
 import { openWallet, warmUpWallet } from './grow.js';
 import { steadyCard, steadyFrom } from './steady.js';
 import { styleFor } from './style.js';
+import { DEFAULT_TEXTS, policyText, fillText } from './texts.js';
 
 const S = {
   authReady: false, user: null, member: undefined, loadErr: false, isAdmin: false,
   settings: { cancelHours: 4, bookDays: 14, trialCredits: 1, loyaltyEvery: 10 }, classes: new Map(), sessions: new Map(), mine: new Map(), products: [],
-  day: null, fStyle: 'all', fTeacher: 'all', loaded: false, loadFailed: false,
+  texts: {}, day: null, fStyle: 'all', fTeacher: 'all', loaded: false, loadFailed: false,
   pending: null, running: false, paying: null, modal: null, profileDismissed: false,
   overrides: new Map(), // bookingId -> { status, doc, until }: what she just did, until the server agrees
   inflight: new Set(), // booking ids / classId|date with a request on its way: their button shows "רגע…"
@@ -47,6 +48,7 @@ $('year').textContent = today().slice(0, 4);
 
 /* ---------------------------------------------------------- public data -- */
 onSnapshot(doc(db, 'settings/studio'), (s) => applySettings(s));
+onSnapshot(doc(db, 'settings/texts'), (s) => { S.texts = s.data() || {}; render(); }, () => {});
 onSnapshot(doc(db, 'settings/messages'), (s) => { S.messages = s.data() || {}; render(); showNotifs(); }, () => {});
 function applySettings(s) {
   if (s.exists()) S.settings = { ...S.settings, ...s.data() };
@@ -282,7 +284,7 @@ function offer(d, c, o = occurrence(d, c)) {
 /* ---------------------------------------------------------------- render -- */
 function render() {
   if (!S.day || S.day < today() || S.day > lastDay()) S.day = nextClassDay(today()) || today();
-  renderHeader(); renderWeek(); renderFilters(); renderClasses(); renderAccount(); renderShop(); renderPolicy();
+  renderHeader(); renderWeek(); renderFilters(); renderClasses(); renderAccount(); renderShop(); renderTexts();
   // Sign-in flow in the dialog: once the account is there, finish what she started.
   if (S.user && S.member !== undefined && !S.loadErr) {
     if (!ready()) { if (S.modal !== 'profile' && (S.modal === 'login' || !S.profileDismissed)) openProfile(); }
@@ -443,9 +445,11 @@ function renderShop() {
   if (nearPrices) warmUp();
 }
 
-function renderPolicy() {
-  const h = esc(S.settings.cancelHours);
-  $('policy').innerHTML = `<strong>מדיניות ביטולים</strong><p>ביטול עד ${h} שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, ${g('הראשונה ברשימת ההמתנה נרשמת', 'הראשון ברשימת ההמתנה נרשם')} אוטומטית${WA('waitlist_promoted') ? ` ${g('ומקבלת', 'ומקבל')} הודעת וואטסאפ` : ', וכדאי לבדוק באזור האישי'}. ${g('מי שנכנסה', 'מי שנכנס')} מרשימת ההמתנה פחות מ-${h} שעות לפני השיעור ${g('יכולה', 'יכול')} לבטל בלי לאבד כניסה.</p>`;
+/** Texts the studio can edit (texts.js). */
+const textOf = (key) => fillText(S.texts[key] || (key === 'policy' ? policyText(g, WA('waitlist_promoted')) : DEFAULT_TEXTS[key]), S.settings);
+function renderTexts() {
+  $('policyText').textContent = textOf('policy');
+  for (const key of ['arriveTitle', 'arriveClock', 'arriveShirt']) $(key).textContent = textOf(key);
 }
 
 /* ---------------------------------------------------------------- dialog -- */
@@ -482,14 +486,10 @@ function openClass(classId, d = S.day) {
     <div class="dialog-actions">${f.btn.replace('class="btn"', 'class="btn btn-pri"').replace('btn btn-cancel', 'btn')}<button type="button" class="btn" data-dismiss>חזרה למערכת</button></div>`);
 }
 
-const INFO = {
-  studio: { title: 'קצת מרחב פשוט להיות.', text: () => `ברוכים הבאים ל${S.settings.name || 'לילינבלום 8 יוגה'}. מזרימות ממריצות ועד תרגולים איטיים ומרגיעים, בקבוצות קטנות.`, more: () => `${S.settings.address || 'לילינבלום 8, תל אביב'}. ההרשמה לשיעורים כאן באתר.` },
-  first: { title: 'הפעם הראשונה שלך על המזרן', text: () => 'יוגה היא תרגול, לא הופעה. התחילו בשיעור האטה שמתאים למתחילים, נועו בקצב שלכם וספרו למורה שזו הפעם הראשונה שלכם.', more: () => 'בחרו בגדים נוחים, הביאו מים והגיעו קצת לפני הזמן כדי להתמקם. אין צורך להכיר את התנוחות מראש.' },
-};
 function openInfo(key) {
-  const i = INFO[key];
-  openModal('info', `<div class="welcome-icon" style="margin-bottom:0">${icon('logo', 28)}</div><h2 class="dialog-title">${esc(i.title)}</h2>
-    <p class="muted">${esc(i.text())}</p><p class="info-text">${esc(i.more())}</p>
+  const [first, ...more] = textOf(`${key}Body`).split(/\n\s*\n/);
+  openModal('info', `<div class="welcome-icon" style="margin-bottom:0">${icon('logo', 28)}</div><h2 class="dialog-title">${esc(textOf(`${key}Title`))}</h2>
+    <p class="muted lines">${esc(first)}</p>${more.map((p) => `<p class="info-text lines">${esc(p)}</p>`).join('')}
     <div class="dialog-actions"><button type="button" class="btn btn-pri" data-goto="schedule">לשיעורים ${icon('arrowLeft')}</button></div>`);
 }
 

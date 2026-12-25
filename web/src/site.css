@@ -97,6 +97,7 @@ svg{flex-shrink:0}
 .style-tag{display:inline-flex;align-items:center;gap:5px;background:var(--style-bg,var(--soft));color:var(--style,var(--mute));border-radius:99px;padding:1px 10px;font-size:15px;font-weight:600}
 .style-tag>span{width:5px;height:5px;border-radius:50%;background:currentColor}
 .class-info .in-name{display:none}
+.lines{white-space:pre-line}
 .style-vinyasa{--style:#55633f;--style-bg:#edf0e6}.style-hatha{--style:#8a4a2f;--style-bg:#f8e8df}.style-yin{--style:#69507a;--style-bg:#f1ebf4}.style-restorative{--style:#3f5f70;--style-bg:#e7eff2}
 /* styles the studio added in the settings */
 .style-a{--style:#1f5c5c;--style-bg:#e0eeec}.style-b{--style:#7d4a5e;--style-bg:#f6e9ee}.style-c{--style:#6b5518;--style-bg:#f5eed8}.style-d{--style:#3d5488;--style-bg:#e8edf7}

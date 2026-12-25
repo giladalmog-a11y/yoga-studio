@@ -5,6 +5,7 @@ import { mountLogin } from './login.js';
 import { phoneField, bindPhone, readPhone, formatPhone as toLocal } from './phone.js';
 import { AT_META, reminderPicker } from './reminders.js';
 import { DEFAULT_STYLES, parseStyles, chosenStyle, styleFor } from './style.js';
+import { DEFAULT_TEXTS, textToSave } from './texts.js';
 import TEMPLATES from '../../docs/whatsapp-templates.json';
 import { $, esc, DAYS, today, addDays, dow, fmt, fmtFull, endT, rng, money, studioEpoch, dateOfTs, timeOfTs, toast, openDialog, closeDialog, busy } from './util.js';
 
@@ -56,6 +57,7 @@ onAuthStateChanged(auth, async (user) => {
   if (!(import.meta.env.DEV && localStorage.__stallTest)) subs.push(onSnapshot(collection(db, 'classes'), (q) => { A.classes = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); markLoaded(); renderAll(); }, (e) => console.error('classes', e)));
   subs.push(onSnapshot(collection(db, 'members'), (q) => { A.members = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); if (!$('v-members').hidden) loadVisits(true); }));
   subs.push(onSnapshot(collection(db, 'admins'), (q) => { A.admins = q.docs.map((d) => ({ phone: d.id, ...d.data() })); renderAdmins(); }, (e) => console.error('admins', e)));
+  subs.push(onSnapshot(doc(db, 'settings/texts'), { includeMetadataChanges: true }, (s) => { if (s.exists() || !s.metadata.fromCache) renderTexts(s.data() || {}); }, (e) => console.error('texts', e)));
   subs.push(onSnapshot(doc(db, 'bot/config'), { includeMetadataChanges: true }, (s) => { if (s.exists() || !s.metadata.fromCache) renderBot(s.data() || {}); }, (e) => console.error('bot', e)));
   subs.push(onSnapshot(query(collection(db, 'chats'), where('needsReply', '==', true)), (q) => renderBotWait(q.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.error('chats', e)));
   subs.push(onSnapshot(collection(db, 'products'), (q) => { A.products = q.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (a.order ?? 99) - (b.order ?? 99)); renderAll(); }));
@@ -315,6 +317,29 @@ function renderSettings() {
 lockSettings(true);
 
 /** The WhatsApp assistant's switch and notes. Locked until loaded, for the same reason as the settings form. */
+/** Texts of the customer site. Shows the original where nothing was changed, and saves only what was. */
+const TEXT_KEYS = Object.keys(DEFAULT_TEXTS);
+let textsIn = false, textsShown = {};
+const readTexts = () => Object.fromEntries(TEXT_KEYS.map((k) => [k, textToSave(k, $(`tx-${k}`).value)]));
+const lockTexts = (on) => $('txtF').querySelectorAll('input, textarea, button').forEach((el) => { el.disabled = on; });
+const showTexts = (t) => { for (const k of TEXT_KEYS) $(`tx-${k}`).value = t[k] || DEFAULT_TEXTS[k]; };
+function renderTexts(t) {
+  if (textsIn && (document.activeElement?.closest('#txtF') || Object.keys(changes(textsShown, readTexts())).length)) return; // being edited
+  showTexts(t); textsShown = readTexts(); textsIn = true; lockTexts(false);
+}
+lockTexts(true);
+$('txtF').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!textsIn) return;
+  busy($('txtSave'), async () => {
+    const now = readTexts(), upd = changes(textsShown, now);
+    if (Object.keys(upd).length) await setDoc(doc(db, 'settings/texts'), upd, { merge: true });
+    textsShown = now; showTexts(now);
+    document.activeElement?.blur();
+    toast('הטקסטים נשמרו');
+  }, $('txtMsg')).catch(() => {});
+});
+
 let botIn = false, botShown = {};
 const readBot = () => ({ on: $('botOn').checked, info: $('botInfo').value.trim(), alerts: $('botAlerts').value.split(',').map((x) => x.trim()).filter(Boolean).join(', ') });
 const lockBot = (on) => ['botOn', 'botInfo', 'botAlerts', 'botSave'].forEach((id) => { $(id).disabled = on; });

@@ -133,6 +133,7 @@ td button{min-height:32px;padding:0 11px;font-size:13px}
 .list li button{min-height:32px;font-size:13px;padding:0 11px}
 .add{display:flex;gap:8px;flex-wrap:wrap}
 .add select{flex:1;min-width:180px}
+form.settings h3{font-family:var(--display);font-weight:500;font-size:19px;margin:6px 0 0;padding-top:18px;border-top:1px solid var(--line)}
 form.settings{display:grid;gap:16px;max-width:640px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px}
 
 /* dialog + toast */

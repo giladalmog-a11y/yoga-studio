@@ -139,6 +139,25 @@
       <div class="acts"><button class="pri" id="sSaveSet" type="submit">שמירה</button><span class="note" id="custLink"></span></div>
       <p class="msg" id="setMsg"></p>
     </form>
+    <form class="settings admins-box" id="txtF" novalidate>
+      <h2>טקסטים באתר</h2>
+      <p class="note">שדה שמרוקנים חוזר לטקסט המקורי. שורה ריקה מתחילה פסקה חדשה. המילים {שם}, {כתובת} ו-{שעות} מתחלפות באתר לבד בשם הסטודיו, בכתובת ובמספר השעות לביטול שבהגדרות.</p>
+      <h3>הסטודיו</h3>
+      <label>כותרת<input id="tx-studioTitle" maxlength="80"></label>
+      <label>תוכן<textarea id="tx-studioBody" rows="5" maxlength="1500"></textarea></label>
+      <h3>פעם ראשונה ביוגה?</h3>
+      <label>כותרת<input id="tx-firstTitle" maxlength="80"></label>
+      <label>תוכן<textarea id="tx-firstBody" rows="9" maxlength="1500"></textarea></label>
+      <h3>לפני שמגיעים</h3>
+      <label>כותרת<input id="tx-arriveTitle" maxlength="60"></label>
+      <label>תוכן ליד השעון<textarea id="tx-arriveClock" rows="2" maxlength="200"></textarea></label>
+      <label>תוכן ליד החולצה<textarea id="tx-arriveShirt" rows="2" maxlength="200"></textarea></label>
+      <h3>מדיניות ביטולים</h3>
+      <label>תוכן<textarea id="tx-policy" rows="10" maxlength="1500"></textarea></label>
+      <p class="note">זה רק הטקסט. את השעות עצמן משנים למעלה, ב"ביטול עם החזר עד". אחרי עריכה כולם רואים אותו נוסח, אז כדאי לנסח גם לנשים וגם לגברים.</p>
+      <div class="acts"><button class="pri" id="txtSave" type="submit">שמירה</button></div>
+      <p class="msg" id="txtMsg"></p>
+    </form>
     <form class="settings admins-box" id="botF" novalidate>
       <h2>העוזרת בוואטסאפ</h2>
       <p class="note">עונה ללקוחות על שאלות ב-050-2405854: מערכת השעות, אם יש מקום, מחירים, ביטולים וכמה כניסות נשארו. לפי בקשה היא גם רושמת לשיעור ומבטלת הרשמה, באותם כללים כמו באתר. ללקוחה קבועה שנגמרו לה הכניסות היא מציעה להירשם בחוב, לפי המספרים שלמעלה. לא מוסרת כמה אנשים רשומים, ולא גובה תשלום. כשעונים ללקוחה מהאפליקציה, העוזרת שותקת בשיחה הזו ל-12 שעות.</p>
