@@ -95,6 +95,8 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   blankets), as inline SVG. He liked number 3 (one-line 8) and asked for
   versions that are both an 8 and a pose: six of them at `/logo8`. He liked the crossed-legs one but it
   looked like a clothes hanger to him, so `/logo8r` has five rounder ones. **He chose number 2 there; live.**
+- `/hero` (2026-12-25): seven other illustrations for the top of the site, which Gilad asked for, each inside the real header: lilies, downward dog, triangle with a block, savasana,
+  the logo as one line, Iyengar props, sea at sunset; the current one last. Same viewBox as in `web/index.html` (phones show only x 226 to 974; wide screens cut y above about 118). Waiting for his choice.
 - Publish: `npx firebase hosting:channel:deploy looks --config firebase.looks.json --project prod --expires 30d --no-authorized-domains`.
 
 ## Dropped: diary app preview (`design/`)
