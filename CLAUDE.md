@@ -241,6 +241,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   (Claude's reading of his "ניקובים"; he was told). At N the free entry joins the card by itself and the card is valid for at least 30 more days. An entry given back after the class takes the punch back.
   Counting started on 2026-12-24, no history. Admins can correct the count in the member's edit dialog (up to N-1; a free class is given by adding an entry). WhatsApp message `free_class` (Gilad asked, 2026-12-24), queued by `countPunches` with the grant, so up to 15 minutes after the class ends.
   **Submitted on 2026-12-24; once approved** add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `web/src/reminders.js`, deploy functions and hosting.
+- **"כניסות עד היום" in the admin members table (Gilad, 2026-12-25)**: classes that took place and she was registered to, cancelled ones out, no-shows in; the same count as for the debt.
+  `loadVisits()` in `admin.js` asks Firestore for a count per member when the tab opens (index uid + status + date). Read only, not in the edit dialog, as he asked.
 - **"ההתמדה שלי" (Gilad asked for a graph of how consistent he is, 2026-12-25)**: `web/src/steady.js`, under the free-class bar: classes per week, last 12 weeks, and weeks in a row with at least one.
   Computed in the browser from her bookings (nothing new is stored; `myBookingsQuery` now loads 12 weeks back). Monthly plans count too. No-shows count, because "הגיעה" is optional. Oldest week on the right, like the day strip.
 - **Personal area in colour, but not too much** (Gilad, 2026-12-25; it was all white boxes): balance teal, free class peach, graph sage, buttons and the list white.

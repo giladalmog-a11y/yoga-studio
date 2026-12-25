@@ -1,5 +1,5 @@
 import { onAuthStateChanged, signOut } from 'firebase/auth';
-import { collection, doc, getDocFromServer, getDocsFromServer, disableNetwork, enableNetwork, onSnapshot, query, where, orderBy, limit, updateDoc, addDoc, setDoc, runTransaction } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, getDocsFromServer, getCountFromServer, disableNetwork, enableNetwork, onSnapshot, query, where, orderBy, limit, updateDoc, addDoc, setDoc, runTransaction } from 'firebase/firestore';
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { phoneField, bindPhone, readPhone, formatPhone as toLocal } from './phone.js';
@@ -53,7 +53,7 @@ onAuthStateChanged(auth, async (user) => {
     A.settings = { ...A.settings, ...(s.data() || {}) }; brand(); renderSettings(); renderAll(); }));
   subs.push(onSnapshot(doc(db, 'settings/messages'), { includeMetadataChanges: true }, (s) => { if (s.exists() || !s.metadata.fromCache) renderNotifs(s.data() || {}); }, (e) => console.error('messages', e)));
   if (!(import.meta.env.DEV && localStorage.__stallTest)) subs.push(onSnapshot(collection(db, 'classes'), (q) => { A.classes = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); markLoaded(); renderAll(); }, (e) => console.error('classes', e)));
-  subs.push(onSnapshot(collection(db, 'members'), (q) => { A.members = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); }));
+  subs.push(onSnapshot(collection(db, 'members'), (q) => { A.members = new Map(q.docs.map((d) => [d.id, { id: d.id, ...d.data() }])); renderAll(); if (!$('v-members').hidden) loadVisits(true); }));
   subs.push(onSnapshot(collection(db, 'admins'), (q) => { A.admins = q.docs.map((d) => ({ phone: d.id, ...d.data() })); renderAdmins(); }, (e) => console.error('admins', e)));
   subs.push(onSnapshot(doc(db, 'bot/config'), { includeMetadataChanges: true }, (s) => { if (s.exists() || !s.metadata.fromCache) renderBot(s.data() || {}); }, (e) => console.error('bot', e)));
   subs.push(onSnapshot(query(collection(db, 'chats'), where('needsReply', '==', true)), (q) => renderBotWait(q.docs.map((d) => ({ id: d.id, ...d.data() }))), (e) => console.error('chats', e)));
@@ -108,6 +108,7 @@ function route() {
   VIEWS.forEach((x) => { $('v-' + x).hidden = x !== v; });
   document.querySelectorAll('nav.tabs a').forEach((a) => a.removeAttribute('aria-current'));
   document.querySelector(`nav.tabs a[href="#${v}"]`)?.setAttribute('aria-current', 'page');
+  if (v === 'members') loadVisits();
 }
 addEventListener('hashchange', () => { if (!$('tabs').hidden) route(); });
 
@@ -192,18 +193,43 @@ function renderWeek() {
   }).join('');
 }
 
+/** Classes each member was registered to that already took place, cancelled ones not counted (the same count that makes a regular for the
+ *  debt, isRegular in functions/index.js). Counted by the database each time the tab opens; onlyNew: just members not counted yet. */
+const visits = new Map();
+async function loadVisits(onlyNew = false) {
+  const ids = [...A.members.keys()].filter((id) => !onlyNew || !visits.has(id));
+  if (!ids.length) return;
+  if (onlyNew) ids.forEach((id) => visits.set(id, null)); // on its way
+  const t = today(), bk = collection(db, 'bookings');
+  try {
+    // Today's classes one by one, since only some of them have started.
+    const now = Date.now(), todays = (await getDocsFromServer(query(bk, where('date', '==', t)))).docs.map((d) => d.data())
+      .filter((b) => b.status === 'booked' && studioEpoch(b.date, b.time) <= now);
+    for (let i = 0; i < ids.length; i += 25) {
+      await Promise.all(ids.slice(i, i + 25).map(async (id) => {
+        const n = (await getCountFromServer(query(bk, where('uid', '==', id), where('status', '==', 'booked'), where('date', '<', t)))).data().count;
+        visits.set(id, n + todays.filter((b) => b.uid === id).length);
+      }));
+      renderMembers();
+    }
+  } catch (e) {
+    console.error('visits', e);
+    ids.forEach((id) => { if (visits.get(id) === null) visits.delete(id); }); // try again next time
+  }
+}
+
 function renderMembers() {
   const q = $('q').value.trim();
   const rows = [...A.members.values()]
     .filter((m) => (!q || (m.name || '').includes(q) || (q.replace(/\D/g, '').length > 2 && (m.phone || '').includes(q.replace(/\D/g, '').replace(/^0/, ''))) || toLocal(m.phone).includes(q)) && (A.filt === 'all' || needs(m)))
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'he'));
   $('memBody').innerHTML = rows.map((m) => {
-    const nd = needs(m), { mon, credits } = balance(m);
+    const nd = needs(m), { mon, credits } = balance(m), been = visits.get(m.id) ?? '–';
     const until = mon ? m.unlimitedUntil : credits < 0 ? null : m.creditsExpire;
-    return `<tr><td class="c-main"><b>${esc(m.name || 'ללא שם')}</b>${nd ? `<br><span class="warn">${esc(nd)}</span>` : ''}<span class="mob"><bdi dir="ltr">${esc(toLocal(m.phone))}</bdi></span>${until ? `<span class="mob">בתוקף עד ${fmtFull(until)}</span>` : ''}</td><td class="c-hide" dir="ltr" style="text-align:end">${esc(toLocal(m.phone))}</td>
-      <td class="c-end">${esc(balText(m))}</td><td class="c-hide">${fmtFull(until)}</td>
+    return `<tr><td class="c-main"><b>${esc(m.name || 'ללא שם')}</b>${nd ? `<br><span class="warn">${esc(nd)}</span>` : ''}<span class="mob"><bdi dir="ltr">${esc(toLocal(m.phone))}</bdi></span>${until ? `<span class="mob">בתוקף עד ${fmtFull(until)}</span>` : ''}<span class="mob">כניסות עד היום: ${been}</span></td><td class="c-hide" dir="ltr" style="text-align:end">${esc(toLocal(m.phone))}</td>
+      <td class="c-end">${esc(balText(m))}</td><td class="c-hide">${been}</td><td class="c-hide">${fmtFull(until)}</td>
       <td class="c-act"><div class="row"><button data-sell="${esc(m.id)}">מכירה</button><button class="ghost" data-edit="${esc(m.id)}">עריכה</button></div></td></tr>`;
-  }).join('') || `<tr><td colspan="5" class="empty">${A.members.size ? 'לא נמצאו מתאמנות' : 'עוד אין מתאמנות. הן נוספות כשהן נרשמות באתר, או בכפתור "+ מתאמנת".'}</td></tr>`;
+  }).join('') || `<tr><td colspan="6" class="empty">${A.members.size ? 'לא נמצאו מתאמנות' : 'עוד אין מתאמנות. הן נוספות כשהן נרשמות באתר, או בכפתור "+ מתאמנת".'}</td></tr>`;
   labelRows($('memBody'));
 }
 
