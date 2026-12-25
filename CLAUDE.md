@@ -60,6 +60,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 
 - **Colours since 2026-12-25: peach `#f6bfa3` and dark teal `#134040`** (Gilad sent them, liked the sample and asked for them on the whole site, admin included). Where the notes
   below say dusty rose and plum, that was the look before; layout, fonts and illustration are the same. Tag `before-peach` = the last version in plum.
+- **Illustration since 2026-12-25: Warrior II on a mat** (Gilad's idea), inline in `web/index.html`, instead of the seated figure.
 - **Logo since 2026-12-25: an 8 that is also a person sitting cross-legged** (Gilad chose number 2 of `/logo8r`; an earlier one looked like a clothes hanger to him). Files in `docs/brand/`
   (teal, peach, peach on teal as SVG; `whatsapp-logo.png` for the WhatsApp Business profile, which Gilad uploads himself). On the site it is inline SVG, class `mark`, in both headers,
   the footer and `/terms`. The favicons use a thicker line. The leaf remains only as a small icon next to texts.
@@ -96,7 +97,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   versions that are both an 8 and a pose: six of them at `/logo8`. He liked the crossed-legs one but it
   looked like a clothes hanger to him, so `/logo8r` has five rounder ones. **He chose number 2 there; live.**
 - `/hero` (2026-12-25): seven other illustrations for the top of the site, which Gilad asked for, each inside the real header: lilies, downward dog, triangle with a block, savasana,
-  the logo as one line, Iyengar props, sea at sunset; the current one last. Same viewBox as in `web/index.html` (phones show only x 226 to 974; wide screens cut y above about 118). **He chose to keep the current one (2026-12-25).** Then he asked for Warrior II: `/warrior`, waiting for his answer.
+  the logo as one line, Iyengar props, sea at sunset; the current one last. Same viewBox as in `web/index.html` (phones show only x 226 to 974; wide screens cut y above about 118). **He chose to keep the current one (2026-12-25).** Then he asked for Warrior II (`/warrior`) and **put it on the site the same day**; the seated figure is in git history and at the end of `/hero`.
 - Publish: `npx firebase hosting:channel:deploy looks --config firebase.looks.json --project prod --expires 30d --no-authorized-domains`.
 
 ## Dropped: diary app preview (`design/`)
