@@ -95,6 +95,7 @@ main.admin{padding-block:26px 56px}
 .cls{all:unset;box-sizing:border-box;display:grid;gap:3px;padding:10px 11px;border-radius:10px;background:var(--sbg,var(--soft));cursor:pointer;transition:filter .15s}
 .st-vinyasa{--sc:var(--vinyasa);--sbg:var(--vinyasa-bg)}.st-hatha{--sc:var(--hatha);--sbg:var(--hatha-bg)}
 .st-yin{--sc:var(--yin);--sbg:var(--yin-bg)}.st-restorative{--sc:var(--restorative);--sbg:var(--restorative-bg)}
+.st-a{--sc:#1f5c5c;--sbg:#e0eeec}.st-b{--sc:#7d4a5e;--sbg:#f6e9ee}.st-c{--sc:#6b5518;--sbg:#f5eed8}.st-d{--sc:#3d5488;--sbg:#e8edf7}
 .cls.x{background:transparent;border:1px dashed #9ab5b2;opacity:.75}
 .cls .t{font-size:13px;font-weight:600;color:var(--sc,var(--muted))}
 .cls .n{font-weight:600;font-size:15px;line-height:1.3}

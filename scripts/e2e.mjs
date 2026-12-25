@@ -5,6 +5,7 @@
 import { createServer } from 'node:http';
 import { studioEpoch } from '../functions/time.js';
 import { guessGender, FEMALE, MALE } from '../functions/gender.js';
+import { styleFor, parseStyles } from '../web/src/style.js';
 import { countPunches, punch, loyaltyEvery } from '../functions/loyalty.js';
 import { redact } from '../functions/assistant.js';
 import { readFileSync } from 'node:fs';
@@ -572,6 +573,13 @@ console.log('Classes per week (the graph in the personal area)');
   ok(steadyFrom(day) === '2026-10-04' && ns(s(b('2026-10-03'), b('2026-10-04'), b('2026-12-19'), b('2026-12-20'), b('2026-12-25'))) === '100000000012', 'weeks run Sunday to Saturday, twelve of them');
   ok(s(b('2026-12-24', '09:00', 'cancelled'), b('2026-12-24', '10:00', 'wait'), b('2026-12-25', '11:30'), b('2026-12-26')).total === 0, 'only classes that ended, not cancelled ones or a waitlist');
   ok(s(b('2026-12-14'), b('2026-12-07')).streak === 2 && s(b('2026-12-21'), b('2026-12-14')).streak === 2 && s(b('2026-12-07')).streak === 0, "the current week doesn't break a streak before it is over, a skipped one does");
+}
+
+console.log('Class styles');
+{
+  const L = parseStyles(' איינגאר, ויניאסה,, איינגאר ,יין'), of = (style, name = 'שיעור', list = L) => styleFor({ style, name }, list).label;
+  ok(L.join() === 'איינגאר,ויניאסה,יין' && of('', 'איינגאר ערב') === 'איינגאר' && of('איינגאר') === 'איינגאר' && of('', 'אשטנגה') === 'ויניאסה', 'the list from the settings, and a style found in the name');
+  ok(of('vinyasa') === 'ויניאסה' && of('other', 'יין יוגה') === 'יוגה' && of('', 'האטה יוגה') === 'יוגה' && styleFor({ name: 'האטה יוגה' }).label === 'האטה' && of('ישן') === 'ישן', 'old classes keep their style, and one taken off the list is no longer guessed');
 }
 
 console.log('Firestore rules');

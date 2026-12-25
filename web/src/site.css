@@ -98,6 +98,8 @@ svg{flex-shrink:0}
 .style-tag>span{width:5px;height:5px;border-radius:50%;background:currentColor}
 .class-info .in-name{display:none}
 .style-vinyasa{--style:#55633f;--style-bg:#edf0e6}.style-hatha{--style:#8a4a2f;--style-bg:#f8e8df}.style-yin{--style:#69507a;--style-bg:#f1ebf4}.style-restorative{--style:#3f5f70;--style-bg:#e7eff2}
+/* styles the studio added in the settings */
+.style-a{--style:#1f5c5c;--style-bg:#e0eeec}.style-b{--style:#7d4a5e;--style-bg:#f6e9ee}.style-c{--style:#6b5518;--style-bg:#f5eed8}.style-d{--style:#3d5488;--style-bg:#e8edf7}
 .class-action{display:flex;flex-direction:column;align-items:center;gap:6px}
 .class-action .btn{min-width:128px}
 .class-action>span{display:inline-flex;align-items:center;gap:5px;font-size:15px;color:var(--mute);white-space:nowrap}

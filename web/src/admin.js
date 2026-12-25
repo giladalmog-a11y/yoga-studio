@@ -4,11 +4,12 @@ import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { phoneField, bindPhone, readPhone, formatPhone as toLocal } from './phone.js';
 import { AT_META, reminderPicker } from './reminders.js';
+import { DEFAULT_STYLES, parseStyles, chosenStyle, styleFor } from './style.js';
 import TEMPLATES from '../../docs/whatsapp-templates.json';
 import { $, esc, DAYS, today, addDays, dow, fmt, fmtFull, endT, rng, money, studioEpoch, dateOfTs, timeOfTs, toast, openDialog, closeDialog, busy } from './util.js';
 
 const A = {
-  settings: { name: 'סטודיו יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1, loyaltyEvery: 10, debtAfter: 10, debtMax: 5, teachers: [], rooms: [] },
+  settings: { name: 'סטודיו יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1, loyaltyEvery: 10, debtAfter: 10, debtMax: 5, styles: DEFAULT_STYLES, teachers: [], rooms: [] },
   classes: new Map(), sessions: new Map(), members: new Map(), products: [], orders: [],
   wk: 0, filt: 'all', dlg: null, dlgBookings: [], ordMonth: '', ordFilt: 'all',
 };
@@ -97,11 +98,6 @@ function markLoaded() { loaded = true; clearTimeout(dogTimer); }
 
 // Same wordmark as the customer site: the studio name without its trailing "יוגה".
 function brand() { const n = A.settings.name || ''; $('brandMain').textContent = n.replace(/\s*יוגה\s*$/, '') || n || 'לילינבלום 8'; }
-// Style colour for a class in the week grid (same rules as the customer site).
-const styleKey = (c) => (c.style && c.style !== 'other' ? c.style
-  : /ויניאסה|וינאסה|vinyasa|אשטנגה|זרימ/i.test(c.name) ? 'vinyasa' : /האטה|hatha/i.test(c.name) ? 'hatha'
-  : /יין|yin/i.test(c.name) ? 'yin' : /משקם|רסטור|restor/i.test(c.name) ? 'restorative' : 'other');
-
 /* --------------------------------------------------------------- routing -- */
 function route() {
   const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'schedule';
@@ -186,7 +182,7 @@ function renderWeek() {
     return `<div class="day${date === t ? ' today' : ''}${date < t ? ' past' : ''}"><h3>${DAYS[dow(date)]}<small>${fmt(date)}${date === t ? ' · היום' : ''}</small></h3>${
       list.map((c) => {
         const o = occ(date, c), full = o.count >= o.cap;
-        return `<button class="cls st-${styleKey(c)}${o.cancelled ? ' x' : ''}" data-open="${date}|${esc(c.id)}"><span class="t">${rng(c.time, endT(c.time, c.dur))}</span><span class="n">${esc(c.name)}${c.date ? ' <small class="once">חד פעמי</small>' : ''}</span>
+        return `<button class="cls st-${styleFor(c, A.settings.styles).color}${o.cancelled ? ' x' : ''}" data-open="${date}|${esc(c.id)}"><span class="t">${rng(c.time, endT(c.time, c.dur))}</span><span class="n">${esc(c.name)}${c.date ? ' <small class="once">חד פעמי</small>' : ''}</span>
           <span class="who">${esc(o.teacher)}</span>${o.cancelled ? '<span class="occ"><em>בוטל</em></span>'
           : `<span class="meter${full ? ' full' : ''}"><i style="width:${Math.min(100, (o.count / o.cap) * 100)}%"></i></span><span class="occ"><span>${o.count}/${o.cap}</span>${full ? `<em>מלא${o.wait ? ` · ${o.wait} בהמתנה` : ''}</em>` : `<span>${o.cap - o.count} מקומות</span>`}</span>`}</button>`;
       }).join('') || '<div class="empty">אין שיעורים</div>'}</div>`;
@@ -305,14 +301,14 @@ let settingsIn = false, settingsShown = {};
 const readSettings = () => ({
   name: $('sName').value.trim() || 'לילינבלום 8 יוגה', address: $('sAddr').value.trim().slice(0, 120), cancelHours: Math.max(0, +$('sCancelH').value || 0),
   bookDays: Math.max(1, +$('sBookD').value || 14), trialCredits: Math.max(0, +$('sTrial').value || 0), loyaltyEvery: +$('sLoyal').value, debtAfter: +$('sDebtAfter').value, debtMax: +$('sDebtMax').value, onlinePayments: $('sOnline').checked,
-  teachers: $('sTeach').value.split(',').map((x) => x.trim()).filter(Boolean),
+  teachers: $('sTeach').value.split(',').map((x) => x.trim()).filter(Boolean), styles: parseStyles($('sStyles').value),
 });
 const lockSettings = (on) => $('setF').querySelectorAll('input, select, textarea, button').forEach((el) => { el.disabled = on; });
 function renderSettings() {
   if (settingsIn && document.activeElement?.closest('#setF')) return;
   const s = A.settings;
   $('sName').value = s.name || ''; $('sAddr').value = s.address || ''; $('sCancelH').value = s.cancelHours; $('sBookD').value = s.bookDays; $('sTrial').value = s.trialCredits; $('sLoyal').value = s.loyaltyEvery; $('sDebtAfter').value = s.debtAfter; $('sDebtMax').value = s.debtMax;
-  $('sOnline').checked = s.onlinePayments === true; $('sTeach').value = (s.teachers || []).join(', ');
+  $('sOnline').checked = s.onlinePayments === true; $('sTeach').value = (s.teachers || []).join(', '); $('sStyles').value = (s.styles || []).join(', ');
   $('custLink').innerHTML = `דף ההרשמה ללקוחות: <bdi dir="ltr">${esc(location.origin)}/</bdi>`;
   settingsShown = readSettings(); settingsIn = true; lockSettings(false);
 }
@@ -475,8 +471,10 @@ function numOf(id, label, min = 0) {
   return Math.max(min, Math.round(+v));
 }
 // Descriptive fields shown on the customer site (style colour, level line, details text).
-const STYLE_OPTS = [['', 'לפי שם השיעור'], ['vinyasa', 'ויניאסה'], ['hatha', 'האטה'], ['yin', 'יין'], ['restorative', 'משקם'], ['other', 'אחר']];
-const descFields = (p, c = {}) => `<div class="grid2"><label>סגנון<select id="${p}Style">${STYLE_OPTS.map(([v, l]) => `<option value="${v}"${(c.style || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+/** The styles in the settings, and the one this class already has even if it was taken off the list. */
+const styleOpts = (cur) => [['', 'לפי שם השיעור'], ...[...new Set([...(A.settings.styles || []), cur])].filter((x) => x && x !== 'other').map((x) => [x, x]), ['other', 'אחר']]
+  .map(([v, l]) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(l)}</option>`).join('');
+const descFields = (p, c = {}) => `<div class="grid2"><label>סגנון<select id="${p}Style">${styleOpts(chosenStyle(c))}</select></label>
   <label>רמה<input id="${p}Level" value="${esc(c.level || '')}" placeholder="למשל לכל הרמות"></label></div>
   <label>תיאור (מופיע בפרטי השיעור)<textarea id="${p}Desc" rows="3" maxlength="400" placeholder="כמה מילים על השיעור">${esc(c.desc || '')}</textarea></label>`;
 const readDesc = (p) => ({ style: $(p + 'Style').value, level: $(p + 'Level').value.trim().slice(0, 40), desc: $(p + 'Desc').value.trim().slice(0, 400) });

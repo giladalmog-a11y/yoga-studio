@@ -416,7 +416,7 @@ export const adminEditClass = onCall(async (req) => {
   const dur = Math.min(240, Math.max(15, Math.round(Number(d.dur) || 60)));
   const upd = {
     name, time, dur, cap: capOf(d.cap), teacher: str(d.teacher ?? '', 60), room: str(d.room ?? '', 60),
-    style: ['vinyasa', 'hatha', 'yin', 'restorative', 'other', ''].includes(d.style) ? d.style : '',
+    style: str(d.style ?? '', 30),
     level: str(d.level ?? '', 40), desc: str(d.desc ?? '', 400),
   };
   const clsRef = db.doc(`classes/${classId}`);

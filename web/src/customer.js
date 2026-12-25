@@ -8,6 +8,7 @@ import { icon } from './icons.js';
 import { AT_META, reminderPicker } from './reminders.js';
 import { openWallet, warmUpWallet } from './grow.js';
 import { steadyCard, steadyFrom } from './steady.js';
+import { styleFor } from './style.js';
 
 const S = {
   authReady: false, user: null, member: undefined, loadErr: false, isAdmin: false,
@@ -21,25 +22,9 @@ let subs = [];
 const stop = () => { subs.forEach((u) => u()); subs = []; };
 
 /* --------------------------------------------------------------- styles -- */
-// A class's style comes from its `style` field (set in the admin site), else from its name.
-const STYLES = {
-  vinyasa: { label: 'ויניאסה', level: 'לכל הרמות', desc: 'תרגול זורם שמחבר בין נשימה לתנועה. חימום עדין, רצפים מחושבים ורגע של שקט.' },
-  hatha: { label: 'האטה', level: 'מתאים למתחילים', desc: 'תרגול איטי ומדויק, עם זמן להתמקם בכל תנוחה ולהקשיב לגוף.' },
-  yin: { label: 'יין', level: 'לכל הרמות', desc: 'תנוחות ממושכות ושקטות על המזרן, לשחרור עמוק ולאיפוס בסוף היום.' },
-  restorative: { label: 'משקם', level: 'לכל הרמות', desc: 'תרגול מרגיע עם אביזרים ותמיכה מלאה, כדי לנוח באמת.' },
-  other: { label: 'יוגה', level: 'לכל הרמות', desc: 'שיעור יוגה בקבוצה קטנה, בקצב שמתאים לך.' },
-};
-function styleOf(c) {
-  if (c.style && STYLES[c.style]) return c.style;
-  const n = c.name || '';
-  if (/ויניאסה|וינאסה|vinyasa|אשטנגה|זרימ/i.test(n)) return 'vinyasa';
-  if (/האטה|hatha/i.test(n)) return 'hatha';
-  if (/יין|yin/i.test(n)) return 'yin';
-  if (/משקם|רסטור|restor/i.test(n)) return 'restorative';
-  return 'other';
-}
-const levelOf = (c) => c.level || STYLES[styleOf(c)].level;
-const descOf = (c) => c.desc || STYLES[styleOf(c)].desc;
+const styleOf = (c) => styleFor(c, S.settings.styles);
+const levelOf = (c) => c.level || styleOf(c).level;
+const descOf = (c) => c.desc || styleOf(c).desc;
 
 /* ------------------------------------------------------------- formatting -- */
 const SHORT = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳'];
@@ -362,11 +347,11 @@ function renderWeek() {
 
 function renderFilters() {
   const all = [...S.classes.values()];
-  const styles = [...new Set(all.map(styleOf))].sort((a, b) => STYLES[a].label.localeCompare(STYLES[b].label, 'he'));
+  const styles = [...new Set(all.map((c) => styleOf(c).label))].sort((a, b) => a.localeCompare(b, 'he'));
   const teachers = [...new Set(all.map((c) => c.teacher).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'he'));
   if (S.fStyle !== 'all' && !styles.includes(S.fStyle)) S.fStyle = 'all';
   if (S.fTeacher !== 'all' && !teachers.includes(S.fTeacher)) S.fTeacher = 'all';
-  const sHtml = `<option value="all">כל הסגנונות</option>${styles.map((s) => `<option value="${s}"${s === S.fStyle ? ' selected' : ''}>${esc(STYLES[s].label)}</option>`).join('')}`;
+  const sHtml = `<option value="all">כל הסגנונות</option>${styles.map((s) => `<option value="${esc(s)}"${s === S.fStyle ? ' selected' : ''}>${esc(s)}</option>`).join('')}`;
   const tHtml = `<option value="all">כל המורים</option>${teachers.map((t) => `<option value="${esc(t)}"${t === S.fTeacher ? ' selected' : ''}>${esc(t)}</option>`).join('')}`;
   if ($('fStyle').innerHTML !== sHtml) $('fStyle').innerHTML = sHtml;
   if ($('fTeacher').innerHTML !== tHtml) $('fTeacher').innerHTML = tHtml;
@@ -381,7 +366,7 @@ function renderClasses() {
     return;
   }
   const d = S.day, day = classesOn(d);
-  const list = day.filter((c) => (S.fStyle === 'all' || styleOf(c) === S.fStyle) && (S.fTeacher === 'all' || occurrence(d, c).teacher === S.fTeacher));
+  const list = day.filter((c) => (S.fStyle === 'all' || styleOf(c).label === S.fStyle) && (S.fTeacher === 'all' || occurrence(d, c).teacher === S.fTeacher));
   $('dayTitle').innerHTML = `יום ${DAYS[dow(d)]}<span> ${esc(dayMonth(d))}</span>`;
   $('classCount').textContent = list.length === 1 ? 'שיעור אחד' : `${list.length} שיעורים`;
   if (!list.length) {
@@ -395,7 +380,7 @@ function renderClasses() {
     const o = occurrence(d, c), f = offer(d, c, o), st = styleOf(c);
     return `<article class="class-card${f.booked ? ' is-booked' : ''}${o.cancelled ? ' is-off' : ''}" data-card="${esc(c.id)}" tabindex="0" aria-label="${esc(o.name)}, ${esc(o.time)}">
       <div class="class-time"><strong>${esc(o.time)}</strong><span>עד ${endOf(o.time, o.dur)}</span><span class="time-period">${period(o.time)}</span></div>
-      <div class="class-info style-${st}"><span class="style-tag${o.name.includes(STYLES[st].label) ? ' in-name' : ''}"><span></span>${esc(STYLES[st].label)}</span><h4>${esc(o.name)}</h4>${/class="(state|full)"/.test(f.state || '') ? `<span class="phone-state">${f.state}</span>` : ''}
+      <div class="class-info style-${st.color}"><span class="style-tag${o.name.includes(st.label) ? ' in-name' : ''}"><span></span>${esc(st.label)}</span><h4>${esc(o.name)}</h4>${/class="(state|full)"/.test(f.state || '') ? `<span class="phone-state">${f.state}</span>` : ''}
         <div class="class-meta">${o.teacher ? `<span>${esc(o.teacher)}</span><span class="meta-divider">·</span>` : ''}<span>${icon('clock', 11)}${esc(o.dur)} דק׳</span></div>
         <span class="level">${esc(levelOf(c))}</span></div>
       <div class="class-action">${f.btn}${f.state}</div>
@@ -485,7 +470,7 @@ function openClass(classId, d = S.day) {
   const c = S.classes.get(classId);
   if (!c) return;
   const o = occurrence(d, c), f = offer(d, c, o), st = styleOf(c);
-  openModal('class', `<span class="style-tag style-${st}" style="justify-self:start"><span></span>${esc(STYLES[st].label)}</span>
+  openModal('class', `<span class="style-tag style-${st.color}" style="justify-self:start"><span></span>${esc(st.label)}</span>
     <h2 class="dialog-title">${esc(o.name)}</h2>
     <p class="muted">${esc(descOf(c))}</p>
     <div class="dialog-details">
