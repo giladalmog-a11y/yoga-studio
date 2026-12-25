@@ -68,7 +68,8 @@ const sessionId = (date, classId) => `${date}_${classId}`;
 
 /* ---------------------------------------------------------------- booking -- */
 
-async function bookFor(uid, { classId, date }, { admin = false, free = false } = {}) {
+/** assistant: asked for on WhatsApp. Its answer is the confirmation, so no automatic message; and a full class is refused unless she asked for the waitlist. */
+async function bookFor(uid, { classId, date }, { admin = false, free = false, assistant = false, waitlist = !assistant } = {}) {
   if (!T.isDate(date) || typeof classId !== 'string' || !/^[\w-]{1,60}$/.test(classId)) fail('invalid-argument', 'פרטי שיעור לא תקינים');
   const sid = sessionId(date, classId);
   const sesRef = db.doc(`sessions/${sid}`), memRef = db.doc(`members/${uid}`), bkRef = db.doc(`bookings/${sid}_${uid}`);
@@ -96,30 +97,32 @@ async function bookFor(uid, { classId, date }, { admin = false, free = false } =
 
     const base = {
       uid, sessionId: sid, classId, date, time: c.time, className: c.name, memberName: m.name,
-      attended: false, createdAt: now, bookedBy: admin ? 'admin' : 'member',
+      attended: false, createdAt: now, bookedBy: admin ? 'admin' : assistant ? 'assistant' : 'member',
     };
+    const about = assistant ? { name: s.name, when: whenOf(s), lateNow: now > s.startAt - st.cancelHours * 3600e3 } : {};
     if (s.count >= s.cap) {
+      if (!waitlist) fail('failed-precondition', 'השיעור מלא', { full: true });
       s.waitCount += 1;
       tx.set(sesRef, s);
       tx.set(bkRef, { ...base, status: 'wait', paidWith: null });
-      if (s.startAt > now) notify(tx, 'waitlist_joined', uid, m, [s.name, whenOf(s)], { bookingId: bkRef.id });
-      return { status: 'wait', position: s.waitCount, credits: m.credits || 0 };
+      if (s.startAt > now && !assistant) notify(tx, 'waitlist_joined', uid, m, [s.name, whenOf(s)], { bookingId: bkRef.id });
+      return { status: 'wait', position: s.waitCount, credits: m.credits || 0, ...about };
     }
     s.count += 1;
     s.counted = false; // added after the class: countPunches looks at it again
     if (ent === 'credit') tx.update(memRef, { credits: FieldValue.increment(-1) });
     tx.set(sesRef, s);
     tx.set(bkRef, { ...base, status: 'booked', paidWith: ent });
-    if (s.startAt > now) notify(tx, 'class_booked', uid, m, [s.name, whenOf(s), st.cancelHours], { bookingId: bkRef.id });
+    if (s.startAt > now && !assistant) notify(tx, 'class_booked', uid, m, [s.name, whenOf(s), st.cancelHours], { bookingId: bkRef.id });
     // Her balance after this booking: the page shows it at once instead of waiting for (possibly stale) reads.
-    return { status: 'booked', credits: (m.credits || 0) - (ent === 'credit' ? 1 : 0) };
+    return { status: 'booked', credits: (m.credits || 0) - (ent === 'credit' ? 1 : 0), ...about, ...(assistant && { paidWith: ent }) };
   });
 }
 
 /** An entry given back after the class was counted: the punch goes too. */
 const unpunch = (b) => (b.punched ? { punches: FieldValue.increment(-1) } : {});
 
-async function cancelBooking(bookingId, { actor, admin = false, acceptLate = false, refund } = {}) {
+async function cancelBooking(bookingId, { actor, admin = false, acceptLate = false, refund, assistant = false } = {}) {
   if (typeof bookingId !== 'string' || !/^[\w-]{1,200}$/.test(bookingId)) fail('invalid-argument', 'הזמנה לא תקינה');
   const bkRef = db.doc(`bookings/${bookingId}`);
 
@@ -135,12 +138,12 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
     const [ses, st, own] = await Promise.all([tx.get(sesRef), settings(tx), tx.get(db.doc(`members/${b.uid}`))]);
     const s = ses.data();
     const ownCredits = own.exists ? own.data().credits || 0 : 0;
-    const now = Date.now();
+    const now = Date.now(), about = assistant ? { name: s.name, when: whenOf(s), paidWith: b.paidWith } : {};
 
     if (b.status === 'wait') {
       tx.update(sesRef, { waitCount: FieldValue.increment(-1) });
       tx.update(bkRef, { status: 'cancelled', cancelledAt: now, wasWaiting: true });
-      return { refunded: false, late: false, promoted: null, credits: ownCredits };
+      return { refunded: false, late: false, promoted: null, credits: ownCredits, ...about, ...(assistant && { waiting: true }) };
     }
 
     if (!admin && s.startAt <= now) fail('failed-precondition', 'השיעור כבר התחיל, אי אפשר לבטל');
@@ -158,9 +161,9 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
       .where('status', '==', 'wait').orderBy('createdAt').limit(10));
     const mems = await Promise.all(waitQ.docs.map((d) => tx.get(db.doc(`members/${d.data().uid}`))));
 
-    tx.update(bkRef, { status: 'cancelled', cancelledAt: now, late, refunded: giveBack, cancelledBy: admin ? 'admin' : 'member' });
+    tx.update(bkRef, { status: 'cancelled', cancelledAt: now, late, refunded: giveBack, cancelledBy: admin ? 'admin' : assistant ? 'assistant' : 'member' });
     if (giveBack) tx.update(db.doc(`members/${b.uid}`), { credits: FieldValue.increment(1), ...unpunch(b) });
-    if (s.startAt > now && own.exists) {
+    if (s.startAt > now && own.exists && !assistant) {
       const entry = giveBack ? 'חזרה לכרטיסייה שלך' : b.paidWith !== 'credit' ? 'אין שינוי בחשבון שלך'
         : late ? `לא חזרה, כי הביטול היה פחות מ-${st.cancelHours} שעות לפני השיעור` : 'לא חזרה לכרטיסייה';
       notify(tx, 'booking_cancelled', b.uid, own.data(), [s.name, whenOf(s), entry], { bookingId });
@@ -180,7 +183,7 @@ async function cancelBooking(bookingId, { actor, admin = false, acceptLate = fal
       }
     }
     tx.update(sesRef, promoted ? { waitCount: FieldValue.increment(-1) } : { count: FieldValue.increment(-1) });
-    return { refunded: giveBack, late, promoted, credits: ownCredits + (giveBack ? 1 : 0) };
+    return { refunded: giveBack, late, promoted, credits: ownCredits + (giveBack ? 1 : 0), ...about };
   });
 }
 
@@ -229,11 +232,17 @@ export const whatsappWebhook = onRequest({ secrets: [WA_WEBHOOK_TOKEN] }, async 
   try { await saveIncoming(db, req.body); res.status(200).send('ok'); } catch (e) { console.error('whatsapp webhook', e); res.status(500).send('retry'); }
 });
 
+/** The only two things the assistant can do, by the same rules as the site. */
+const ASSISTANT_MAY = {
+  book: (uid, cls, waitlist) => bookFor(uid, cls, { assistant: true, waitlist }),
+  cancel: (uid, bookingId, acceptLate) => cancelBooking(bookingId, { actor: uid, acceptLate, assistant: true }),
+};
+
 export const answerWhatsApp = onDocumentCreated({ document: 'chats/{phone}/messages/{id}', secrets: [D360_API_KEY, ANTHROPIC_API_KEY], timeoutSeconds: 180, memory: '512MiB' }, async (event) => {
   const m = event.data?.data();
   if (!m || m.from !== 'customer') return;
   const { phone, id } = event.params;
-  console.log('assistant:', await answer({ db, auth: getAuth(), phone, id, m, claudeKey: ANTHROPIC_API_KEY.value(), waKey: D360_API_KEY.value() }));
+  console.log('assistant:', await answer({ db, auth: getAuth(), phone, id, m, claudeKey: ANTHROPIC_API_KEY.value(), waKey: D360_API_KEY.value(), act: ASSISTANT_MAY }));
 });
 
 /* ------------------------------------------------------- member callables -- */

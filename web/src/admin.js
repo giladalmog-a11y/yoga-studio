@@ -421,7 +421,7 @@ function renderSessionLists() {
   $('addBtn').textContent = booked.length >= o.cap ? 'לרשימת המתנה' : 'רישום';
   const refund = $('refund')?.checked !== false; // keep her choice when the list refreshes
   const paid = (b) => b.paidWith === 'monthly' ? 'מנוי' : b.paidWith === 'free' ? 'ללא חיוב' : 'כרטיסייה';
-  $('dLists').innerHTML = `<h3>רשומות</h3><ul class="list" style="margin-top:8px">${booked.map((b) => `<li><span class="nm">${esc(b.memberName)}<br><small>${paid(b)}${b.bookedBy === 'admin' ? ' · נרשמה בסטודיו' : ''}</small></span>
+  $('dLists').innerHTML = `<h3>רשומות</h3><ul class="list" style="margin-top:8px">${booked.map((b) => `<li><span class="nm">${esc(b.memberName)}<br><small>${paid(b)}${b.bookedBy === 'admin' ? ' · נרשמה בסטודיו' : b.bookedBy === 'assistant' ? ' · נרשמה בוואטסאפ' : ''}</small></span>
       <label class="chk"><input type="checkbox" data-att="${esc(b.id)}" ${b.attended ? 'checked' : ''}>הגיעה</label><button class="danger" data-acancel="${esc(b.id)}">ביטול</button></li>`).join('') || '<li class="empty">עוד אין רשומות</li>'}</ul>
     ${booked.some((b) => b.paidWith === 'credit') ? `<label class="chk" style="margin-top:8px"><input type="checkbox" id="refund" ${refund ? 'checked' : ''}>להחזיר כניסה כשמבטלים</label>` : ''}
     ${wait.length ? `<h3 style="margin-top:14px">רשימת המתנה</h3><ul class="list" style="margin-top:8px">${wait.map((b, i) => `<li><span class="nm">${i + 1}. ${esc(b.memberName)}</span><button class="danger" data-acancel="${esc(b.id)}">הסרה</button></li>`).join('')}</ul>` : ''}`;

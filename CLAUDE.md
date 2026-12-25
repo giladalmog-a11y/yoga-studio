@@ -52,7 +52,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (134 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (151 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -144,7 +144,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 134 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 151 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -298,11 +298,11 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 5. **WhatsApp**. The studio's own number, 050-2405854 (eSIM in Gilad's phone, account opened 2026-12-22), works both in the
    WhatsApp Business app (Shira answers there) and through the API ("coexistence"), via **360dialog** (€49 a month). Connected and
    checked 2026-12-22: the app still works and the API key is accepted.
-   - **The assistant (Gilad asked for it on 2026-12-23, replacing "no bot" of the day before): answers questions, no actions.** It may tell a
-     customer her own balance (found by her number), and may answer every number. Checked with 25 questions to the real model (`scripts/try-assistant.mjs`, with the emulators running; run it after changing the rules). It has no tools: the server sends it the timetable with free places, prices, policy, Shira's notes and the
+   - **The assistant (Gilad asked for it on 2026-12-23, replacing "no bot" of the day before): answers questions, and since 2026-12-25 books and cancels (next item).** It may tell a
+     customer her own balance (found by her number), and may answer every number. Checked with 25 questions to the real model (`scripts/try-assistant.mjs`, with the emulators running; run it after changing the rules). The server sends it the timetable with where there is room (never numbers), prices, policy, Shira's notes and the
      balance. It hands injuries, pregnancy, refunds, complaints and anything it doesn't know to Shira; those chats are listed in the admin
      settings ("העוזרת בוואטסאפ", with the switch and the notes). After Shira answers from the app it is quiet in that chat for 12 hours.
-     One plain Messages API call per answer (`claude-opus-5-6`, low effort, refusal fallbacks on); limits: 500 answers a day, 40 per number.
+     Messages API, one call per answer and one more per action (`claude-opus-5-6`, low effort, refusal fallbacks on); limits: 500 answers a day, 40 per number.
      Names and phone numbers from the account aren't sent to Claude, and ID/card numbers are blanked before saving. The policy text in
      `assistant.js` repeats `/terms`: change both together.
      Meta (policy read 2026-12-23): automation is allowed within 24 hours if there is a clear way to reach a person; platforms whose main product is an AI
@@ -316,6 +316,12 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      **It also gets the automatic messages she was sent in the last 3 days** (`summary()` in `messages.js`, without her name; since 2026-12-24). Before that it
      answered "תודה" after a booking confirmation with "news" about the same class. A thank you gets one short sentence, and it doesn't correct earlier
      answers on its own when the timetable changed, only when asked or when she is about to come at the old time.
+   - **Booking and cancelling by WhatsApp (Gilad, 2026-12-25)**: tools `book_class` and `cancel_class` in `assistant.js` call the site's own `bookFor` / `cancelBooking`, so the
+     same rules apply. Who she is comes only from the WhatsApp number; nobody can book or cancel for someone else, and a number without an account is sent to the site first.
+     **His rule: it never says how many people are in a class that isn't full.** The numbers aren't sent to Claude at all ("יש מקום" / "מלא"), and it doesn't give waitlist numbers either. Keep it that way.
+     A full class: the waitlist only when she asks for it. Late cancellation: the server refuses until she was asked (`chats.lateAsked`), whatever Claude says. Its answer is the only
+     confirmation: no `class_booked` / `booking_cancelled` / `waitlist_joined` message on top (Claude's choice, Gilad was told); if Claude fails after acting, a fixed text tells her. Buying stays on the site.
+     Bookings carry `bookedBy: 'assistant'` ("נרשמה בוואטסאפ" in the admin class window). Whole conversations with the real model: `scripts/try-booking.mjs`; run it and `try-assistant.mjs` one after the other, not together.
    - **Shira in the loop (Gilad, 2026-12-23)**: when the assistant hands a chat over, `passToShira` alerts the numbers in `bot/config.alerts` (Shira's private
      one; editable in the admin site), once per wait and again after 2 hours. **She can answer by replying to the alert**: `relay()` finds the customer by the
      quoted message (or the only one waiting; with several it asks her to quote), Claude words her answer without adding facts, it is sent, and she

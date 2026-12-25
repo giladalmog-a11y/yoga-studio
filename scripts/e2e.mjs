@@ -63,13 +63,14 @@ console.log('WhatsApp welcome');
 const waSent = [], waText = [], claude = [];
 let refused = 0;
 let claudeSays = {};
+const claudeDoes = []; // tool calls it makes before the answer, one response each
 const wa = createServer((req, res) => {
   let b = ''; req.on('data', (c) => { b += c; }).on('end', () => {
     res.setHeader('content-type', 'application/json');
     if (req.url.startsWith('/v1/messages')) { // Claude
       claude.push({ key: req.headers.authorization, ...JSON.parse(b) });
       if (claudeSays.status) { res.statusCode = claudeSays.status; res.end('{"type":"error","error":{"type":"invalid_request_error","message":"no"}}'); return; }
-      res.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify(claudeSays) }] }));
+      res.end(JSON.stringify({ id: 'msg_1', type: 'message', role: 'assistant', model: 'claude-opus-5-6', stop_reason: 'end_turn', usage: { input_tokens: 1, output_tokens: 1 }, content: [{ type: 'text', text: JSON.stringify(claudeSays) }], ...claudeDoes.shift() }));
       return;
     }
     const m = JSON.parse(b);
@@ -366,10 +367,74 @@ console.log('WhatsApp assistant');
   await until(() => waText.length); await quiet();
   const c0 = claude[0], sys = c0?.system.map((x) => x.text).join('\n') || '', left = (await member(A.uid)).credits;
   ok(claude.length === 1 && waText.length === 1 && waText[0].to === phones.a.slice(1) && waText[0].text.body === claudeSays.reply, 'two messages in a row (one delivered twice) get one answer', JSON.stringify([claude.length, waText]));
-  ok(c0?.key === 'Bearer local-claude' && c0.model === 'claude-opus-5-6' && !c0.tools, 'asks Claude, with no tools it could act with');
-  ok(sys.includes(`נשארו לה ${left} כניסות`) && sys.includes('חניה: ברחוב') && /₪/.test(sys) && /מקומות פנויים/.test(sys), 'knows her balance, the notes, prices and free places', sys.slice(-500));
+  ok(c0?.key === 'Bearer local-claude' && c0.model === 'claude-opus-5-6' && c0.tools.map((t) => t.name).join() === 'book_class,cancel_class', 'asks Claude, with two tools only: book and cancel');
+  ok(sys.includes(`נשארו לה ${left} כניסות`) && sys.includes('חניה: ברחוב') && /₪/.test(sys) && /: יש מקום/.test(sys), 'knows her balance, the notes, prices and where there is room', sys.slice(-500));
   ok(/הודעות אוטומטיות שנשלחו אליה[^]*אישור (הרשמה|רכישה)/.test(sys), 'knows which automatic messages she got', sys.slice(-300));
   ok(!sys.includes('בת בית') && !sys.includes('אביב אלף') && !JSON.stringify(c0).includes('038217618') && JSON.stringify(c0.messages).includes('ויש מקום מחר'), 'no names and no ID number are sent to Claude');
+
+  // Booking and cancelling for the person who writes.
+  {
+    const P = phones.a, d3 = addDays(today, 3), cls = async (id, name, cap, date = d3, time = '18:00') => { await db.doc(`classes/${id}`).set({ day: dow(date), date, time, dur: 60, name, teacher: 'נועה', cap, active: true }); return `${date}_${id}`; };
+    const free = await cls(`as1${run}`, 'שיעור עוזרת', 7), full = await cls(`as2${run}`, 'שיעור מלא', 1);
+    await db.doc(`members/${A.uid}`).update({ credits: 5, creditsExpire: null, unlimitedUntil: null });
+    await db.doc(`members/${B.uid}`).update({ credits: 5, creditsExpire: null, unlimitedUntil: null });
+    await call(B, 'book', { classId: `as1${run}`, date: d3 }); await call(B, 'book', { classId: `as2${run}`, date: d3 });
+    const use = (...calls) => ({ stop_reason: 'tool_use', content: calls.map(([name, input], i) => ({ type: 'tool_use', id: `tu_${claude.length}_${i}`, name, input })) });
+    const results = () => claude.at(-1).messages.at(-1).content; // what the tools answered
+    const talk = async (text, ...does) => { claudeDoes.push(...does); const n = waText.length; claudeSays = { reply: `תשובה ${k}`, needs_shira: false }; await say(P, text).send(); return until(() => waText.length > n); };
+    const bk = async (s, u = A) => (await db.doc(`bookings/${s}_${u.uid}`).get()).data()?.status, credits = async () => (await member(A.uid)).credits;
+    const B0 = [['book_class', { session: free, waitlist: false }]];
+
+    ok(await talk('תרשמי אותי לשיעור עוזרת', use(...B0)) && await bk(free) === 'booked' && await credits() === 4 && /^בוצע: הרשמה לשיעור שיעור עוזרת, יום .*נשארו 4/.test(results()[0].content), 'books the class she asked for, with an entry', JSON.stringify(results()));
+    ok((await db.collection('notifications').where('bookingId', '==', `${free}_${A.uid}`).get()).empty, 'its answer is the confirmation: no automatic message on top');
+    await talk('לאן אני רשומה?');
+    const now = claude.at(-1).system[1].text;
+    ok(now.includes(`[${free}] שיעור עוזרת`) && now.includes('ההרשמות שלה'), 'knows what she is registered to');
+    ok(!/מקומות פנויים|\d+ (מקומות|רשומ|נרשמ)/.test(now) && now.includes('שיעור מלא') && /שיעור מלא, 60 דקות.*: מלא/.test(now), 'is never told how many people are in a class, only whether there is room', now.match(/.*(שיעור עוזרת|שיעור מלא).*/g)?.join('\n'));
+    await talk('תרשמי אותי שוב', use(...B0));
+    ok(results()[0].is_error && await credits() === 4, 'booking twice takes nothing');
+
+    await talk('תרשמי אותי לשיעור המלא', use(['book_class', { session: full, waitlist: false }]));
+    ok(results()[0].is_error && results()[0].content.includes('מלא') && !await bk(full), 'a full class: not put on the waitlist unasked');
+    await talk('כן, לרשימת המתנה', use(['book_class', { session: full, waitlist: true }]));
+    ok(await bk(full) === 'wait' && await credits() === 4 && !/\d+ (לפני|ממתינ|מחכ)/.test(results()[0].content), 'and she joins it when she says so');
+
+    await talk('תבטלי את שניהם', use(['cancel_class', { session: full, accept_late: false }], ['cancel_class', { session: free, accept_late: false }]));
+    ok(await bk(full) === 'cancelled' && await bk(free) === 'cancelled' && await credits() === 5 && results().length === 2 && results()[1].content.includes('הכניסה חזרה'), 'cancels both, and the entry is back', JSON.stringify(results()));
+    ok(await bk(free, B) === 'booked', "nobody else's booking is touched");
+    await talk('תבטלי שוב', use(['cancel_class', { session: free, accept_late: false }]));
+    ok(results()[0].is_error && await credits() === 5, 'cancelling twice gives nothing');
+
+    // Late: the class starts within the cancellation window.
+    const soon = new Date(Date.now() + 2 * 3600e3), hm = (t) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' }).format(t), sd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(soon);
+    const late = await cls(`as3${run}`, 'שיעור קרוב', 5, sd, hm(soon));
+    await call(A, 'book', { classId: `as3${run}`, date: sd });
+    await talk('תבטלי את הקרוב', use(['cancel_class', { session: late, accept_late: true }]));
+    ok(await bk(late) === 'booked' && results()[0].is_error && results()[0].content.includes('לא תחזור'), 'a late cancellation is not done before she was asked, even if Claude says she agreed');
+    await talk('כן, לבטל', use(['cancel_class', { session: late, accept_late: true }]));
+    ok(await bk(late) === 'cancelled' && await credits() === 4 && results()[0].content.includes('לא חזרה'), 'after her yes it is, and the entry is gone');
+
+    await db.doc(`members/${A.uid}`).update({ credits: 0 });
+    await talk('תרשמי אותי', use(...B0));
+    ok(results()[0].is_error && results()[0].content.includes('אין כניסות') && await bk(free) === 'cancelled', 'no entries: no booking');
+    await db.doc(`members/${A.uid}`).update({ credits: 5 });
+    await talk('תרשמי אותי', use(['book_class', { session: 'junk', waitlist: false }]));
+    ok(results()[0].is_error, 'a class that does not exist is refused');
+
+    const strangers = claude.length; claudeDoes.push(use(...B0)); await say(Q, 'תרשמי אותי').send();
+    ok(await until(() => claude.length >= strangers + 2) && results()[0].content.includes('לא רשום באתר'), 'a number without an account cannot book');
+
+    // It booked, and then Claude failed: she still hears about it.
+    const n = waText.length; claudeSays = { reply: '', needs_shira: false }; claudeDoes.push(use(...B0)); await say(P, 'תרשמי אותי לשיעור עוזרת').send();
+    ok(await until(() => waText.length > n) && waText.at(-1).text.body.startsWith('נרשמת לשיעור שיעור עוזרת') && await bk(free) === 'booked', 'after booking she is told even when the answer fails', waText.at(-1)?.text.body);
+    // Shira took over.
+    await db.doc(`chats/${P}`).set({ pausedUntil: Date.now() + 60e3 }, { merge: true });
+    claudeSays = { reply: 'x', needs_shira: false }; const c1 = claude.length; await say(P, 'תבטלי').send(); await quiet();
+    ok(claude.length === c1 && await bk(free) === 'booked', 'while Shira is in the chat it does nothing');
+    await db.doc(`chats/${P}`).set({ pausedUntil: 0 }, { merge: true });
+    await call(A, 'cancel', { bookingId: `${free}_${A.uid}` });
+    for (const id of ['as1', 'as2', 'as3']) await db.doc(`classes/${id}${run}`).update({ active: false });
+  }
 
   claudeSays = { reply: 'שירה תחזור אלייך.', needs_shira: true };
   await say(Q, 'אפשר לתרגל אחרי ניתוח?').send();
