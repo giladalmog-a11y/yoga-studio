@@ -91,7 +91,8 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   with the palette and the illustration recoloured. **Chosen and live on both sites since 2026-12-25.**
 - `/logos` (2026-12-25): eight logo sketches Gilad asked for to replace the leaf (lily, seated 8, one-line 8, 8 petals, doorway, the site's figure, ל with a raised arm, rolled
   blankets), as inline SVG. He liked number 3 (one-line 8) and asked for
-  versions that are both an 8 and a pose: six of them at `/logo8`. Waiting for his choice; then: favicon files, `?v=` in the links, and a picture for WhatsApp Business.
+  versions that are both an 8 and a pose: six of them at `/logo8`. He liked the crossed-legs one but it
+  looked like a clothes hanger to him, so `/logo8r` has five rounder ones. Waiting for his choice; then: favicon files, `?v=` in the links, and a picture for WhatsApp Business.
 - Publish: `npx firebase hosting:channel:deploy looks --config firebase.looks.json --project prod --expires 30d --no-authorized-domains`.
 
 ## Dropped: diary app preview (`design/`)
