@@ -429,8 +429,8 @@ function renderAccount() {
   box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>שלום, ${esc(firstName(m.name))}</h3>
     <div class="account-figs">${f1}${f2}<div><b>${upcoming}</b><span>שיעורים קרובים</span></div></div>${mon ? '' : punchBar(m)}
     <h4>השיעורים הקרובים שלי</h4><ul class="my-list">${items}</ul>
-    <h4 id="gdLabel">באיזו לשון האפליקציה פונה</h4><div class="gender" role="group" aria-labelledby="gdLabel">${[['f', 'בלשון נקבה'], ['m', 'בלשון זכר']].map(([v, label]) => `<button type="button" data-gender="${v}" aria-pressed="${v === gender()}">${label}</button>`).join('')}</div>
-    ${WHATSAPP ? `<button type="button" class="btn notifs-btn" id="notifsBtn">${icon('bell')}נוטיפיקציות</button>` : ''}
+    <h4 id="gdLabel">איך לפנות אליך</h4><div class="gender" role="group" aria-labelledby="gdLabel">${[['f', 'בלשון נקבה'], ['m', 'בלשון זכר']].map(([v, label]) => `<button type="button" data-gender="${v}" aria-pressed="${v === gender()}">${label}</button>`).join('')}</div>
+    ${WHATSAPP ? `<button type="button" class="btn notifs-btn" id="notifsBtn">${icon('bell')}התראות</button>` : ''}
     <div class="account-links">${admin}<button type="button" id="editDetails">עדכון פרטים</button><button type="button" id="logout">יציאה</button></div></div>`;
 }
 
@@ -630,7 +630,7 @@ function openNotifs() {
     ['free_class', 'שיעור חינם', 'כשמגיעים לסוף הבר'],
     ['purchase_received', 'אישור רכישה', 'אחרי קנייה של כרטיסייה או מנוי'],
   ].filter(([key]) => !AT_META.includes(key));
-  openModal('notifs', `<h2 class="dialog-title" id="ntTitle">נוטיפיקציות</h2><p class="muted">אילו הודעות וואטסאפ לשלוח לך. כל שינוי נשמר מיד.</p>
+  openModal('notifs', `<h2 class="dialog-title" id="ntTitle">התראות</h2><p class="muted">אילו הודעות וואטסאפ לשלוח לך. כל שינוי נשמר מיד.</p>
     <ul class="notifs">${list.map(([key, name, when, off]) => `<li><label><span><b>${name}</b><small>${when}</small>${off ? `<small class="off">${off}</small>` : ''}</span><input type="checkbox" role="switch" data-notif="${key}"${getsMsg(key) ? ' checked' : ''}></label>${key === 'class_reminder' ? '<div id="remTimes"></div>' : ''}</li>`).join('')}</ul>
     <p class="msg" id="ntMsg" role="alert"></p>`);
   picker = reminderPicker($('remTimes'), {

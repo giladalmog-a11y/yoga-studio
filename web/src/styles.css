@@ -1,8 +1,8 @@
-/* Admin site (and the local test payment page). Same look as the customer site (site.css): plum on white, a dusty rose top bar,
+/* Admin site (and the local test payment page). Same look as the customer site (site.css): dark teal on white, a peach top bar,
    M PLUS Rounded 1c for headings and numbers, Assistant for text. Denser than the customer site: this is a working tool. */
 :root{color-scheme:light;
---wall:#ecd6cf;--bg:#fff;--ink:#532f3d;--inkDeep:#41222e;--muted:#705560;--card:#fff;--line:#ddd0cf;
---pri:var(--ink);--priInk:#fff;--soft:#f9f0ed;--hover:#f3ddd5;
+--wall:#f6bfa3;--bg:#fff;--ink:#134040;--inkDeep:#0c2e2e;--muted:#4a6664;--card:#fff;--line:#e8d6cb;
+--pri:var(--ink);--priInk:#fff;--soft:#fdf3ed;--hover:#fbe0d2;
 --rose:#a5341f;--roseBg:#fbe9e4;--ok:#4a6338;--okBg:#edf0e6;--warmBg:var(--soft);
 --display:"M PLUS Rounded 1c",Assistant,sans-serif;--sans:Assistant,sans-serif;
 --vinyasa:#55633f;--vinyasa-bg:#edf0e6;--hatha:#8a4a2f;--hatha-bg:#f8e8df;
@@ -20,10 +20,10 @@ button.pri{background:var(--pri);color:var(--priInk);border-color:var(--pri)}
 button.ghost{background:transparent}
 button.danger{background:transparent;color:var(--rose);border-color:#d9a497}
 button.link{background:none;border:0;border-radius:4px;min-height:32px;padding:0;color:var(--pri);text-decoration:underline;text-underline-offset:3px}
-input,select{min-height:42px;border:1px solid #a48b93;border-radius:10px;padding:0 12px;background:var(--card);width:100%}
-select{appearance:none;-webkit-appearance:none;padding:0 12px 0 34px;text-overflow:ellipsis;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23532f3d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat left 11px center}
-textarea{border:1px solid #a48b93;border-radius:10px;padding:10px 12px;background:var(--card);width:100%;resize:vertical;line-height:1.5}
-input:focus,select:focus,textarea:focus{border-color:var(--pri);outline:0;box-shadow:0 0 0 3px #532f3d1f}
+input,select{min-height:42px;border:1px solid #7f9b98;border-radius:10px;padding:0 12px;background:var(--card);width:100%}
+select{appearance:none;-webkit-appearance:none;padding:0 12px 0 34px;text-overflow:ellipsis;background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23134040' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat left 11px center}
+textarea{border:1px solid #7f9b98;border-radius:10px;padding:10px 12px;background:var(--card);width:100%;resize:vertical;line-height:1.5}
+input:focus,select:focus,textarea:focus{border-color:var(--pri);outline:0;box-shadow:0 0 0 3px #1340401f}
 input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--pri)}
 label{display:grid;gap:5px;font-weight:600;font-size:15px;color:var(--ink)}
 label.chk{display:flex;align-items:center;gap:8px;cursor:pointer}
@@ -94,11 +94,11 @@ main.admin{padding-block:26px 56px}
 .cls{all:unset;box-sizing:border-box;display:grid;gap:3px;padding:10px 11px;border-radius:10px;background:var(--sbg,var(--soft));cursor:pointer;transition:filter .15s}
 .st-vinyasa{--sc:var(--vinyasa);--sbg:var(--vinyasa-bg)}.st-hatha{--sc:var(--hatha);--sbg:var(--hatha-bg)}
 .st-yin{--sc:var(--yin);--sbg:var(--yin-bg)}.st-restorative{--sc:var(--restorative);--sbg:var(--restorative-bg)}
-.cls.x{background:transparent;border:1px dashed #b9a3a9;opacity:.75}
+.cls.x{background:transparent;border:1px dashed #9ab5b2;opacity:.75}
 .cls .t{font-size:13px;font-weight:600;color:var(--sc,var(--muted))}
 .cls .n{font-weight:600;font-size:15px;line-height:1.3}
 .cls .who{font-size:13px;color:var(--muted)}
-.meter{height:4px;border-radius:4px;background:#532f3d1a;overflow:hidden;margin-top:4px}
+.meter{height:4px;border-radius:4px;background:#1340401a;overflow:hidden;margin-top:4px}
 .meter i{display:block;height:100%;background:var(--sc,var(--pri));border-radius:4px}
 .meter.full i{background:var(--rose)}
 .occ{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);gap:6px}
@@ -134,8 +134,8 @@ td button{min-height:32px;padding:0 11px;font-size:13px}
 form.settings{display:grid;gap:16px;max-width:640px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:28px}
 
 /* dialog + toast */
-dialog{border:0;border-radius:20px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--card);color:var(--ink);box-shadow:0 20px 60px #41222e40}
-dialog::backdrop{background:#41222e99}
+dialog{border:0;border-radius:20px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);background:var(--card);color:var(--ink);box-shadow:0 20px 60px #0c2e2e40}
+dialog::backdrop{background:#0c2e2e99}
 .dh{padding:26px 28px 6px;display:flex;justify-content:space-between;gap:10px;align-items:start}
 .dh h2{font-family:var(--display);font-weight:500;font-size:25px;margin:0}
 .dh p{margin:6px 0 0;color:var(--muted);font-size:14px}
@@ -144,14 +144,14 @@ dialog::backdrop{background:#41222e99}
 .db h3{font-size:14px;font-weight:600;color:var(--pri);letter-spacing:.3px;padding-top:6px;border-top:1px solid var(--line)}
 .db h3:first-child{border-top:0;padding-top:0}
 .db p{margin:0}
-#toast{position:fixed;inset-inline:0;bottom:20px;margin:auto;width:max-content;max-width:calc(100vw - 32px);background:var(--inkDeep);color:var(--priInk);border-radius:14px;padding:12px 18px;font-size:15px;box-shadow:0 10px 30px #41222e40;transform:translateY(180%);transition:transform .2s;z-index:10}
+#toast{position:fixed;inset-inline:0;bottom:20px;margin:auto;width:max-content;max-width:calc(100vw - 32px);background:var(--inkDeep);color:var(--priInk);border-radius:14px;padding:12px 18px;font-size:15px;box-shadow:0 10px 30px #0c2e2e40;transform:translateY(180%);transition:transform .2s;z-index:10}
 #toast.on{transform:none}
 @media (prefers-reduced-motion:reduce){#toast,button{transition:none}}
 
 /* phone with country code */
 .tel{display:flex;gap:6px;direction:ltr}
 .tel input{flex:1}
-.tel .cc{position:relative;flex:none;display:flex;align-items:center;justify-content:center;min-width:92px;min-height:42px;padding:0 10px;border:1px solid #a48b93;border-radius:10px;background:var(--card);font-weight:500;white-space:nowrap}
+.tel .cc{position:relative;flex:none;display:flex;align-items:center;justify-content:center;min-width:92px;min-height:42px;padding:0 10px;border:1px solid #7f9b98;border-radius:10px;background:var(--card);font-weight:500;white-space:nowrap}
 .tel .cc::after{content:"▾";margin-inline-start:6px;font-size:13px;color:var(--muted)}
 .tel .cc select{position:absolute;inset:0;opacity:0;cursor:pointer;min-height:0}
 .tel .cc:focus-within{outline:2px solid var(--pri);outline-offset:2px}
@@ -241,7 +241,7 @@ header.band{border-bottom:1px solid var(--line);padding-block:28px}
 .rem select{flex:1;min-width:0}
 .rem .at{flex:none;width:96px}
 .rem button{flex:none;width:42px;padding:0}
-input[role=switch]{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:50px;height:30px;min-height:0;padding:0;border:0;border-radius:99px;background:#a48b93;cursor:pointer;transition:background-color .15s}
+input[role=switch]{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:50px;height:30px;min-height:0;padding:0;border:0;border-radius:99px;background:#7f9b98;cursor:pointer;transition:background-color .15s}
 input[role=switch]::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:inset-inline-start .15s}
 input[role=switch]:checked{background:var(--pri)}
 input[role=switch]:checked::after{inset-inline-start:23px}
@@ -292,5 +292,5 @@ select[dir=ltr]{text-align:right;text-align-last:right}
   .topbar .acts a:hover,.topbar .acts button:hover{background:#fff}
   .cls:hover{filter:brightness(.97)}
   nav.tabs a:hover{color:var(--ink)}
-  tbody tr:hover td{background:#fdf9f8}
+  tbody tr:hover td{background:#fefaf7}
 }

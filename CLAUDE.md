@@ -58,10 +58,14 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 
 ## Design of the customer site (live since 2026-12-24)
 
+- **Colours since 2026-12-25: peach `#f6bfa3` and dark teal `#134040`** (Gilad sent them, liked the sample and asked for them on the whole site, admin included). Where the notes
+  below say dusty rose and plum, that was the look before; layout, fonts and illustration are the same. Tag `before-peach` = the last version in plum.
+  The WhatsApp Business profile picture is still in the older colours (he uploads it himself).
+
 - **Gilad chose direction 5** and had it put on lili8yoga.com on 2026-12-24, on his explicit request, before Grow's site review ended. Dusty rose wall
   with a seated figure, plum buttons, the dates in a dark panel; M PLUS Rounded 1c for headings, Assistant for text. `web/src/site.css` was rewritten
-  (no override layers; its variables are at the top) and also serves `/terms`. The browser icon is the leaf in plum and pink
-  (`?v=2` in its links makes browsers fetch it again; raise it when the icon changes). "שעון ישראל" and "תרגול לכל קצב…" were removed at his request.
+  (no override layers; its variables are at the top) and also serves `/terms`. The browser icon is the leaf in peach on teal
+  (`?v=3` in its links makes browsers fetch it again; raise it when the icon changes). "שעון ישראל" and "תרגול לכל קצב…" were removed at his request.
 - **Admin site in the same look** (Gilad asked on 2026-12-24): `web/src/styles.css` and `web/admin.html` only, no logic changed; same layout, tables and phone
   cards. Rose top bar without the illustration. Live since 2026-12-24, after he approved the screenshots.
 - Undo: tag `before-redesign` is the last version with the old look (build it and deploy hosting), or roll back in Firebase Hosting's release history.
@@ -84,8 +88,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - Three home pages with the same sample content: https://yoga-d9bd8--looks-4cqejikh.web.app (`/` = like the app screenshots he sent, `/2` = illustrated,
   colourful studio corner, `/3` = black on white, large serif type). Code: `design/looks/`, static, no build, no Firebase.
 - `/6` (2026-12-25): Gilad sent two colours, peach `#f6bfa3` and dark teal `#134040`, and asked for a sample. A static snapshot of the current site, personal area included,
-  with the palette and the illustration recoloured. Waiting for his answer; the live site is unchanged. To adopt: the variables at the top of `6.html` go into `site.css` and `styles.css`,
-  the illustration into `index.html`, plus the favicon and `theme-color`.
+  with the palette and the illustration recoloured. **Chosen and live on both sites since 2026-12-25.**
 - Publish: `npx firebase hosting:channel:deploy looks --config firebase.looks.json --project prod --expires 30d --no-authorized-domains`.
 
 ## Dropped: diary app preview (`design/`)
@@ -118,7 +121,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - `settings/studio`: name, address, cancelHours, bookDays, trialCredits, loyaltyEvery, onlinePayments, teachers.
 - `bot/config`: the assistant's `{on, info, alerts}`. `chats/{+972…}`: `{pausedUntil, needsReply, needsReplyText, …}` with `messages/{id}` (server only,
   deleted after 30 days by TTL on `expireAt`). `botUsage/{date}`: daily limits.
-- `settings/messages`: `{<template>: false}` = that automatic WhatsApp message is switched off (admin site, tab "נוטיפיקציות"). Missing = on.
+- `settings/messages`: `{<template>: false}` = that automatic WhatsApp message is switched off (admin site, tab "התראות"). Missing = on.
   This is the default for everyone; `members.notifs` wins over it, in both directions (`wants()` in `messages.js`, `getsMsg()` in `customer.js`).
   `reminders`: when to remind about a class, a list of `'evening 20:30'` (the day before, 16:00 to 21:30; plain `'evening'` = 19:00) and whole hours before the class. Missing = `['evening']`.
 - `notifications/{id}`: triggers a message: WhatsApp when it has `template`, else SMS.
@@ -218,7 +221,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   now SMS defense, so if that is ever turned off, limit the countries again first. A foreign sign-in hasn't been confirmed yet. Grow gets
   no phone for foreign numbers (`toLocal`), untested there.
 - First sign-in asks for the **full name only** (no email). Email is optional in "עדכון פרטים" in the personal area.
-- **Form of address (Gilad, 2026-12-24)**: "באיזו לשון האפליקציה פונה" in the personal area. Default: guessed from the first name when she or he registers (`guessGender`, a fixed
+- **Form of address (Gilad, 2026-12-24)**: "איך לפנות אליך" in the personal area (his wording, 2026-12-25). Default: guessed from the first name when she or he registers (`guessGender`, a fixed
   list of about 2,900 names in `functions/gender.js`, no AI at runtime; names common to both, like טל and גל, and unknown ones are feminine because most customers are women). Members from before
   get the guess at their next visit (`fillGender`). **Every new text to a customer needs both forms**: `g('…', '…')` on the site (inside a function, not a constant), neutral wording in server errors.
   The assistant gets "לשון פנייה" with the balance, and `askRelay` gets it too. Before anyone signed in on a device the site is feminine. The admin site isn't affected.
@@ -329,11 +332,11 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      `class_booked` tells her to bring a water bottle, while Gilad's notes say there is nothing to bring: ask him.
      The business is still "Not Verified" at Meta (checked 2026-12-23).
      360dialog's own screen may show fewer templates than exist (2026-12-23: 4 of 12, only those Meta had recategorized); trust the script, which asks Meta.
-   - **Switches for each message (Gilad asked for it on 2026-12-24)**: "נוטיפיקציות", its own tab in the admin site, nine customer messages and the alert to Shira (which also
+   - **Switches for each message (Gilad asked for it on 2026-12-24)**: "התראות", its own tab in the admin site, nine customer messages and the alert to Shira (which also
      covers its free-text form). `sendNotification` checks `settings/messages` when sending and marks the document `off`. The customer site stops promising a
      message that is off (`WA()` in `customer.js`). The list and descriptions are `NOTIFS` in `admin.js`, the texts come from `docs/whatsapp-templates.json`; a new template
      must be added to `NOTIFS`, to the list in `openNotifs` (`customer.js`) and to `firestore.rules`. **When `welcome` is approved, also remove it from `AT_META` in `web/src/reminders.js`** and deploy hosting. The assistant's answers have only its own switch.
-   - **Each customer's own choice (Gilad, 2026-12-25)**: button "נוטיפיקציות" in the personal area, same switches and reminder times without the texts. What Shira sets is the
+   - **Each customer's own choice (Gilad, 2026-12-25)**: button "התראות" (called "נוטיפיקציות" until 2026-12-25, in both sites) in the personal area, same switches and reminder times without the texts. What Shira sets is the
      default. The welcome isn't listed (already sent by then), nor messages still in `AT_META`; reminder times that need `class_reminder_soon` are offered only once it is approved.
      The row of times is shared by both sites: `web/src/reminders.js`.
    - **Reminder times (Gilad, 2026-12-24)**: up to four, chosen in the same tab; `reminderTimes()` in `messages.js` works them out. Nothing goes out between 22:00 and 7:00:

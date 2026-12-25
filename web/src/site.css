@@ -1,8 +1,8 @@
-/* Customer site and /terms. Look: direction 5, chosen by Gilad on 2026-12-24 (design/looks/5.html): dusty rose wall with a seated
-   figure, plum for everything that is pressed, the dates in a dark panel. The admin site has its own styles.css. */
+/* Customer site and /terms. Look: direction 5 (chosen by Gilad on 2026-12-24) in the colours he picked on 2026-12-25 (design/looks/6.html):
+   peach wall with a seated figure, dark teal for everything that is pressed, the dates in a dark panel. The admin site has its own styles.css. */
 
 :root{
-  --wall:#ecd6cf;--ink:#532f3d;--ink-deep:#41222e;--soft:#f9f0ed;--line:#ddd0cf;--mute:#705560;--accent:#e9a893;--clay:#994a35;--chosen:#f3ddd5;
+  --wall:#f6bfa3;--ink:#134040;--ink-deep:#0c2e2e;--soft:#fdf3ed;--line:#e8d6cb;--mute:#4a6664;--accent:#f6bfa3;--clay:#994a35;--chosen:#f6bfa3;
   --radius:12px;--display:"M PLUS Rounded 1c",Assistant,sans-serif;--sans:Assistant,sans-serif;
   /* names used by inline styles in customer.js */
   --primary:var(--ink);--muted-foreground:var(--mute);
@@ -62,18 +62,18 @@ svg{flex-shrink:0}
 .day{scroll-snap-align:start;position:relative;border-radius:10px;padding:7px 0 14px;line-height:1.2;font-size:15px;text-align:center}
 .day>span:first-child{display:block}
 .day strong{display:block;font:500 22px/1.25 var(--display)}
-.day:disabled{opacity:1;color:#c3a9b3;cursor:default}
+.day:disabled{opacity:1;color:#9ab5b2;cursor:default}
 .day-dot{position:absolute;bottom:5px;left:calc(50% - 3px);width:6px;height:6px;border-radius:4px;background:currentColor;opacity:.45}
 .day-dot.mine{left:calc(50% - 10px);width:20px;opacity:1;background:var(--accent)}
 .day-dot.none{display:none}
 .day.selected{background:var(--chosen);color:var(--ink)}
-.day.selected .day-dot.mine{background:#b5583f}
+.day.selected .day-dot.mine{background:#994a35}
 
 /* ---- timetable ---- */
 .schedule-layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:36px;align-items:start;margin-top:14px;padding-bottom:48px}
 .filters{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;color:var(--mute)}
 .filter-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:0 1 480px;color:var(--ink)}
-.sel{appearance:none;-webkit-appearance:none;width:100%;min-width:0;height:48px;border-radius:var(--radius);padding:0 14px 0 38px;cursor:pointer;background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23532f3d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat left 13px center}
+.sel{appearance:none;-webkit-appearance:none;width:100%;min-width:0;height:48px;border-radius:var(--radius);padding:0 14px 0 38px;cursor:pointer;background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23134040' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat left 13px center}
 .daily-heading{margin-bottom:14px}
 .daily-heading h3{font:500 clamp(28px,3.4vw,36px)/1.15 var(--display)}
 .daily-heading h3 span{font:400 18px var(--sans)}
@@ -179,7 +179,7 @@ footer>.in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-
 .foot-copy{font-size:16px;opacity:.85}
 
 /* ---- dialogs (a div overlay, not <dialog>, so a reCAPTCHA challenge can sit above it) ---- */
-.modal-back{position:fixed;inset:0;z-index:50;background:#41222e99;display:grid;place-items:center;padding:16px;animation:fade .15s ease-out}
+.modal-back{position:fixed;inset:0;z-index:50;background:#0c2e2e99;display:grid;place-items:center;padding:16px;animation:fade .15s ease-out}
 @keyframes fade{from{opacity:0}}
 .class-dialog{position:relative;width:100%;max-width:480px;max-height:90dvh;overflow:auto;background:#fff;border-radius:20px;padding:30px;display:grid;gap:14px;text-align:start}
 .class-dialog .x{position:absolute;top:8px;inset-inline-end:8px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
@@ -218,12 +218,12 @@ footer>.in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-
 #remTimes{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;justify-items:start;padding:10px 0 4px}
 .notifs li:has(input[role=switch]:not(:checked)) #remTimes{display:none}
 .rem{display:flex;gap:8px;width:100%;max-width:340px}
-.rem select{flex:1;min-width:0;height:44px;padding:0 10px;border:1.5px solid #a48b93;border-radius:var(--radius);background:#fff;font-size:16px}
+.rem select{flex:1;min-width:0;height:44px;padding:0 10px;border:1.5px solid #7f9b98;border-radius:var(--radius);background:#fff;font-size:16px}
 .rem .at{flex:none;width:96px}
-#remTimes .ghost{height:44px;padding:0 16px;border:1.5px solid #a48b93;border-radius:99px;font-size:16px}
+#remTimes .ghost{height:44px;padding:0 16px;border:1.5px solid #7f9b98;border-radius:99px;font-size:16px}
 #remTimes .rem .ghost{flex:none;width:44px;padding:0}
 #ntMsg{color:#a5341f}#ntMsg:empty{display:none}
-input[role=switch]{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:50px;height:30px;margin:0;border-radius:99px;background:#a48b93;cursor:pointer;transition:background-color .15s}
+input[role=switch]{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:50px;height:30px;margin:0;border-radius:99px;background:#7f9b98;cursor:pointer;transition:background-color .15s}
 input[role=switch]::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:inset-inline-start .15s}
 input[role=switch]:checked{background:var(--ink)}
 input[role=switch]:checked::after{inset-inline-start:23px}
@@ -234,7 +234,7 @@ input[role=switch]:focus-visible{outline:2px solid var(--ink);outline-offset:2px
 .class-dialog .login{display:grid;gap:14px}
 .login p{color:var(--mute)}
 .login label{display:grid;gap:5px;font-weight:600}
-.login input,.tel .cc{height:50px;border:1.5px solid #a48b93;border-radius:var(--radius);background:#fff}
+.login input,.tel .cc{height:50px;border:1.5px solid #7f9b98;border-radius:var(--radius);background:#fff}
 .login input{width:100%;padding:0 14px;font-size:18px;font-weight:400}
 .login input:focus,.tel .cc:focus-within{outline:2px solid var(--ink);outline-offset:0;border-color:var(--ink)}
 .login input.code{letter-spacing:8px;text-align:center;font-size:23px}
@@ -256,7 +256,7 @@ html.wallet-open,html.wallet-open body{overflow:hidden;overscroll-behavior:none}
 .paying{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 0 6px;text-align:center}
 .paying .spin{width:26px;height:26px;margin:0}
 
-#toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);z-index:60;width:max-content;max-width:calc(100% - 32px);background:var(--ink-deep);color:#fff;padding:13px 20px;border-radius:14px;box-shadow:0 8px 28px #41222e40;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);z-index:60;width:max-content;max-width:calc(100% - 32px);background:var(--ink-deep);color:#fff;padding:13px 20px;border-radius:14px;box-shadow:0 8px 28px #0c2e2e40;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 
 /* ---- /terms ---- */
