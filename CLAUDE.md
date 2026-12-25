@@ -60,12 +60,14 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 
 - **Colours since 2026-12-25: peach `#f6bfa3` and dark teal `#134040`** (Gilad sent them, liked the sample and asked for them on the whole site, admin included). Where the notes
   below say dusty rose and plum, that was the look before; layout, fonts and illustration are the same. Tag `before-peach` = the last version in plum.
-  The WhatsApp Business profile picture is still in the older colours (he uploads it himself).
+- **Logo since 2026-12-25: an 8 that is also a person sitting cross-legged** (Gilad chose number 2 of `/logo8r`; an earlier one looked like a clothes hanger to him). Files in `docs/brand/`
+  (teal, peach, peach on teal as SVG; `whatsapp-logo.png` for the WhatsApp Business profile, which Gilad uploads himself). On the site it is inline SVG, class `mark`, in both headers,
+  the footer and `/terms`. The favicons use a thicker line. The leaf remains only as a small icon next to texts.
 
 - **Gilad chose direction 5** and had it put on lili8yoga.com on 2026-12-24, on his explicit request, before Grow's site review ended. Dusty rose wall
   with a seated figure, plum buttons, the dates in a dark panel; M PLUS Rounded 1c for headings, Assistant for text. `web/src/site.css` was rewritten
-  (no override layers; its variables are at the top) and also serves `/terms`. The browser icon is the leaf in peach on teal
-  (`?v=3` in its links makes browsers fetch it again; raise it when the icon changes). "שעון ישראל" and "תרגול לכל קצב…" were removed at his request.
+  (no override layers; its variables are at the top) and also serves `/terms`. The browser icon is the logo in peach on teal
+  (`?v=4` in its links makes browsers fetch it again; raise it when the icon changes). "שעון ישראל" and "תרגול לכל קצב…" were removed at his request.
 - **Admin site in the same look** (Gilad asked on 2026-12-24): `web/src/styles.css` and `web/admin.html` only, no logic changed; same layout, tables and phone
   cards. Rose top bar without the illustration. Live since 2026-12-24, after he approved the screenshots.
 - Undo: tag `before-redesign` is the last version with the old look (build it and deploy hosting), or roll back in Firebase Hosting's release history.
@@ -92,7 +94,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - `/logos` (2026-12-25): eight logo sketches Gilad asked for to replace the leaf (lily, seated 8, one-line 8, 8 petals, doorway, the site's figure, ל with a raised arm, rolled
   blankets), as inline SVG. He liked number 3 (one-line 8) and asked for
   versions that are both an 8 and a pose: six of them at `/logo8`. He liked the crossed-legs one but it
-  looked like a clothes hanger to him, so `/logo8r` has five rounder ones. Waiting for his choice; then: favicon files, `?v=` in the links, and a picture for WhatsApp Business.
+  looked like a clothes hanger to him, so `/logo8r` has five rounder ones. **He chose number 2 there; live.**
 - Publish: `npx firebase hosting:channel:deploy looks --config firebase.looks.json --project prod --expires 30d --no-authorized-domains`.
 
 ## Dropped: diary app preview (`design/`)

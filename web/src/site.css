@@ -35,8 +35,9 @@ svg{flex-shrink:0}
 /* ---- wall: header and illustration ---- */
 .wall{background:var(--wall)}
 .site-header{display:flex;justify-content:space-between;align-items:center;gap:14px;padding-block:14px}
-.wordmark{font:500 25px/1.1 var(--display);white-space:nowrap}
-.wordmark>span{display:block}
+.wordmark{display:flex;align-items:center;gap:10px;font:500 25px/1.1 var(--display);white-space:nowrap}
+.wordmark span{display:block}
+.mark{flex:none;width:auto;height:46px} /* the logo: an 8 that sits cross-legged (docs/brand) */
 .wordmark-sub{display:block;font:400 15px/1.3 var(--sans)}
 .site-header nav{display:flex;gap:26px}
 .site-header nav a,.site-header nav button{min-height:44px;display:flex;align-items:center}
@@ -259,6 +260,9 @@ html.wallet-open,html.wallet-open body{overflow:hidden;overscroll-behavior:none}
 #toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);z-index:60;width:max-content;max-width:calc(100% - 32px);background:var(--ink-deep);color:#fff;padding:13px 20px;border-radius:14px;box-shadow:0 8px 28px #0c2e2e40;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 
+.foot-name .mark{display:inline-block;height:30px;vertical-align:middle;margin-inline-end:8px}
+.terms .mark{margin-bottom:16px}
+
 /* ---- /terms ---- */
 .terms{max-width:756px;margin:auto;padding:28px 18px 70px}
 .terms h1{font:500 36px/1.2 var(--display);margin:18px 0 4px}
@@ -316,6 +320,6 @@ html.wallet-open,html.wallet-open body{overflow:hidden;overscroll-behavior:none}
   .foot-links{order:3;width:100%}
 }
 /* An admin has two header buttons: on a phone the arrow makes room for them. */
-@media (width<=480px){.header-actions:has(#headerAdmin:not([hidden])) svg{display:none}.site-header:has(#headerAdmin:not([hidden])) .header-button{padding:0 12px}}
-@media (width<=380px){.site-header{gap:8px}.site-header:has(#headerAdmin:not([hidden])) .wordmark{font-size:21px}}
+@media (width<=480px){.header-actions:has(#headerAdmin:not([hidden])) svg{display:none}.site-header:has(#headerAdmin:not([hidden])) .header-button{padding:0 12px}.wordmark{gap:7px}.wordmark .mark{height:38px}}
+@media (width<=380px){.site-header{gap:8px}.site-header:has(#headerAdmin:not([hidden])) .wordmark{font-size:21px}.site-header:has(#headerAdmin:not([hidden])) .mark{height:32px}.site-header:has(#headerAdmin:not([hidden])) .header-button{padding:0 8px}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}.spin{animation-duration:2s}}
