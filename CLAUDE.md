@@ -83,6 +83,9 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - On 2026-12-24 Gilad dropped the diary app below ("עזוב את זה"): **the current site and its features stay**, only the look is being explored.
 - Three home pages with the same sample content: https://yoga-d9bd8--looks-4cqejikh.web.app (`/` = like the app screenshots he sent, `/2` = illustrated,
   colourful studio corner, `/3` = black on white, large serif type). Code: `design/looks/`, static, no build, no Firebase.
+- `/6` (2026-12-25): Gilad sent two colours, peach `#f6bfa3` and dark teal `#134040`, and asked for a sample. A static snapshot of the current site, personal area included,
+  with the palette and the illustration recoloured. Waiting for his answer; the live site is unchanged. To adopt: the variables at the top of `6.html` go into `site.css` and `styles.css`,
+  the illustration into `index.html`, plus the favicon and `theme-color`.
 - Publish: `npx firebase hosting:channel:deploy looks --config firebase.looks.json --project prod --expires 30d --no-authorized-domains`.
 
 ## Dropped: diary app preview (`design/`)

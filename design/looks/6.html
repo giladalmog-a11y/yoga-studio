@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#f6bfa3">
+<title>דוגמה: אפרסק וירוק כהה</title>
+<!-- A snapshot of the customer site (made-up customer and classes) in Gilad's colours of 2026-12-25: peach #f6bfa3, dark teal #134040. Nothing works. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500&family=Assistant:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* Customer site and /terms. Look: direction 5, chosen by Gilad on 2026-12-24 (design/looks/5.html): dusty rose wall with a seated
+   figure, plum for everything that is pressed, the dates in a dark panel. The admin site has its own styles.css. */
+
+:root{
+  --wall:#f6bfa3;--ink:#134040;--ink-deep:#0c2e2e;--soft:#fdf3ed;--line:#e8d6cb;--mute:#4a6664;--accent:#f6bfa3;--clay:#994a35;--chosen:#f6bfa3;
+  --radius:12px;--display:"M PLUS Rounded 1c",Assistant,sans-serif;--sans:Assistant,sans-serif;
+  /* names used by inline styles in customer.js */
+  --primary:var(--ink);--muted-foreground:var(--mute);
+}
+
+/* ---- base ---- */
+*,:before,:after{box-sizing:border-box;margin:0;padding:0;border:0 solid}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;color-scheme:light}
+body{background:#fff;color:var(--ink);font:400 18px/1.5 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:clip}
+h1,h2,h3,h4{font-size:inherit;font-weight:inherit}
+a{color:inherit;text-decoration:inherit}
+button,input,select,textarea{font:inherit;color:inherit;background:none;letter-spacing:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.5}
+img,svg{display:block}
+svg{flex-shrink:0}
+:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+[hidden]{display:none!important}
+.only-narrow{display:none}
+.in{width:100%;max-width:1196px;margin-inline:auto;padding-inline:18px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap;height:48px;padding:0 20px;border:1.5px solid var(--ink);border-radius:99px;font-weight:600;transition:background-color .15s,color .15s}
+.btn svg{width:18px;height:18px;pointer-events:none}
+.btn:active{transform:translateY(1px)}
+.btn-pri{background:var(--ink);color:#fff}
+.btn.is-wait{opacity:.6;cursor:progress}
+.btn[data-pay][data-label]:disabled{opacity:.92;cursor:progress} /* "לרכישה" while Grow's form is on its way: working, not switched off */
+.spin{display:inline-block;width:15px;height:15px;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px;margin-inline-end:8px;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---- wall: header and illustration ---- */
+.wall{background:var(--wall)}
+.site-header{display:flex;justify-content:space-between;align-items:center;gap:14px;padding-block:14px}
+.wordmark{font:500 25px/1.1 var(--display);white-space:nowrap}
+.wordmark>span{display:block}
+.wordmark-sub{display:block;font:400 15px/1.3 var(--sans)}
+.site-header nav{display:flex;gap:26px}
+.site-header nav a,.site-header nav button{min-height:44px;display:flex;align-items:center}
+.header-actions{display:flex;align-items:center;gap:8px}
+.header-button{height:44px;padding:0 18px;border:0;background:#fff9}
+.hero{position:relative}
+.hero h1{position:absolute;z-index:1;top:2px;inset-inline:0;font:500 clamp(40px,5vw,60px)/1.1 var(--display)}
+.hero>svg{width:100%;height:clamp(226px,28vw,460px)}
+
+/* ---- dates: dark panel over the illustration ---- */
+.schedule-section{position:relative;scroll-margin-top:80px}
+.dates{margin-top:-36px;background:var(--ink);color:#fff;border-radius:18px;padding:8px 10px 10px;box-shadow:0 6px 24px color-mix(in srgb,var(--ink) 14%,#0000)}
+.week-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-inline-start:6px}
+.week-controls strong{font-size:17px;line-height:1.2;font-weight:600} /* two lines still fit the row, so the panel doesn't jump */
+.week-buttons{display:flex;align-items:center}
+.week-buttons>button{min-width:44px;height:44px;display:grid;place-items:center;border-radius:10px}
+.week-buttons svg{width:22px;height:22px}
+.week-buttons>button:disabled{opacity:.35}
+.week-buttons .today-button{padding:0 10px;text-decoration:underline;text-underline-offset:5px}
+/* The days scroll sideways, seven at a time. The padding keeps the focus ring from being cut. */
+.day-strip{--g:4px;display:grid;grid-auto-flow:column;grid-auto-columns:calc((100% - 6*var(--g))/7);gap:var(--g);overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x proximity;scrollbar-width:none;padding:3px;scroll-padding-inline:3px}
+.day-strip::-webkit-scrollbar{display:none}
+.day{scroll-snap-align:start;position:relative;border-radius:10px;padding:7px 0 14px;line-height:1.2;font-size:15px;text-align:center}
+.day>span:first-child{display:block}
+.day strong{display:block;font:500 22px/1.25 var(--display)}
+.day:disabled{opacity:1;color:#9ab5b2;cursor:default}
+.day-dot{position:absolute;bottom:5px;left:calc(50% - 3px);width:6px;height:6px;border-radius:4px;background:currentColor;opacity:.45}
+.day-dot.mine{left:calc(50% - 10px);width:20px;opacity:1;background:var(--accent)}
+.day-dot.none{display:none}
+.day.selected{background:var(--chosen);color:var(--ink)}
+.day.selected .day-dot.mine{background:#994a35}
+
+/* ---- timetable ---- */
+.schedule-layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:36px;align-items:start;margin-top:14px;padding-bottom:48px}
+.filters{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:20px;color:var(--mute)}
+.filter-fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:0 1 480px;color:var(--ink)}
+.sel{appearance:none;-webkit-appearance:none;width:100%;min-width:0;height:48px;border-radius:var(--radius);padding:0 14px 0 38px;cursor:pointer;background:var(--soft) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%23532f3d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat left 13px center}
+.daily-heading{margin-bottom:14px}
+.daily-heading h3{font:500 clamp(28px,3.4vw,36px)/1.15 var(--display)}
+.daily-heading h3 span{font:400 18px var(--sans)}
+.notice{background:var(--chosen);border-radius:var(--radius);padding:14px 16px;margin-bottom:16px;font-weight:600}
+.class-list{display:grid;gap:12px}
+.class-card{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 18px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:16px 18px;cursor:pointer;transition:border-color .2s}
+.class-time{min-width:76px;text-align:center}
+.class-time strong{display:block;font:500 25px/1.15 var(--display)}
+.class-time>span{display:block;font-size:15px}
+.class-time .time-period{color:var(--mute)}
+.class-info{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px}
+.class-info h4{font:500 21px/1.25 var(--display)}
+.class-meta,.level{color:var(--mute);font-size:17px}
+.class-meta{flex:0 0 100%;order:2;display:flex;flex-wrap:wrap;align-items:center;gap:0 6px}
+.class-meta>span:last-child{display:inline-flex;align-items:center;gap:4px}
+.class-meta svg{width:15px;height:15px}
+.level{flex:0 0 100%;order:3}
+/* The style comes after the name; hidden when the name already says it. */
+.class-info .style-tag{order:1}
+.style-tag{display:inline-flex;align-items:center;gap:5px;background:var(--style-bg,var(--soft));color:var(--style,var(--mute));border-radius:99px;padding:1px 10px;font-size:15px;font-weight:600}
+.style-tag>span{width:5px;height:5px;border-radius:50%;background:currentColor}
+.class-info .in-name{display:none}
+.style-vinyasa{--style:#55633f;--style-bg:#edf0e6}.style-hatha{--style:#8a4a2f;--style-bg:#f8e8df}.style-yin{--style:#69507a;--style-bg:#f1ebf4}.style-restorative{--style:#3f5f70;--style-bg:#e7eff2}
+.class-action{display:flex;flex-direction:column;align-items:center;gap:6px}
+.class-action .btn{min-width:128px}
+.class-action>span{display:inline-flex;align-items:center;gap:5px;font-size:15px;color:var(--mute);white-space:nowrap}
+.class-action>.state,.phone-state>.state{color:var(--clay);font-weight:600}
+.class-action>.full,.phone-state>.full{color:var(--clay);font-weight:600}
+.phone-state{display:none}
+.class-card.is-booked{background:var(--soft);border-color:var(--ink)}
+.is-booked .class-action>.state,.is-booked .phone-state>.state{background:var(--clay);color:#fff;border-radius:99px;padding:2px 12px}
+.is-booked .style-tag{background:#fff}
+.class-card.is-off{background:var(--soft);border-style:dashed}
+.is-off .class-time,.is-off h4{opacity:.6;text-decoration:line-through}
+.class-why{grid-column:1/-1;color:var(--mute);font-size:16px;border-top:1px dashed var(--line);padding-top:9px;margin-top:9px}
+.empty-state{text-align:center;border:1px dashed var(--line);border-radius:16px;padding:36px 20px}
+.empty-state>svg{margin:0 auto 12px}
+.empty-state h4{font:500 21px/1.3 var(--display)}
+.empty-state p{color:var(--mute);margin:8px 0 16px}
+
+/* ---- personal area and notes at the side ---- */
+.account-card{background:var(--soft);border-radius:16px;padding:22px;margin-bottom:22px;scroll-margin-top:20px}
+.account-card .eyebrow{color:var(--mute);font-size:16px}
+.account-card h3{font:500 27px/1.2 var(--display);margin:2px 0 16px}
+.account-figs{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:20px}
+.account-figs>div{background:#fff;border-radius:var(--radius);padding:11px 5px;text-align:center}
+.account-figs b{display:block;font:500 21px/1.3 var(--display)}
+.account-figs span{display:block;color:var(--mute);font-size:15px;line-height:1.25}
+.account-figs .low b{color:#a5341f}
+.account-figs:has(+.punch){margin-bottom:7px}
+.punch{background:#fff;border-radius:var(--radius);padding:12px 14px;margin-bottom:20px}
+.punch>div:first-child{display:flex;justify-content:space-between;gap:10px}
+.punch b{font-weight:600}
+.punch span,.punch small{color:var(--mute);font-size:15px}
+.punch small{display:block;line-height:1.35}
+.punch-bar{height:12px;margin:8px 0;border-radius:99px;background:var(--line);overflow:hidden}
+.punch-bar i{display:block;height:100%;border-radius:99px;background:var(--ink);transition:width .4s}
+.account-card h4{font-weight:600;margin-bottom:10px}
+.my-list{display:grid;gap:8px;margin-bottom:14px;list-style:none}
+.my-list li{background:#fff;border-radius:var(--radius);padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.my-list li b{display:block;font-weight:600;line-height:1.3}
+.my-list li small{color:var(--mute);font-size:16px}
+.my-list .btn{height:42px;padding:0 16px;font-size:16px}
+.my-list .empty{display:block;color:var(--mute);text-align:center}
+.gender{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin-bottom:12px;background:#fff;border-radius:99px}
+.gender button{min-height:44px;border-radius:99px;font-size:16px}
+.gender button[aria-pressed=true]{background:var(--ink);color:#fff;font-weight:600}
+.notifs-btn{width:100%;margin-bottom:6px;background:#fff;border-color:transparent}
+.notifs-btn svg{width:19px;height:19px}
+.account-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;font-size:16px}
+.account-links a,.account-links button{min-height:44px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
+.account-links>span:empty{display:none}
+.good-to-know{padding:4px 6px 20px;border-bottom:1px solid var(--line)}
+.good-to-know h4{font:500 20px/1.3 var(--display);margin-bottom:12px}
+.good-to-know p{display:flex;gap:12px;color:var(--mute);margin-bottom:12px}
+.good-to-know p svg{width:18px;height:18px;color:var(--ink);margin-top:5px}
+.booking-note{padding:20px 6px}
+.booking-note .status-dot{display:none}
+.booking-note strong{font:500 20px/1.3 var(--display)}
+.booking-note p{color:var(--mute);margin:6px 0 14px}
+
+/* ---- prices ---- */
+.prices-section{background:var(--soft);padding-block:40px 44px}
+.section-heading h2{font:500 clamp(28px,3.4vw,38px)/1.1 var(--display);margin-bottom:18px}
+.price-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:12px}
+.price-card{background:#fff;border-radius:16px;padding:20px;display:flex;flex-direction:column}
+.price-card h4{font:500 19px/1.3 var(--display)}
+.price-card .price{font:400 38px/1.25 var(--display)}
+.price-card small{color:var(--mute);font-size:16px}
+.price-card .btn{margin-top:auto}
+.price-card>:nth-last-child(2):not(.btn){margin-bottom:14px}
+.price-note{display:flex;gap:8px;align-items:center;margin-top:16px;color:var(--mute);font-size:16px}
+.policy{margin-top:18px;max-width:78ch}
+.policy strong{font-weight:600}
+.policy p{color:var(--mute)}
+
+/* ---- footer ---- */
+footer{background:var(--ink);color:#fff}
+footer>.in{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 24px;padding-block:26px}
+.foot-name{font:500 22px var(--display)}
+.foot-links{display:flex;flex-wrap:wrap;gap:0 22px}
+.foot-links a,.foot-links button{min-height:44px;display:inline-flex;align-items:center;gap:5px;text-decoration:underline;text-decoration-color:#fff8;text-underline-offset:5px}
+.foot-copy{font-size:16px;opacity:.85}
+
+/* ---- dialogs (a div overlay, not <dialog>, so a reCAPTCHA challenge can sit above it) ---- */
+.modal-back{position:fixed;inset:0;z-index:50;background:#0c2e2e99;display:grid;place-items:center;padding:16px;animation:fade .15s ease-out}
+@keyframes fade{from{opacity:0}}
+.class-dialog{position:relative;width:100%;max-width:480px;max-height:90dvh;overflow:auto;background:#fff;border-radius:20px;padding:30px;display:grid;gap:14px;text-align:start}
+.class-dialog .x{position:absolute;top:8px;inset-inline-end:8px;width:44px;height:44px;display:grid;place-items:center;border-radius:50%}
+.class-dialog .x svg{width:20px;height:20px}
+.dialog-title,.class-dialog .login h2{font:500 27px/1.2 var(--display);padding-inline-end:26px}
+.muted,.info-text{color:var(--mute)}
+.welcome-icon{width:46px;height:46px;border-radius:50%;background:var(--chosen);display:grid;place-items:center}
+.dialog-details{display:grid;gap:8px}
+.dialog-details span{display:flex;align-items:center;gap:10px}
+.dialog-notice{background:var(--soft);border-radius:var(--radius);padding:14px 16px}
+.dialog-notice strong{font-weight:600}
+.dialog-notice p{color:var(--mute)}
+.dialog-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.dialog-actions .btn{flex:1 1 auto}
+.buy-list{display:grid;gap:8px}
+.buy-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px 14px;background:var(--soft);border-radius:var(--radius);padding:12px 16px}
+.buy-item b{display:block;font-weight:600;line-height:1.3}
+.buy-item small{color:var(--mute);font-size:16px}
+.buy-item .price{font:500 22px var(--display)}
+.buy-item .btn{height:44px}
+.agree{display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+.agree input{width:22px;height:22px;flex:none;margin-top:2px;accent-color:var(--ink)}
+.agree a{text-decoration:underline;text-underline-offset:3px}
+.agree-msg{color:#a5341f}.agree-msg:empty{display:none}
+
+/* which messages she gets (openNotifs in customer.js, times from reminders.js; the admin site has the same look in styles.css) */
+.notifs{list-style:none;margin:0;padding:0;min-width:0}
+.notifs li{padding:12px 0;border-bottom:1px solid var(--line)}
+.notifs li:first-child{padding-top:0}
+.notifs li:last-child{border-bottom:0;padding-bottom:0}
+.notifs label{display:flex;align-items:center;justify-content:space-between;gap:16px;cursor:pointer}
+.notifs b{display:block;font-weight:600}
+.notifs small{display:block;font-size:15px;line-height:1.4;color:var(--mute)}
+.notifs .off{display:none;color:#a5341f}
+.notifs li:has(input:not(:checked)) .off{display:block}
+#remTimes{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;justify-items:start;padding:10px 0 4px}
+.notifs li:has(input[role=switch]:not(:checked)) #remTimes{display:none}
+.rem{display:flex;gap:8px;width:100%;max-width:340px}
+.rem select{flex:1;min-width:0;height:44px;padding:0 10px;border:1.5px solid #7f9b98;border-radius:var(--radius);background:#fff;font-size:16px}
+.rem .at{flex:none;width:96px}
+#remTimes .ghost{height:44px;padding:0 16px;border:1.5px solid #7f9b98;border-radius:99px;font-size:16px}
+#remTimes .rem .ghost{flex:none;width:44px;padding:0}
+#ntMsg{color:#a5341f}#ntMsg:empty{display:none}
+input[role=switch]{appearance:none;-webkit-appearance:none;position:relative;flex:none;width:50px;height:30px;margin:0;border-radius:99px;background:#7f9b98;cursor:pointer;transition:background-color .15s}
+input[role=switch]::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:inset-inline-start .15s}
+input[role=switch]:checked{background:var(--ink)}
+input[role=switch]:checked::after{inset-inline-start:23px}
+input[role=switch]:disabled{opacity:.45}
+input[role=switch]:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+
+/* sign-in and details forms (markup in login.js, phone.js, customer.js) */
+.class-dialog .login{display:grid;gap:14px}
+.login p{color:var(--mute)}
+.login label{display:grid;gap:5px;font-weight:600}
+.login input,.tel .cc{height:50px;border:1.5px solid #7f9b98;border-radius:var(--radius);background:#fff}
+.login input{width:100%;padding:0 14px;font-size:18px;font-weight:400}
+.login input:focus,.tel .cc:focus-within{outline:2px solid var(--ink);outline-offset:0;border-color:var(--ink)}
+.login input.code{letter-spacing:8px;text-align:center;font-size:23px}
+.login .pri{height:50px;border-radius:99px;background:var(--ink);color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center}
+.login .pri.is-busy,.login .pri.is-busy:disabled{opacity:.85;cursor:progress}
+.login .msg{color:#a5341f}.login .msg:empty{display:none}
+.login .lg-wait{text-align:center;color:var(--ink)}
+.class-dialog .link{justify-self:center;min-height:44px;color:var(--mute);text-decoration:underline;text-underline-offset:4px}
+.class-dialog .loading{display:flex;align-items:center;justify-content:center;color:var(--mute);padding:20px 0}
+.class-dialog .grid2{display:grid;gap:14px}
+.tel{display:flex;gap:6px;direction:ltr}
+.tel input{flex:1;min-width:0}
+.tel .cc{position:relative;flex:none;display:flex;align-items:center;justify-content:center;min-width:92px;padding:0 10px;font-weight:600;white-space:nowrap}
+.tel .cc::after{content:"▾";margin-inline-start:6px;font-size:12px}
+.tel .cc select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+
+/* Grow's payment form is open (grow.js): the page behind it stays put. */
+html.wallet-open,html.wallet-open body{overflow:hidden;overscroll-behavior:none}
+.paying{display:flex;flex-direction:column;align-items:center;gap:14px;padding:18px 0 6px;text-align:center}
+.paying .spin{width:26px;height:26px;margin:0}
+
+#toast{position:fixed;bottom:22px;left:50%;transform:translate(-50%,20px);z-index:60;width:max-content;max-width:calc(100% - 32px);background:var(--ink-deep);color:#fff;padding:13px 20px;border-radius:14px;box-shadow:0 8px 28px #0c2e2e40;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+
+/* ---- /terms ---- */
+.terms{max-width:756px;margin:auto;padding:28px 18px 70px}
+.terms h1{font:500 36px/1.2 var(--display);margin:18px 0 4px}
+.terms h2{font:500 23px/1.3 var(--display);margin:32px 0 8px;scroll-margin-top:20px}
+.terms h3{font-weight:600;margin:18px 0 4px}
+.terms p{margin-bottom:10px}
+.terms ul{padding-inline-start:20px;list-style:disc}.terms li{margin-bottom:8px}
+.terms a{text-decoration:underline;text-underline-offset:4px}
+.terms-date{color:var(--mute);font-size:16px}
+
+/* Hover colours only where there is a real pointer. On phones the last tapped spot keeps :hover, so the "הרשמה" button that
+   replaced "ביטול" under her finger changed colour, again on every re-render. */
+@media (hover:hover){
+  .btn:hover:not(:disabled){background:var(--chosen)}
+  .btn-pri:hover:not(:disabled),.login .pri:hover:not(:disabled){background:var(--ink-deep);color:#fff}
+  .header-button:hover:not(:disabled){background:#fff}
+  .site-header nav a:hover,.site-header nav button:hover{text-decoration:underline;text-underline-offset:6px}
+  .class-card:hover{border-color:var(--ink)}
+  .day:hover:not(:disabled,.selected),.week-buttons>button:hover:not(:disabled){background:#ffffff1f}
+}
+@media (width>=900px){
+  .dates{margin-top:-62px;padding:10px 14px 14px}
+  .week-controls strong{font-size:19px}
+  .day-strip{--g:8px}
+  .day{padding:10px 0 17px}
+}
+/* Tablets: the menu doesn't fit next to the buttons; the same links are in the footer. */
+@media (width<=1000px){.site-header nav,.filters>#classCount{display:none}.schedule-layout{grid-template-columns:minmax(0,1fr) 290px;gap:24px}.filter-fields{flex:1}}
+@media (width<=760px){
+  .only-wide{display:none}.only-narrow{display:inline}
+  .header-actions{gap:6px}.header-button{padding:0 15px}
+  .schedule-layout{grid-template-columns:minmax(0,1fr);gap:30px;padding-bottom:30px}
+  .day-strip{--g:3px}
+  /* A class takes three short lines: name and style, teacher and length, level. The button stands alone at the side, centred, with
+     nothing above or below it (Gilad's request). A status takes the style's place after the name. */
+  .class-card{gap:0 10px;padding:13px 12px}
+  .class-time{min-width:0}
+  .class-time strong{font-size:21px}
+  .class-time .time-period{display:none}
+  .class-info{gap:2px 8px}
+  .class-info h4{font-size:19px}
+  .class-meta,.level{font-size:16px}
+  .phone-state{order:1;display:inline-flex}
+  .phone-state>span{display:inline-flex;align-items:center;gap:4px;font-size:15px}
+  .is-booked .phone-state>.state{padding:1px 10px}
+  .class-info:has(.phone-state) .style-tag{display:none}
+  .class-action>span{display:none!important}
+  .class-action .btn{height:46px;min-width:86px;padding:0 13px}
+  .class-action .btn svg{display:none}
+  .price-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .price-card{padding:16px 14px}
+  .price-card h4{font-size:18px}.price-card .price{font-size:33px}.price-card .btn{padding:0 8px}
+  .buy-item{grid-template-columns:minmax(0,1fr) auto}.buy-item .btn{grid-column:1/-1}
+  .class-dialog{padding:26px 22px}
+  .foot-links{order:3;width:100%}
+}
+/* An admin has two header buttons: on a phone the arrow makes room for them. */
+@media (width<=480px){.header-actions:has(#headerAdmin:not([hidden])) svg{display:none}.site-header:has(#headerAdmin:not([hidden])) .header-button{padding:0 12px}}
+@media (width<=380px){.site-header{gap:8px}.site-header:has(#headerAdmin:not([hidden])) .wordmark{font-size:21px}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}.spin{animation-duration:2s}}
+
+</style>
+</head>
+<body>
+
+<div class="wall">
+  <header class="site-header in">
+    <a href="#" class="wordmark" aria-label="דף הבית"><span id="brandMain">לילינבלום 8</span><span class="wordmark-sub">סטודיו ליוגה</span></a>
+    <nav aria-label="ניווט ראשי">
+      <a href="#schedule">מערכת שעות</a>
+      <a href="#prices">מחירון</a>
+      <button type="button" data-info="studio">הסטודיו</button>
+      <button type="button" data-info="first">פעם ראשונה ביוגה?</button>
+    </nav>
+    <div class="header-actions">
+      <a class="btn header-button" href="#" id="headerAdmin" hidden=""><span class="only-wide">לאתר הניהול</span><span class="only-narrow">ניהול</span></a>
+      <button type="button" class="btn header-button" id="headerBtn">האזור שלי <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17V7h10"></path><path d="M17 17 7 7"></path></svg></button>
+    </div>
+  </header>
+  <div class="hero">
+    <h1 class="in">מערכת שעות</h1>
+    <svg viewBox="0 0 1200 450" preserveAspectRatio="xMidYMax slice" role="img" aria-label="ציור של מתרגלת בישיבה על שמיכה מקופלת, ולידה עציץ"><circle cx="500" cy="238" r="104" fill="#fde3d5"></circle><path d="M0 292h1200v158H0z" fill="#eba988"></path><path d="M0 288h1200v5H0z" fill="#fdeee6"></path>
+<path d="M398 322h204l22 8H380z" fill="#d58e6c"></path><rect x="414" y="292" width="172" height="32" rx="15" fill="#fff8f3"></rect><path d="M429 303h142M429 313h142" stroke="#c4613f" stroke-width="3.5"></path><path d="M429 324a16 16 0 0 1 0-32a26 26 0 0 0 0 32" fill="#134040" opacity=".18"></path>
+<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M486 270L432 286 492 293" stroke="#134040" stroke-width="24"></path><path d="M514 270L568 286 508 293" stroke="#24595a" stroke-width="24"></path><path d="M500 210V262" stroke="#c4613f" stroke-width="42"></path><path d="M482 202L460 238 440 268M518 202L540 238 560 268" stroke="#d79a78" stroke-width="12"></path><path d="M500 178v14" stroke="#d79a78" stroke-width="13"></path></g>
+<circle cx="500" cy="163" r="17" fill="#d79a78"></circle><path d="M482 164c-2-26 38-26 36 0-7-9-28-13-36 0z" fill="#0c2e2e"></path><circle cx="500" cy="141" r="8.500" fill="#0c2e2e"></circle>
+<path d="M722 322h52l10 8h-68z" fill="#d58e6c"></path><path d="M718 276h56l-7 46h-42z" fill="#fff8f3"></path><path d="M752 276h22l-7 46h-15z" fill="#f3dccf"></path><g fill="#3f7568"><path d="M746 276c-34-14-42-46-38-76 24 16 38 42 38 76z"></path><path d="M746 276c34-16 44-46 38-72-26 14-40 38-38 72z" fill="#5b9080"></path><path d="M746 276c-9-36-6-70 5-96 14 30 13 66-5 96z" fill="#2b5c53"></path></g></svg>
+  </div>
+</div>
+
+<main>
+    <section id="schedule" class="schedule-section in">
+      <div class="dates">
+        <div class="week-controls">
+          <strong id="weekLabel">27 בדצמבר – 2 בינואר 2027</strong>
+          <div class="week-buttons">
+            <button type="button" class="today-button" id="todayBtn">היום</button>
+            <button type="button" id="prevWeek" aria-label="השבוע הקודם"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+            <button type="button" id="nextWeek" aria-label="השבוע הבא"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
+          </div>
+        </div>
+        <div class="day-strip" id="days" role="group" aria-label="בחירת יום"><button type="button" class="day" data-day="2026-12-20" aria-pressed="false" aria-label="יום ראשון, 20 בדצמבר" disabled="">
+      <span>א׳</span><strong>20</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2026-12-21" aria-pressed="false" aria-label="יום שני, 21 בדצמבר" disabled="">
+      <span>ב׳</span><strong>21</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2026-12-22" aria-pressed="false" aria-label="יום שלישי, 22 בדצמבר" disabled="">
+      <span>ג׳</span><strong>22</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2026-12-23" aria-pressed="false" aria-label="יום רביעי, 23 בדצמבר" disabled="">
+      <span>ד׳</span><strong>23</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2026-12-24" aria-pressed="false" aria-label="יום חמישי, 24 בדצמבר" disabled="">
+      <span>ה׳</span><strong>24</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2026-12-25" aria-pressed="false" aria-label="יום שישי, 25 בדצמבר">
+      <span>היום</span><strong>25</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2026-12-26" aria-pressed="false" aria-label="יום שבת, 26 בדצמבר">
+      <span>ש׳</span><strong>26</strong><span class="day-dot none"></span></button><button type="button" class="day selected" data-day="2026-12-27" aria-pressed="true" aria-label="יום ראשון, 27 בדצמבר">
+      <span>א׳</span><strong>27</strong><span class="day-dot mine"></span></button><button type="button" class="day" data-day="2026-12-28" aria-pressed="false" aria-label="יום שני, 28 בדצמבר">
+      <span>ב׳</span><strong>28</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2026-12-29" aria-pressed="false" aria-label="יום שלישי, 29 בדצמבר">
+      <span>ג׳</span><strong>29</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2026-12-30" aria-pressed="false" aria-label="יום רביעי, 30 בדצמבר">
+      <span>ד׳</span><strong>30</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2026-12-31" aria-pressed="false" aria-label="יום חמישי, 31 בדצמבר">
+      <span>ה׳</span><strong>31</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2027-01-01" aria-pressed="false" aria-label="יום שישי, 1 בינואר">
+      <span>ו׳</span><strong>1</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2027-01-02" aria-pressed="false" aria-label="יום שבת, 2 בינואר">
+      <span>ש׳</span><strong>2</strong><span class="day-dot none"></span></button><button type="button" class="day" data-day="2027-01-03" aria-pressed="false" aria-label="יום ראשון, 3 בינואר">
+      <span>א׳</span><strong>3</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2027-01-04" aria-pressed="false" aria-label="יום שני, 4 בינואר">
+      <span>ב׳</span><strong>4</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2027-01-05" aria-pressed="false" aria-label="יום שלישי, 5 בינואר">
+      <span>ג׳</span><strong>5</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2027-01-06" aria-pressed="false" aria-label="יום רביעי, 6 בינואר">
+      <span>ד׳</span><strong>6</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2027-01-07" aria-pressed="false" aria-label="יום חמישי, 7 בינואר">
+      <span>ה׳</span><strong>7</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2027-01-08" aria-pressed="false" aria-label="יום שישי, 8 בינואר">
+      <span>ו׳</span><strong>8</strong><span class="day-dot"></span></button><button type="button" class="day" data-day="2027-01-09" aria-pressed="false" aria-label="יום שבת, 9 בינואר" disabled="">
+      <span>ש׳</span><strong>9</strong><span class="day-dot none"></span></button></div>
+      </div>
+      <div class="schedule-layout">
+        <div class="timetable">
+          <p class="notice" id="payBanner" hidden=""></p>
+          <div class="filters">
+            <div class="filter-fields">
+              <select class="sel" id="fStyle" aria-label="סגנון שיעור"><option value="all">כל הסגנונות</option><option value="hatha">האטה</option><option value="vinyasa">ויניאסה</option><option value="other">יוגה</option><option value="yin">יין</option></select>
+              <select class="sel" id="fTeacher" aria-label="מורה"><option value="all">כל המורים</option><option value="דנה">דנה</option><option value="יעל">יעל</option><option value="מיכל">מיכל</option><option value="נועה">נועה</option></select>
+            </div>
+            <span id="classCount">3 שיעורים</span>
+          </div>
+          <div class="daily-heading"><h3 id="dayTitle">יום ראשון<span> 27 בדצמבר</span></h3></div>
+          <div class="class-list" id="clist"><article class="class-card is-booked" data-card="c01" tabindex="0" aria-label="ויניאסה בוקר, 07:00">
+      <div class="class-time"><strong>07:00</strong><span>עד 08:00</span><span class="time-period">בוקר</span></div>
+      <div class="class-info style-vinyasa"><span class="style-tag in-name"><span></span>ויניאסה</span><h4>ויניאסה בוקר</h4><span class="phone-state"><span class="state"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> נרשמת</span></span>
+        <div class="class-meta"><span>נועה</span><span class="meta-divider">·</span><span><svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6h4"></path></svg>60 דק׳</span></div>
+        <span class="level">לכל הרמות</span></div>
+      <div class="class-action"><button type="button" class="btn btn-cancel" data-cancel="2026-12-27_c01_vYxjgsgD72Jbni5NImbplQ2MdcyN">ביטול</button><span class="state"><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg> נרשמת</span></div>
+      </article><article class="class-card" data-card="c02" tabindex="0" aria-label="האטה יוגה, 18:30">
+      <div class="class-time"><strong>18:30</strong><span>עד 19:45</span><span class="time-period">ערב</span></div>
+      <div class="class-info style-hatha"><span class="style-tag in-name"><span></span>האטה</span><h4>האטה יוגה</h4>
+        <div class="class-meta"><span>מיכל</span><span class="meta-divider">·</span><span><svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6h4"></path></svg>75 דק׳</span></div>
+        <span class="level">מתאים למתחילים</span></div>
+      <div class="class-action"><button type="button" class="btn btn-pri" data-book="c02" data-date="2026-12-27">הרשמה <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17V7h10"></path><path d="M17 17 7 7"></path></svg></button><span><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg> תרגול בקבוצה קטנה</span></div>
+      </article><article class="class-card" data-card="c03" tabindex="0" aria-label="יין יוגה, 20:00">
+      <div class="class-time"><strong>20:00</strong><span>עד 21:00</span><span class="time-period">ערב</span></div>
+      <div class="class-info style-yin"><span class="style-tag in-name"><span></span>יין</span><h4>יין יוגה</h4>
+        <div class="class-meta"><span>דנה</span><span class="meta-divider">·</span><span><svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6h4"></path></svg>60 דק׳</span></div>
+        <span class="level">לכל הרמות</span></div>
+      <div class="class-action"><button type="button" class="btn btn-pri" data-book="c03" data-date="2026-12-27">הרשמה <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17V7h10"></path><path d="M17 17 7 7"></path></svg></button><span><svg xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><path d="M16 3.128a4 4 0 0 1 0 7.744"></path><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><circle cx="9" cy="7" r="4"></circle></svg> תרגול בקבוצה קטנה</span></div>
+      </article></div>
+        </div>
+
+        <aside>
+          <div id="account"><div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>שלום, נועה</h3>
+    <div class="account-figs"><div class=""><b>6</b><span>כניסות נותרו</span></div><div class=""><b>24.1</b><span>בתוקף עד</span></div><div><b>1</b><span>שיעורים קרובים</span></div></div><div class="punch"><div><b>בדרך לשיעור חינם</b><span>7 מתוך 10</span></div>
+    <div class="punch-bar" role="progressbar" aria-label="שיעורים שנספרו לשיעור חינם" aria-valuemin="0" aria-valuemax="10" aria-valuenow="7"><i style="width:70%"></i></div><small>עוד 3 שיעורים ומקבלים שיעור חינם</small></div>
+    <h4>השיעורים הקרובים שלי</h4><ul class="my-list"><li><span><b>ויניאסה בוקר</b><small>יום ראשון 27.12 · 07:00</small></span>
+    <span class="acts"><button type="button" class="btn" data-cancel="2026-12-27_c01_vYxjgsgD72Jbni5NImbplQ2MdcyN">ביטול</button></span></li></ul>
+    <h4 id="gdLabel">באיזו לשון האפליקציה פונה</h4><div class="gender" role="group" aria-labelledby="gdLabel"><button type="button" data-gender="f" aria-pressed="true">בלשון נקבה</button><button type="button" data-gender="m" aria-pressed="false">בלשון זכר</button></div>
+    <button type="button" class="btn notifs-btn" id="notifsBtn"><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>נוטיפיקציות</button>
+    <div class="account-links"><span></span><button type="button" id="editDetails">עדכון פרטים</button><button type="button" id="logout">יציאה</button></div></div></div>
+          <div class="good-to-know">
+            <h4>לפני שמגיעים</h4>
+            <p><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 6v6h4"></path></svg><span>כדאי להגיע כמה דקות לפני<br>השיעור כדי להתמקם בנחת.</span></p>
+            <p><svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg><span>לבשו משהו נוח<br>והביאו בקבוק מים.</span></p>
+          </div>
+          <div id="bookingNote"><div class="booking-note"><span class="status-dot"></span><div><strong>צריכה עוד כניסות?</strong><p>כרטיסיות ומנויים במחירון.</p><button type="button" class="btn" data-shop="">למחירון</button></div></div></div>
+        </aside>
+      </div>
+    </section>
+
+    <section id="prices" class="prices-section">
+      <div class="in">
+        <div class="section-heading"><h2>מחירון</h2></div>
+        <div class="price-grid" id="shop"><div class="price-card"><h4>שיעור בודד</h4><span class="price">₪70</span><small>1 כניסה · בתוקף 30 יום</small><button type="button" class="btn btn-pri" data-buy="single">לרכישה <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></button></div><div class="price-card"><h4>כרטיסיית 5</h4><span class="price">₪320</span><small>5 כניסות · בתוקף 60 יום</small><small>₪64 לשיעור</small><button type="button" class="btn btn-pri" data-buy="card5">לרכישה <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></button></div><div class="price-card"><h4>כרטיסיית 10</h4><span class="price">₪590</span><small>10 כניסות · בתוקף 120 יום</small><small>₪59 לשיעור</small><button type="button" class="btn btn-pri" data-buy="card10">לרכישה <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></button></div><div class="price-card"><h4>מנוי חודשי ללא הגבלה</h4><span class="price">₪420</span><small>ללא הגבלת שיעורים · 30 יום</small><button type="button" class="btn btn-pri" data-buy="monthly">לרכישה <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"></path><path d="M19 12H5"></path></svg></button></div></div>
+        <p class="price-note" id="payNote"><svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"></path><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"></path></svg><span>התשלום מאובטח: אשראי, Apple Pay או Google Pay. פרטי האשראי לא נשמרים אצלנו.</span></p>
+        <div class="policy" id="policy"><strong>מדיניות ביטולים</strong><p>ביטול עד 4 שעות לפני תחילת השיעור מחזיר את הכניסה לכרטיסייה. ביטול מאוחר יותר נחשב ככניסה. כשמתפנה מקום, הראשונה ברשימת ההמתנה נרשמת אוטומטית ומקבלת הודעת וואטסאפ. מי שנכנסה מרשימת ההמתנה פחות מ-4 שעות לפני השיעור יכולה לבטל בלי לאבד כניסה.</p></div>
+      </div>
+    </section>
+</main>
+
+<footer>
+  <div class="in">
+    <span class="foot-name"><span id="footMain">לילינבלום 8</span> יוגה</span>
+    <nav class="foot-links" aria-label="מידע">
+      <button type="button" data-info="studio">הסטודיו</button>
+      <button type="button" data-info="first">פעם ראשונה ביוגה?</button>
+      <a href="#">טלפון: <bdi dir="ltr">050-2405854</bdi></a>
+      <a href="#">תקנון ופרטיות</a>
+      <a href="#">ביטול עסקה</a>
+    </nav>
+    <span class="foot-copy">© <span id="year">2026</span> <span id="footName">לילינבלום 8 יוגה</span></span>
+  </div>
+</footer>
+<div id="modal"></div>
+
+
+
+<div></div>
+<script>
+const strip = document.getElementById('days'), day = strip.querySelector('.selected');
+strip.scrollLeft += day.getBoundingClientRect().right - strip.getBoundingClientRect().right + 3;
+document.addEventListener('click', (e) => { const a = e.target.closest('a'); if (a && a.getAttribute('href') === '#') e.preventDefault(); });
+</script>
+</body>
+</html>
