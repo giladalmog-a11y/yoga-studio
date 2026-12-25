@@ -190,7 +190,7 @@ header.band{border-bottom:1px solid var(--line);padding-block:28px}
 /* Six tabs don't fit in a row on a phone: two rows of three, all in view */
 @media (max-width:520px){
   nav.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;border:0;overflow:visible}
-  nav.tabs a{padding:0 4px;min-height:42px;display:grid;place-items:center;border-radius:12px;background:var(--soft);color:var(--ink)}
+  nav.tabs a{padding:0 4px;text-align:center;line-height:1.2;min-height:42px;display:grid;place-items:center;border-radius:12px;background:var(--soft);color:var(--ink)}
   nav.tabs a[aria-current=page]{background:var(--pri);color:var(--priInk)}
   nav.tabs a[aria-current=page]::after{content:none}
 }

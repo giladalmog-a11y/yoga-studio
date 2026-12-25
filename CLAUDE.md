@@ -127,7 +127,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - `settings/studio`: name, address, cancelHours, bookDays, trialCredits, loyaltyEvery, onlinePayments, teachers.
 - `bot/config`: the assistant's `{on, info, alerts}`. `chats/{+972…}`: `{pausedUntil, needsReply, needsReplyText, …}` with `messages/{id}` (server only,
   deleted after 30 days by TTL on `expireAt`). `botUsage/{date}`: daily limits.
-- `settings/messages`: `{<template>: false}` = that automatic WhatsApp message is switched off (admin site, tab "התראות"). Missing = on.
+- `settings/messages`: `{<template>: false}` = that automatic WhatsApp message is switched off (admin site, tab "התראות וואטסאפ"). Missing = on.
   This is the default for everyone; `members.notifs` wins over it, in both directions (`wants()` in `messages.js`, `getsMsg()` in `customer.js`).
   `reminders`: when to remind about a class, a list of `'evening 20:30'` (the day before, 16:00 to 21:30; plain `'evening'` = 19:00) and whole hours before the class. Missing = `['evening']`.
 - `notifications/{id}`: triggers a message: WhatsApp when it has `template`, else SMS.
@@ -338,11 +338,11 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      `class_booked` tells her to bring a water bottle, while Gilad's notes say there is nothing to bring: ask him.
      The business is still "Not Verified" at Meta (checked 2026-12-23).
      360dialog's own screen may show fewer templates than exist (2026-12-23: 4 of 12, only those Meta had recategorized); trust the script, which asks Meta.
-   - **Switches for each message (Gilad asked for it on 2026-12-24)**: "התראות", its own tab in the admin site, nine customer messages and the alert to Shira (which also
+   - **Switches for each message (Gilad asked for it on 2026-12-24)**: "התראות וואטסאפ", its own tab in the admin site, nine customer messages and the alert to Shira (which also
      covers its free-text form). `sendNotification` checks `settings/messages` when sending and marks the document `off`. The customer site stops promising a
      message that is off (`WA()` in `customer.js`). The list and descriptions are `NOTIFS` in `admin.js`, the texts come from `docs/whatsapp-templates.json`; a new template
      must be added to `NOTIFS`, to the list in `openNotifs` (`customer.js`) and to `firestore.rules`. **When `welcome` is approved, also remove it from `AT_META` in `web/src/reminders.js`** and deploy hosting. The assistant's answers have only its own switch.
-   - **Each customer's own choice (Gilad, 2026-12-25)**: button "התראות" (called "נוטיפיקציות" until 2026-12-25, in both sites) in the personal area, same switches and reminder times without the texts. What Shira sets is the
+   - **Each customer's own choice (Gilad, 2026-12-25)**: button "התראות וואטסאפ" (his wording, 2026-12-25, in both sites) in the personal area, same switches and reminder times without the texts. What Shira sets is the
      default. **His rule (2026-12-25): once a customer changed a specific message (or the reminder times), nothing the admin does later affects it for her; whatever she never touched follows
      the admin.** The "changed by her" flag is the key's presence in `members.notifs`, so never write defaults into it. An open window follows live changes (`showNotifs`). The welcome isn't listed (already sent by then), nor messages still in `AT_META`; reminder times that need `class_reminder_soon` are offered only once it is approved.
      The row of times is shared by both sites: `web/src/reminders.js`.
