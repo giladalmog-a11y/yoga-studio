@@ -52,7 +52,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (162 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (165 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -127,7 +127,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - `admins/{+9725…}`: admin by phone. `owner: true` = senior admin ("ראשית"): can't be removed and is set only outside the
   site (Gilad and Shira). Admins added from the settings page are regular and removable.
 - `orders/{id}`: purchases (`provider` grow | manual, `status`, `test`, `payDetails`). `products/{id}`: price list.
-- `settings/studio`: name, address, cancelHours, bookDays, trialCredits, loyaltyEvery, onlinePayments, teachers.
+- `settings/studio`: name, address, cancelHours, bookDays, trialCredits, loyaltyEvery, debtAfter, debtMax, onlinePayments, teachers.
 - `bot/config`: the assistant's `{on, info, alerts}`. `chats/{+972…}`: `{pausedUntil, needsReply, needsReplyText, …}` with `messages/{id}` (server only,
   deleted after 30 days by TTL on `expireAt`). `botUsage/{date}`: daily limits.
 - `settings/messages`: `{<template>: false}` = that automatic WhatsApp message is switched off (admin site, tab "התראות וואטסאפ"). Missing = on.
@@ -144,7 +144,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 162 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 165 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -323,7 +323,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      confirmation: no `class_booked` / `booking_cancelled` / `waitlist_joined` message on top (Claude's choice, Gilad was told); if Claude fails after acting, a fixed text tells her. Buying stays on the site.
      Bookings carry `bookedBy: 'assistant'` ("נרשמה בוואטסאפ" in the admin class window). Whole conversations with the real model: `scripts/try-booking.mjs`; run it and `try-assistant.mjs` one after the other, not together.
    - **Debt for regulars (Gilad, 2026-12-25)**: 0 entries, at least 10 past classes she was registered to (cancelled ones don't count, no-shows do), and she books through the assistant: she is told to buy
-     a card on the site, and offered to book on debt instead. Down to -5 (`DEBT_MAX`, `DEBT_AFTER` in `functions/index.js`), never on the site, never for the waitlist. The server refuses until the offer was made (`chats.debtOffered`).
+     a card on the site, and offered to book on debt instead. The two numbers are in the admin settings since the same day, at his request (`settings/studio.debtAfter` = 10, `debtMax` = 5, 0 = off; `debtRules()` in `functions/index.js`), never on the site, never for the waitlist. The server refuses until the offer was made (`chats.debtOffered`).
      `members.credits` is simply negative (shown as such in both sites; `debt: true` on the booking), so the next card, a free class or a cancellation in time covers it. A monthly plan doesn't.
      Any check of an expired card must look at `credits > 0` first, or a debt disappears.
    - **Shira in the loop (Gilad, 2026-12-23)**: when the assistant hands a chat over, `passToShira` alerts the numbers in `bot/config.alerts` (Shira's private

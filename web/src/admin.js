@@ -8,7 +8,7 @@ import TEMPLATES from '../../docs/whatsapp-templates.json';
 import { $, esc, DAYS, today, addDays, dow, fmt, fmtFull, endT, rng, money, studioEpoch, dateOfTs, timeOfTs, toast, openDialog, closeDialog, busy } from './util.js';
 
 const A = {
-  settings: { name: 'סטודיו יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1, loyaltyEvery: 10, teachers: [], rooms: [] },
+  settings: { name: 'סטודיו יוגה', cancelHours: 4, bookDays: 14, trialCredits: 1, loyaltyEvery: 10, debtAfter: 10, debtMax: 5, teachers: [], rooms: [] },
   classes: new Map(), sessions: new Map(), members: new Map(), products: [], orders: [],
   wk: 0, filt: 'all', dlg: null, dlgBookings: [], ordMonth: '', ordFilt: 'all',
 };
@@ -278,14 +278,14 @@ function labelRows(tbody) {
 let settingsIn = false, settingsShown = {};
 const readSettings = () => ({
   name: $('sName').value.trim() || 'לילינבלום 8 יוגה', address: $('sAddr').value.trim().slice(0, 120), cancelHours: Math.max(0, +$('sCancelH').value || 0),
-  bookDays: Math.max(1, +$('sBookD').value || 14), trialCredits: Math.max(0, +$('sTrial').value || 0), loyaltyEvery: +$('sLoyal').value, onlinePayments: $('sOnline').checked,
+  bookDays: Math.max(1, +$('sBookD').value || 14), trialCredits: Math.max(0, +$('sTrial').value || 0), loyaltyEvery: +$('sLoyal').value, debtAfter: +$('sDebtAfter').value, debtMax: +$('sDebtMax').value, onlinePayments: $('sOnline').checked,
   teachers: $('sTeach').value.split(',').map((x) => x.trim()).filter(Boolean),
 });
 const lockSettings = (on) => $('setF').querySelectorAll('input, select, textarea, button').forEach((el) => { el.disabled = on; });
 function renderSettings() {
   if (settingsIn && document.activeElement?.closest('#setF')) return;
   const s = A.settings;
-  $('sName').value = s.name || ''; $('sAddr').value = s.address || ''; $('sCancelH').value = s.cancelHours; $('sBookD').value = s.bookDays; $('sTrial').value = s.trialCredits; $('sLoyal').value = s.loyaltyEvery;
+  $('sName').value = s.name || ''; $('sAddr').value = s.address || ''; $('sCancelH').value = s.cancelHours; $('sBookD').value = s.bookDays; $('sTrial').value = s.trialCredits; $('sLoyal').value = s.loyaltyEvery; $('sDebtAfter').value = s.debtAfter; $('sDebtMax').value = s.debtMax;
   $('sOnline').checked = s.onlinePayments === true; $('sTeach').value = (s.teachers || []).join(', ');
   $('custLink').innerHTML = `דף ההרשמה ללקוחות: <bdi dir="ltr">${esc(location.origin)}/</bdi>`;
   settingsShown = readSettings(); settingsIn = true; lockSettings(false);
@@ -591,7 +591,7 @@ function editForm(uid) {
   const hist = A.orders.filter((o) => o.uid === uid && o.status === 'paid').slice(0, 5);
   openDialog(m.name, `<bdi dir="ltr">${esc(toLocal(m.phone))}</bdi>`, `<form id="edF" class="db" style="padding:0" novalidate>
     <label>שם<input id="eName" value="${esc(m.name)}"></label>
-    <div class="grid2"><label>כניסות בכרטיסייה (מינוס = חוב)<input id="eCred" type="number" dir="ltr" style="text-align:right" min="-5" max="200" value="${esc(m.credits || 0)}"></label><label>כרטיסייה בתוקף עד${dateSelect('eExp', m.creditsExpire || '')}</label>
+    <div class="grid2"><label>כניסות בכרטיסייה (מינוס = חוב)<input id="eCred" type="number" dir="ltr" style="text-align:right" min="-20" max="200" value="${esc(m.credits || 0)}"></label><label>כרטיסייה בתוקף עד${dateSelect('eExp', m.creditsExpire || '')}</label>
     <label>מנוי בתוקף עד${dateSelect('eUnl', m.unlimitedUntil || '')}</label><label>שיעורים שנספרו לשיעור חינם (מתוך ${every})<input id="ePunch" type="number" min="0" max="${every - 1}" value="${punches}"></label><label style="grid-column:1/-1">הערה<input id="eNote" value="${esc(m.note || '')}"></label></div>
     <button class="pri" id="eOk" type="submit">שמירה</button><p class="msg" id="eMsg2"></p>
     ${hist.length ? `<h3>רכישות אחרונות</h3><ul class="list">${hist.map((o) => `<li><span class="nm">${esc(o.product?.name)}<br><small>${fmtFull(dateOfTs(o.paidAt || o.createdAt))} · ${o.provider === 'manual' ? esc(o.method) : 'אונליין'}</small></span><b>${money(o.sum)}</b></li>`).join('')}</ul>` : ''}</form>`);
@@ -601,7 +601,7 @@ function editForm(uid) {
       const name = $('eName').value.trim();
       if (name.split(/\s+/).length < 2) throw new Error('צריך שם פרטי ושם משפחה');
       const was = { name: m.name, credits: m.credits || 0, creditsExpire: m.creditsExpire || null, unlimitedUntil: m.unlimitedUntil || null, punches, note: m.note || '' };
-      const upd = changes(was, { name, credits: numOf('eCred', 'כניסות בכרטיסייה', -5), creditsExpire: readDate('eExp', 'כרטיסייה בתוקף עד') || null, unlimitedUntil: readDate('eUnl', 'מנוי בתוקף עד') || null, punches: numOf('ePunch', 'שיעורים שנספרו'), note: $('eNote').value.trim() });
+      const upd = changes(was, { name, credits: numOf('eCred', 'כניסות בכרטיסייה', -20), creditsExpire: readDate('eExp', 'כרטיסייה בתוקף עד') || null, unlimitedUntil: readDate('eUnl', 'מנוי בתוקף עד') || null, punches: numOf('ePunch', 'שיעורים שנספרו'), note: $('eNote').value.trim() });
       if (upd.punches >= every) throw new Error(`אפשר לכתוב עד ${every - 1} שיעורים. כדי לתת שיעור חינם, מוסיפים כניסה לכרטיסייה.`);
       const ref = doc(db, `members/${uid}`);
       // Balance and counted classes move by what was added or removed here, so what happened meanwhile stays counted.
@@ -650,6 +650,10 @@ $('setF').addEventListener('submit', (e) => {
     const every = numOf('sLoyal', 'שיעור חינם');
     if (every < 3 || every > 99) throw new Error('שיעור חינם אפשר לתת אחרי 3 עד 99 שיעורים');
     $('sLoyal').value = every;
+    const after = numOf('sDebtAfter', 'הרשמה בחוב: אחרי כמה שיעורים'), max = numOf('sDebtMax', 'הרשמה בחוב: עד כמה כניסות');
+    if (after < 1 || after > 200) throw new Error('הרשמה בחוב אפשר להתיר אחרי 1 עד 200 שיעורים');
+    if (max > 20) throw new Error('החוב יכול להיות עד 20 כניסות. 0 מבטל את האפשרות');
+    $('sDebtAfter').value = after; $('sDebtMax').value = max;
     const now = readSettings(), upd = changes(settingsShown, now);
     if (Object.keys(upd).length) await setDoc(doc(db, 'settings/studio'), upd, { merge: true });
     settingsShown = now;

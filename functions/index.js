@@ -57,14 +57,18 @@ export function entitlement(m, date) {
   return null;
 }
 
-/** Regulars may book without an entry, down to -DEBT_MAX; the next card they buy covers it. Only through the WhatsApp assistant (Gilad, 2026-12-25). */
-const DEBT_MAX = 5, DEBT_AFTER = 10;
+/** Regulars may book without an entry, down to -max; the next card they buy covers it. Only through the WhatsApp assistant (Gilad, 2026-12-25).
+ *  after = past classes that make a regular (1 to 200), max = entries she may owe (0 to 20; 0 = no debt at all). Both in the admin settings. */
+export function debtRules(st) {
+  const num = (v, or, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : or);
+  return { after: num(st?.debtAfter, 10, 1, 200), max: num(st?.debtMax, 5, 0, 20) };
+}
 /** Her entries today, or what she owes (negative). Entries that expired are worth nothing. */
 const owes = (m) => ((m.credits || 0) > 0 && !(m.creditsExpire && m.creditsExpire < T.studioToday()) ? m.credits : Math.min(0, m.credits || 0));
-/** A regular: registered to at least 10 classes that already took place, cancelled ones not counted. Inside a transaction, before its writes. */
-async function isRegular(tx, uid, now) {
+/** A regular: registered to at least `after` classes that already took place, cancelled ones not counted. Inside a transaction, before its writes. */
+async function isRegular(tx, uid, now, after) {
   const past = await tx.get(db.collection('bookings').where('uid', '==', uid).where('date', '<=', T.studioToday(now)));
-  return past.docs.filter((d) => { const b = d.data(); return b.status === 'booked' && T.studioEpoch(b.date, b.time) <= now; }).length >= DEBT_AFTER;
+  return past.docs.filter((d) => { const b = d.data(); return b.status === 'booked' && T.studioEpoch(b.date, b.time) <= now; }).length >= after;
 }
 
 function newSession(c, classId, date) {
@@ -105,8 +109,9 @@ async function bookFor(uid, { classId, date }, { admin = false, free = false, as
     let ent = free ? 'free' : entitlement(m, date), debt = false;
     if (!ent && assistant && owes(m) <= 0) {
       if (s.count >= s.cap) fail('failed-precondition', 'השיעור מלא, ולרשימת ההמתנה צריך כניסה בתוקף. אפשר לקנות באתר.');
-      if (await isRegular(tx, uid, now)) {
-        if (owes(m) <= -DEBT_MAX) fail('failed-precondition', `אין כניסות, והחוב כבר הגיע ל-${DEBT_MAX} כניסות, שזה המקסימום. צריך לקנות כרטיסייה באתר.`, { needsPlan: true });
+      const rules = debtRules(st);
+      if (rules.max > 0 && await isRegular(tx, uid, now, rules.after)) {
+        if (owes(m) <= -rules.max) fail('failed-precondition', `אין כניסות, והחוב כבר הגיע למקסימום שאפשר (${rules.max}). צריך לקנות כרטיסייה באתר.`, { needsPlan: true });
         if (!onDebt) fail('failed-precondition', 'אין כניסות בתוקף', { needsPlan: true, mayOwe: true });
         ent = 'credit'; debt = true;
       }
