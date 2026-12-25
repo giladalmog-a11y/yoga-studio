@@ -243,6 +243,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   **Submitted on 2026-12-24; once approved** add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `web/src/reminders.js`, deploy functions and hosting.
 - **"ההתמדה שלי" (Gilad asked for a graph of how consistent he is, 2026-12-25)**: `web/src/steady.js`, under the free-class bar: classes per week, last 12 weeks, and weeks in a row with at least one.
   Computed in the browser from her bookings (nothing new is stored; `myBookingsQuery` now loads 12 weeks back). Monthly plans count too. No-shows count, because "הגיעה" is optional. Oldest week on the right, like the day strip.
+- **Personal area in colour, but not too much** (Gilad, 2026-12-25; it was all white boxes): balance teal, free class peach, graph sage, buttons and the list white.
 - Payments: Grow API plan with the in-site Growin Wallet SDK (best customer experience over cost).
 - Rooms ("אולם"), add-to-calendar and the "השיעורים הבאים" filler were removed at Gilad's request. Don't bring them back unasked.
 - Cancelling a **one-time** class: nobody registered → it leaves the timetable (`active: false`); someone registered → it

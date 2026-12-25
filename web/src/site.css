@@ -154,6 +154,20 @@ svg{flex-shrink:0}
 .gender button[aria-pressed=true]{background:var(--ink);color:#fff;font-weight:600}
 .notifs-btn{width:100%;margin-bottom:6px;background:#fff;border-color:transparent}
 .notifs-btn svg{width:19px;height:19px}
+/* colour, a little (Gilad, 2026-12-25): balance in teal, free class in peach, the graph in sage; what is tapped stays white */
+.account-figs>div{background:#fbdfd0}
+.account-figs>div span{color:var(--ink)}
+.account-figs>div:first-child{background:var(--ink)}
+.account-figs>div:first-child :is(b,span){color:#fff}
+.account-figs>.low:first-child b{color:var(--wall)}
+.punch{background:#f9d0ba}
+.punch :is(span,small){color:var(--ink)}
+.punch-bar{background:#fff}
+.steady{background:#dce8df}
+.steady-bars{border-color:#a9c1b1}
+.steady-bars i{background:#2f6a5c}
+.steady-bars i[style="height:0%"]{background:#a9c1b1}
+.steady-bars button:hover,.steady-bars:not(:hover) button:focus{background:#c8dacd}
 .account-links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;font-size:16px}
 .account-links a,.account-links button{min-height:44px;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:4px}
 .account-links>span:empty{display:none}
