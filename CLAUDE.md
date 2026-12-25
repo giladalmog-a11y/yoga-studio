@@ -171,6 +171,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - **Live Firestore snapshots can lag or arrive out of order after a function write.** The UI applies the server's answer
   at once and holds it ~30s: customer bookings (`overrides`), the balance (`memberOv`), the admin class window
   (`dlgOv` / `dlgAdd`). Keep this pattern for any new action.
+- **The name window closes by the answer of `saveProfile`** (`S.savedProfile`), not by the listener: on 2026-12-25 it stayed open for a new customer after saving.
+  To reproduce a late listener: Firestore's `disableNetwork(db)` just before the tap (functions still answer).
 - **On a weak connection a Firestore listener first reports a missing document from its empty cache.** Don't read that as
   "new customer": the name popup jumped at existing members. Trust "doesn't exist" only when `!metadata.fromCache`.
   Same for the admin check: a failed read is "unknown", not "not an admin" (the admin button used to vanish).

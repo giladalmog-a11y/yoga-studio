@@ -286,16 +286,15 @@ export const saveProfile = onCall(async (req) => {
       // Email only when the form sent one (the first-time form asks for the name alone).
       const gender = genderOf({ name, gender: m.data().gender }); // chosen or guessed before: stays
       tx.update(ref, { name, gender, ...(req.data?.email !== undefined && { email }) });
-      return { created: false, gender };
+      const d = m.data();
+      return { created: false, gender, member: { name, gender, credits: d.credits || 0, creditsExpire: d.creditsExpire || null, unlimitedUntil: d.unlimitedUntil || null } };
     }
     const trial = Math.max(0, Number(st.trialCredits) || 0), gender = genderOf({ name });
-    tx.set(ref, {
-      name, gender, email, phone, credits: trial, creditsExpire: trial ? T.addDays(T.studioToday(), 30) : null,
-      unlimitedUntil: null, trialGiven: trial > 0, createdAt: Date.now(),
-    });
+    const member = { name, gender, credits: trial, creditsExpire: trial ? T.addDays(T.studioToday(), 30) : null, unlimitedUntil: null };
+    tx.set(ref, { ...member, email, phone, trialGiven: trial > 0, createdAt: Date.now() });
     // Welcome on WhatsApp, once per person: the profile is created only once.
     notify(tx, 'welcome', uid, { name, phone, gender }, [], { id: `welcome_${uid}` });
-    return { created: true, trialCredits: trial, gender };
+    return { created: true, trialCredits: trial, gender, member };
   });
 });
 

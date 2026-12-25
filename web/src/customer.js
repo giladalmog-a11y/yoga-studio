@@ -138,7 +138,7 @@ document.addEventListener('visibilitychange', async () => {
 /* ------------------------------------------------------------------ auth -- */
 onAuthStateChanged(auth, (user) => {
   stop();
-  S.authReady = true; S.loadErr = false; S.user = user; S.member = undefined; S.mine = new Map(); S.mineIn = false; S.overrides = new Map(); S.memberOv = null; S.isAdmin = false;
+  S.authReady = true; S.loadErr = false; S.user = user; S.member = undefined; S.mine = new Map(); S.mineIn = false; S.overrides = new Map(); S.memberOv = null; S.savedProfile = null; S.isAdmin = false;
   if (user?.phoneNumber) {
     // A listener, not a one-time read: on a weak connection the read failed once and the admin button never came.
     subs.push(onSnapshot(doc(db, `admins/${user.phoneNumber}`), { includeMetadataChanges: true }, (s) => {
@@ -185,6 +185,8 @@ if (import.meta.env.DEV) Object.assign(window, { __S: S, __applyMine: (docs) => 
  *  Reads of her member doc can arrive late and out of order on the live site (1, 0, 1…), and the
  *  "הרשמה" button switched between green (has entries) and white (none) with each one. */
 function applyMember(data) {
+  // Right after she gave her name, the listener can still say there is no such member: the server's answer holds until it catches up.
+  if (!data?.name && S.savedProfile) data = { ...data, ...S.savedProfile };
   const ov = S.memberOv;
   if (ov && ov.until < Date.now()) S.memberOv = null;
   S.member = data && S.memberOv ? { ...data, credits: S.memberOv.credits } : data;
@@ -637,8 +639,11 @@ function openProfile() {
     busy(ok, async () => {
       ok.classList.add('is-busy'); ok.innerHTML = '<span class="spin" aria-hidden="true"></span>שומרת…';
       const r = await call('saveProfile', { name: $('pfName').value }).finally(() => { ok.classList.remove('is-busy'); ok.textContent = 'המשך'; });
-      setGender(r.gender);
       if (r.created && r.trialCredits) toast(`${g('ברוכה הבאה', 'ברוך הבא')}! קיבלת ${r.trialCredits === 1 ? 'שיעור ניסיון' : r.trialCredits + ' שיעורי ניסיון'}`);
+      // Close now, by the server's answer. Waiting for the listener left the window open after saving (a new customer had to close it herself, 2026-12-25).
+      S.savedProfile = r.member;
+      if (!ready()) applyMember(S.member || null);
+      render();
     }, $('pfMsg')).catch(() => {});
   });
 }
