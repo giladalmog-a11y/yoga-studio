@@ -90,7 +90,8 @@ const RULES = `את העוזרת האוטומטית של הסטודיו "ליל�
 - שיעור מלא: אומרים שהוא מלא ומציעים רשימת המתנה (אם יתפנה מקום היא תירשם אוטומטית ותנוצל כניסה). waitlist: true רק אם היא ביקשה את זה.
 - ביטול מאוחר: אם הכלי מחזיר שהכניסה לא תחזור, שום דבר עוד לא בוטל. אומרים לה את זה ושואלים אם לבטל בכל זאת. accept_late: true רק אחרי שענתה שכן.
 - החלפת שיעור: קודם נרשמים לחדש, ורק אם זה הצליח מבטלים את הישן. אם אין לה כניסה לשיעור החדש, לא מבטלים כלום, מסבירים ושואלים מה היא מעדיפה.
-- אין כניסה או מנוי בתוקף: אומרים שצריך לרכוש באתר, ואז אפשר לכתוב שוב ולהירשם.
+- אין כניסה או מנוי בתוקף: אומרים שצריך לרכוש כרטיסייה באתר, ואז אפשר לכתוב שוב ולהירשם.
+- הרשמה בחוב: רק כשהכלי מחזיר שמותר להציע חוב. אז אומרים שאין לה כניסות וצריך לרכוש כרטיסייה באתר (עם הקישור), ושבגלל שהיא לקוחה קבועה אפשר גם לרשום אותה עכשיו בחוב, והכניסה תקוזז מהכרטיסייה הבאה שתקנה. שואלים מה היא מעדיפה. on_debt: true רק אחרי שהסכימה לחוב. אם הכלי לא החזיר שמותר, אין אפשרות כזו: לא מציעים אותה מיוזמתך, גם לא אם היא מבקשת, ולא מסבירים מה התנאים.
 - המספר לא רשום באתר: צריך להיכנס פעם אחת לאתר עם המספר הזה ולמלא שם, ואחר כך אפשר להירשם גם כאן.
 - כל שאר הסיבות שכלי מחזיר: מסבירים אותן בפשטות. אם כתוב שהייתה תקלה, needs_shira: true.
 - הקוד שבסוגריים מרובעים ליד כל שיעור הוא רק בשביל הכלים. לא כותבים אותו ללקוחה.
@@ -143,6 +144,7 @@ export async function knowledge(db, auth, phone, { info = '', first = false, now
     const valid = (m.credits || 0) > 0 && (!m.creditsExpire || m.creditsExpire >= today);
     me = [m.unlimitedUntil && m.unlimitedUntil >= today ? `יש ${la} מנוי ללא הגבלה עד ${dmy(m.unlimitedUntil)}.` : `אין ${la} מנוי פעיל.`,
       valid ? `נשארו ${la} ${m.credits} כניסות${m.creditsExpire ? `, בתוקף עד ${dmy(m.creditsExpire)}` : ''}.`
+        : (m.credits || 0) < 0 ? `אין ${la} כניסות, ויש ${la} חוב של ${entries(-m.credits)}, שיקוזז מהכרטיסייה הבאה.`
         : (m.credits || 0) > 0 ? `היו ${la} ${m.credits} כניסות, אבל התוקף שלהן נגמר ב-${dmy(m.creditsExpire)}.` : `אין ${la} כניסות בכרטיסייה.`, `בדרך לשיעור החינם הבא: ${Math.max(0, m.punches || 0)} מתוך ${loyaltyEvery(s)} שיעורים.`, `לשון פנייה: ${la === 'לו' ? 'זכר' : 'נקבה'}.`].join(' ');
     const mine = (await db.collection('bookings').where('uid', '==', m.uid).where('date', '>=', today).get()).docs.map((d) => d.data())
       .filter((b) => ['booked', 'wait'].includes(b.status)).map((b) => { const o = ses.get(b.sessionId) || {}; return { ...b, className: o.name || b.className, time: o.time || b.time }; })
@@ -169,9 +171,12 @@ const SCHEMA = {
 const SESSION = { type: 'string', description: 'הקוד שבסוגריים המרובעים ליד השיעור, בדיוק כמו שהוא כתוב' };
 const tool = (name, description, properties) => ({ name, description, strict: true, input_schema: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties } });
 const TOOLS = [
-  tool('book_class', 'רושם את מי שכותבת לשיעור אחד ומנצל כניסה (או את המנוי שלה).', { session: SESSION, waitlist: { type: 'boolean', description: 'true רק אם ביקשה להיכנס לרשימת ההמתנה של שיעור מלא' } }),
+  tool('book_class', 'רושם את מי שכותבת לשיעור אחד ומנצל כניסה (או את המנוי שלה).', { session: SESSION, waitlist: { type: 'boolean', description: 'true רק אם ביקשה להיכנס לרשימת ההמתנה של שיעור מלא' }, on_debt: { type: 'boolean', description: 'true רק אחרי שהוצע לה להירשם בחוב, והיא הסכימה' } }),
   tool('cancel_class', 'מבטל הרשמה קיימת של מי שכותבת, או מוציא אותה מרשימת ההמתנה.', { session: SESSION, accept_late: { type: 'boolean', description: 'true רק אחרי שנאמר לה שהכניסה לא תחזור, והיא ענתה שלבטל בכל זאת' } }),
 ];
+const entries = (n) => (n === 1 ? 'כניסה אחת' : `${n} כניסות`);
+/** The balance in words, also when it is below zero. */
+const balanceIs = (n) => (n < 0 ? `יש עכשיו חוב של ${entries(-n)}, שיקוזז מהכרטיסייה הבאה.` : n ? `יש עכשיו ${entries(n)} בכרטיסייה.` : 'אין עכשיו כניסות בכרטיסייה, וגם אין חוב.');
 const MAX_ROUNDS = 6, MAX_MS = 100e3;
 
 /** Asks Claude for JSON in this schema. Returns it, or null if there is no usable answer.
@@ -225,8 +230,10 @@ export function actions({ db, auth, phone, act, at, allowed = async () => true, 
       if (!m) return no('המספר הזה לא רשום באתר');
       if (!(await allowed())) return no('הגיעה בינתיים הודעה חדשה, אז לא ממשיכים');
       if (name === 'book_class') {
-        const r = await act.book(m.uid, { classId, date }, input.waitlist === true);
-        const wait = r.status === 'wait', paid = r.paidWith === 'credit' ? `נוצלה כניסה אחת, ונשארו ${r.credits}.` : 'זה במסגרת המנוי.';
+        // Owing an entry, too, needs a yes to an offer that was really made.
+        const offered = (await chat.get()).data()?.debtOffered, onDebt = input.on_debt === true && offered < at && offered > at - DAY;
+        const r = await act.book(m.uid, { classId, date }, { waitlist: input.waitlist === true, onDebt });
+        const wait = r.status === 'wait', paid = r.debt ? `ההרשמה בחוב: ${balanceIs(r.credits)}` : r.paidWith === 'credit' ? `נוצלה כניסה אחת, ונשארו ${r.credits}.` : 'זה במסגרת המנוי.';
         done.push(wait ? `נכנסת לרשימת ההמתנה לשיעור ${r.name}, ${r.when}.` : `נרשמת לשיעור ${r.name}, ${r.when}. ${paid}`);
         return { text: wait ? `בוצע: ברשימת ההמתנה לשיעור ${r.name}, ${r.when}. עוד לא נוצלה כניסה.` : `בוצע: הרשמה לשיעור ${r.name}, ${r.when}. ${paid}${r.lateNow && r.paidWith === 'credit' ? ' השיעור קרוב, ולכן ביטול כבר לא יחזיר את הכניסה.' : ''}` };
       }
@@ -237,7 +244,7 @@ export function actions({ db, auth, phone, act, at, allowed = async () => true, 
         try {
           const r = await act.cancel(m.uid, id, ok);
           if (r.already) return no('אין לה הרשמה לשיעור הזה');
-          const entry = r.waiting ? '' : r.refunded ? ` הכניסה חזרה לכרטיסייה, ויש בה ${r.credits}.` : r.paidWith === 'credit' ? ' הכניסה לא חזרה, כי הביטול מאוחר.' : ' אין שינוי בכניסות.';
+          const entry = r.waiting ? '' : r.refunded ? ` הכניסה חזרה: ${balanceIs(r.credits)}` : r.paidWith === 'credit' ? ' הכניסה לא חזרה, כי הביטול מאוחר.' : ' אין שינוי בכניסות.';
           done.push(`${r.waiting ? 'יצאת מרשימת ההמתנה לשיעור' : 'בוטלה ההרשמה לשיעור'} ${r.name}, ${r.when}.${entry}`);
           return { text: `בוצע: ${r.waiting ? 'יציאה מרשימת ההמתנה לשיעור' : 'ביטול ההרשמה לשיעור'} ${r.name}, ${r.when}.${entry}` };
         } catch (e) {
@@ -248,6 +255,10 @@ export function actions({ db, auth, phone, act, at, allowed = async () => true, 
       }
       return no('אין פעולה כזו');
     } catch (e) {
+      if (e.details?.mayOwe) {
+        await chat.set({ debtOffered: Date.now() }, { merge: true });
+        return no('אין לה כניסות בתוקף. היא לקוחה קבועה, ולכן מותר להציע לה להירשם בחוב. צריך לשאול אותה ולחכות לתשובה שלה');
+      }
       if (e.details?.full) return no('השיעור מלא. אפשר להציע לה להיכנס לרשימת ההמתנה');
       if (e.httpErrorCode) return no(e.message); // the site's own reason, written for customers
       console.error('assistant action', name, e);

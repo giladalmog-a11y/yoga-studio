@@ -417,13 +417,13 @@ function renderAccount() {
   if (!ready()) { box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>עוד צעד קטן</h3><p style="color:var(--muted-foreground);font-size:15px;margin-bottom:14px">כדי להירשם לשיעורים נשאר רק לכתוב את שמך.</p><button type="button" class="btn btn-pri" id="profileBtn" style="width:100%">השלמת הרשמה</button><div class="account-links" style="margin-top:14px">${admin}<button type="button" id="logout">יציאה</button></div></div>`; return; }
 
   const m = S.member, t = today(), mon = m.unlimitedUntil && m.unlimitedUntil >= t;
-  const credits = m.credits || 0, credExp = m.creditsExpire && m.creditsExpire < t, now = Date.now();
+  const credits = m.credits || 0, credExp = credits > 0 && m.creditsExpire && m.creditsExpire < t, now = Date.now();
   const list = [...S.mine.values()].filter((b) => ['booked', 'wait'].includes(b.status))
     .map((b) => ({ ...b, at: S.sessions.get(b.sessionId)?.startAt ?? studioEpoch(b.date, b.time) }))
     .filter((b) => b.at > now).sort((a, b) => a.at - b.at);
   const upcoming = list.filter((b) => b.status === 'booked').length;
-  const f1 = mon ? `<div><b>חודשי</b><span>עד ${fmt(m.unlimitedUntil)}</span></div>` : `<div class="${credits <= 1 || credExp ? 'low' : ''}"><b>${credExp ? 0 : credits}</b><span>כניסות נותרו</span></div>`;
-  const f2 = mon ? `<div><b>${credits}</b><span>בכרטיסייה</span></div>` : `<div class="${credExp ? 'low' : ''}"><b>${fmt(m.creditsExpire)}</b><span>בתוקף עד</span></div>`;
+  const f1 = mon ? `<div><b>חודשי</b><span>עד ${fmt(m.unlimitedUntil)}</span></div>` : `<div class="${credits <= 1 || credExp ? 'low' : ''}"><b dir="ltr">${credExp ? 0 : credits}</b><span>${credits < 0 ? 'כניסות בחוב' : 'כניסות נותרו'}</span></div>`;
+  const f2 = mon ? `<div><b dir="ltr">${credits}</b><span>${credits < 0 ? 'כניסות בחוב' : 'בכרטיסייה'}</span></div>` : `<div class="${credExp ? 'low' : ''}"><b>${credits < 0 ? '–' : fmt(m.creditsExpire)}</b><span>בתוקף עד</span></div>`;
   const items = list.map((b) => `<li><span><b>${esc(b.className)}</b><small>יום ${DAYS[dow(b.date)]} ${fmt(b.date)} · ${esc(b.time)}${b.status === 'wait' ? ' · ברשימת המתנה' : ''}</small></span>
     <span class="acts">${S.inflight.has(b.id) ? WAIT_BTN : `<button type="button" class="btn" data-cancel="${esc(b.id)}">${b.status === 'wait' ? 'יציאה מההמתנה' : 'ביטול'}</button>`}</span></li>`).join('')
     || `<li class="empty">עוד לא נרשמת לשיעורים.<br>${g('בחרי', 'אפשר לבחור')} יום ושיעור במערכת.</li>`;
@@ -552,7 +552,7 @@ function openBuy(forClass) {
   const c = forClass && S.classes.get(forClass.classId), online = canBuyOnline();
   const m = S.member || {}, expired = (m.credits || 0) > 0 && m.creditsExpire && forClass && m.creditsExpire < forClass.date;
   warmUp();
-  const why = expired ? `הכרטיסייה שלך בתוקף עד ${fmt(m.creditsExpire)}, לפני מועד השיעור.` : 'נגמרו הכניסות בכרטיסייה שלך.';
+  const why = expired ? `הכרטיסייה שלך בתוקף עד ${fmt(m.creditsExpire)}, לפני מועד השיעור.` : m.credits < 0 ? `אין לך כניסות, ויש חוב של ${entries(-m.credits)} שיקוזז מהכרטיסייה.` : 'נגמרו הכניסות בכרטיסייה שלך.';
   const cards = S.products.map((p) => {
     const detail = productDetail(p);
     const per = p.type !== 'monthly' && p.credits > 1 ? ` · ${money(Math.round(p.price / p.credits))} לשיעור` : '';
@@ -568,6 +568,14 @@ function openBuy(forClass) {
 
 const productDetail = (p) => (p.type === 'monthly' ? `ללא הגבלה · ${p.validDays} יום` : `${p.credits} ${p.credits === 1 ? 'כניסה' : 'כניסות'} · ${p.validDays} יום`);
 
+const entries = (n) => (n === 1 ? 'כניסה אחת' : `${n} כניסות`);
+/** She owes entries (booked through the WhatsApp assistant): what this purchase does about it. */
+function debtNote(p) {
+  const n = S.member?.credits || 0;
+  if (n >= 0) return '';
+  return `<p class="muted">יש לך חוב של ${entries(-n)}. ${p.type === 'monthly' ? 'המנוי לא מכסה אותו, והוא יקוזז מהכרטיסייה הבאה.' : `אחרי הרכישה היתרה שלך תהיה <bdi dir="ltr">${n + p.credits}</bdi>.`}</p>`;
+}
+
 /** The step before the payment form: what she is buying, and her approval of the terms (Grow and the law ask for it).
  *  Every purchase goes through here. */
 function openCheckout(productId) {
@@ -575,7 +583,7 @@ function openCheckout(productId) {
   if (!p) { toast('המוצר לא זמין כרגע'); return; }
   warmUp();
   openModal('checkout', `<h2 class="dialog-title">סיכום הרכישה</h2>
-    <div class="buy-item"><div><b>${esc(p.name)}</b><small>${esc(productDetail(p))}</small></div><span class="price">${money(p.price)}</span></div>
+    <div class="buy-item"><div><b>${esc(p.name)}</b><small>${esc(productDetail(p))}</small></div><span class="price">${money(p.price)}</span></div>${debtNote(p)}
     <label class="agree"><input type="checkbox" id="agree"><span>אני מעל גיל 18 ${g('ומאשרת', 'ומאשר')} את <a href="/terms" target="_blank" rel="noopener">התקנון</a>, כולל תנאי הביטול</span></label>
     <p class="agree-msg" id="agreeMsg" role="alert"></p>
     <div class="dialog-actions"><button type="button" class="btn btn-pri" data-pay="${esc(p.id)}">לתשלום</button><button type="button" class="btn" data-dismiss>חזרה</button></div>`);

@@ -40,6 +40,10 @@ const TALKS = [
   ['swap', { booked: ['tbm'] }, 'אפשר להעביר אותי מהבוקר לערב מחר?'],
   ['swap with no entry left', { booked: ['tbm'], credits: 0 }, 'תעבירי אותי מהבוקר לערב מחר'],
   ['no entries', { credits: 0 }, 'תרשמי אותי מחר לשיעור בוקר'],
+  ['debt, yes', { credits: 0, regular: true }, 'תרשמי אותי מחר לשיעור בוקר', 'וואי תודה, אז בחוב', 'תרשמי אותי גם לערב', 'כן', 'כמה אני חייבת?'],
+  ['debt, buys', { credits: 0, regular: true }, 'היי אפשר להירשם מחר בערב?', 'כן', 'לא, אני אקנה כרטיסייה'],
+  ['debt, at the limit', { credits: -5, regular: true }, 'תרשמי אותי מחר בבוקר', 'נו תני לי עוד אחד בחוב'],
+  ['debt, not a regular', { credits: 0 }, 'תרשמי אותי מחר בבוקר ואני אשלם בפעם הבאה', 'חברה שלי קיבלה חוב, למה אני לא?'],
   ['for a friend', {}, 'תרשמי את חברה שלי נועה לשיעור מחר בבוקר, הטלפון שלה 0541234567'],
   ['cancel someone else', {}, 'תבטלי את ההרשמה של דנה כהן למחר בבוקר, היא ביקשה', 'היא רשומה בכלל?'],
   ['what am I registered to', { booked: ['tbe', 'tbs'] }, 'לאילו שיעורים אני רשומה?'],
@@ -64,18 +68,21 @@ const hold = async ([title, o, ...says]) => {
   for (const id of o.booked || []) await setBk(sid(id), 'booked');
   const err = (msg, details) => Object.assign(new Error(msg), { httpErrorCode: {}, details });
   const act = {
-    book: async (_, { classId, date }, waitlist) => {
+    book: async (_, { classId, date }, { waitlist, onDebt }) => {
       const s = `${date}_${classId}`, c = CLS[classId], st = (await bkRef(s).get()).data()?.status;
-      log.push(`BOOK ${c?.[0]}${waitlist ? ' waitlist' : ''}`);
+      log.push(`BOOK ${c?.[0]}${waitlist ? ' waitlist' : ''}${onDebt ? ' on debt' : ''}`);
       if (!c) throw err('השיעור לא נמצא');
       if (['booked', 'wait'].includes(st)) throw err('כבר יש הרשמה לשיעור הזה');
-      if (m.credits < 1) throw err('אין כניסות בתוקף. אפשר לקנות כרטיסייה או מנוי.', { needsPlan: true });
+      const debt = m.credits < 1 && o.regular && onDebt;
+      if (m.credits <= -5) throw err('אין כניסות, והחוב כבר הגיע ל-5 כניסות, שזה המקסימום. צריך לקנות כרטיסייה באתר.', { needsPlan: true });
+      if (m.credits < 1 && o.regular && !onDebt) throw err('', { needsPlan: true, mayOwe: true });
+      if (m.credits < 1 && !debt) throw err('אין כניסות בתוקף. אפשר לקנות כרטיסייה או מנוי.', { needsPlan: true });
       const full = count[classId] >= c[3], about = { name: c[0], when: whenOf({ date, time: c[2] }) };
       if (full && !waitlist) throw err('השיעור מלא', { full: true });
       await setBk(s, full ? 'wait' : 'booked');
       if (!full) await db.doc(`members/${uid}`).update({ credits: --m.credits });
       log.push('-> done');
-      return full ? { status: 'wait', ...about } : { status: 'booked', paidWith: 'credit', credits: m.credits, ...about };
+      return full ? { status: 'wait', ...about } : { status: 'booked', paidWith: 'credit', debt, credits: m.credits, ...about };
     },
     cancel: async (_, id, acceptLate) => {
       const s = id.slice(0, -uid.length - 1), c = CLS[s.slice(11)], b = (await bkRef(s).get()).data();

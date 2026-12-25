@@ -57,6 +57,16 @@ export function entitlement(m, date) {
   return null;
 }
 
+/** Regulars may book without an entry, down to -DEBT_MAX; the next card they buy covers it. Only through the WhatsApp assistant (Gilad, 2026-12-25). */
+const DEBT_MAX = 5, DEBT_AFTER = 10;
+/** Her entries today, or what she owes (negative). Entries that expired are worth nothing. */
+const owes = (m) => ((m.credits || 0) > 0 && !(m.creditsExpire && m.creditsExpire < T.studioToday()) ? m.credits : Math.min(0, m.credits || 0));
+/** A regular: registered to at least 10 classes that already took place, cancelled ones not counted. Inside a transaction, before its writes. */
+async function isRegular(tx, uid, now) {
+  const past = await tx.get(db.collection('bookings').where('uid', '==', uid).where('date', '<=', T.studioToday(now)));
+  return past.docs.filter((d) => { const b = d.data(); return b.status === 'booked' && T.studioEpoch(b.date, b.time) <= now; }).length >= DEBT_AFTER;
+}
+
 function newSession(c, classId, date) {
   return {
     date, classId, name: c.name, time: c.time, dur: c.dur, teacher: c.teacher, room: c.room || '',
@@ -69,7 +79,7 @@ const sessionId = (date, classId) => `${date}_${classId}`;
 /* ---------------------------------------------------------------- booking -- */
 
 /** assistant: asked for on WhatsApp. Its answer is the confirmation, so no automatic message; and a full class is refused unless she asked for the waitlist. */
-async function bookFor(uid, { classId, date }, { admin = false, free = false, assistant = false, waitlist = !assistant } = {}) {
+async function bookFor(uid, { classId, date }, { admin = false, free = false, assistant = false, waitlist = !assistant, onDebt = false } = {}) {
   if (!T.isDate(date) || typeof classId !== 'string' || !/^[\w-]{1,60}$/.test(classId)) fail('invalid-argument', 'פרטי שיעור לא תקינים');
   const sid = sessionId(date, classId);
   const sesRef = db.doc(`sessions/${sid}`), memRef = db.doc(`members/${uid}`), bkRef = db.doc(`bookings/${sid}_${uid}`);
@@ -92,7 +102,15 @@ async function bookFor(uid, { classId, date }, { admin = false, free = false, as
     if (bk.exists && ['booked', 'wait'].includes(bk.data().status)) fail('already-exists', 'כבר יש הרשמה לשיעור הזה');
     if (!mem.exists || !mem.data().name) fail('failed-precondition', 'צריך להשלים שם לפני הרשמה');
     const m = mem.data();
-    const ent = free ? 'free' : entitlement(m, date);
+    let ent = free ? 'free' : entitlement(m, date), debt = false;
+    if (!ent && assistant && owes(m) <= 0) {
+      if (s.count >= s.cap) fail('failed-precondition', 'השיעור מלא, ולרשימת ההמתנה צריך כניסה בתוקף. אפשר לקנות באתר.');
+      if (await isRegular(tx, uid, now)) {
+        if (owes(m) <= -DEBT_MAX) fail('failed-precondition', `אין כניסות, והחוב כבר הגיע ל-${DEBT_MAX} כניסות, שזה המקסימום. צריך לקנות כרטיסייה באתר.`, { needsPlan: true });
+        if (!onDebt) fail('failed-precondition', 'אין כניסות בתוקף', { needsPlan: true, mayOwe: true });
+        ent = 'credit'; debt = true;
+      }
+    }
     if (!ent) fail('failed-precondition', 'אין כניסות בתוקף. אפשר לקנות כרטיסייה או מנוי.', { needsPlan: true });
 
     const base = {
@@ -110,12 +128,13 @@ async function bookFor(uid, { classId, date }, { admin = false, free = false, as
     }
     s.count += 1;
     s.counted = false; // added after the class: countPunches looks at it again
-    if (ent === 'credit') tx.update(memRef, { credits: FieldValue.increment(-1) });
+    const after = debt ? owes(m) - 1 : (m.credits || 0) - (ent === 'credit' ? 1 : 0);
+    if (ent === 'credit') tx.update(memRef, { credits: debt ? after : FieldValue.increment(-1) });
     tx.set(sesRef, s);
-    tx.set(bkRef, { ...base, status: 'booked', paidWith: ent });
+    tx.set(bkRef, { ...base, status: 'booked', paidWith: ent, ...(debt && { debt: true }) });
     if (s.startAt > now && !assistant) notify(tx, 'class_booked', uid, m, [s.name, whenOf(s), st.cancelHours], { bookingId: bkRef.id });
     // Her balance after this booking: the page shows it at once instead of waiting for (possibly stale) reads.
-    return { status: 'booked', credits: (m.credits || 0) - (ent === 'credit' ? 1 : 0), ...about, ...(assistant && { paidWith: ent }) };
+    return { status: 'booked', credits: after, ...about, ...(assistant && { paidWith: ent, debt }) };
   });
 }
 
@@ -234,7 +253,7 @@ export const whatsappWebhook = onRequest({ secrets: [WA_WEBHOOK_TOKEN] }, async 
 
 /** The only two things the assistant can do, by the same rules as the site. */
 const ASSISTANT_MAY = {
-  book: (uid, cls, waitlist) => bookFor(uid, cls, { assistant: true, waitlist }),
+  book: (uid, cls, { waitlist, onDebt }) => bookFor(uid, cls, { assistant: true, waitlist, onDebt }),
   cancel: (uid, bookingId, acceptLate) => cancelBooking(bookingId, { actor: uid, acceptLate, assistant: true }),
 };
 

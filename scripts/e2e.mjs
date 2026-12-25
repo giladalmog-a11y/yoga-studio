@@ -415,8 +415,37 @@ console.log('WhatsApp assistant');
     ok(await bk(late) === 'cancelled' && await credits() === 4 && results()[0].content.includes('לא חזרה'), 'after her yes it is, and the entry is gone');
 
     await db.doc(`members/${A.uid}`).update({ credits: 0 });
-    await talk('תרשמי אותי', use(...B0));
+    await talk('תרשמי אותי', use(['book_class', { session: free, waitlist: false, on_debt: true }]));
     ok(results()[0].is_error && results()[0].content.includes('אין כניסות') && await bk(free) === 'cancelled', 'no entries: no booking');
+
+    // A regular without entries may owe up to 5, only here and only after the offer.
+    const past = Array.from({ length: 9 }, (_, i) => `${addDays(today, -3 - i)}_reg${run}`), old = (s, status) => db.doc(`bookings/${s}_${A.uid}`).set({ uid: A.uid, sessionId: s, classId: `reg${run}`, date: s.slice(0, 10), time: '08:00', className: 'עבר', status, paidWith: 'credit' });
+    const before = (await db.collection('bookings').where('uid', '==', A.uid).where('date', '<=', today).get()).docs.filter((d) => d.data().status === 'booked' && studioEpoch(d.data().date, d.data().time) <= Date.now());
+    for (const d of before) await d.ref.update({ status: 'cancelled' });
+    for (const s of past) await old(s, 'booked');
+    const tenth = `${addDays(today, -20)}_reg${run}`, D = ['book_class', { session: free, waitlist: false, on_debt: true }];
+    await old(tenth, 'cancelled'); await talk('תרשמי אותי', use(...B0));
+    ok(results()[0].is_error && !results()[0].content.includes('בחוב'), 'nine classes and a cancelled one: not a regular, no offer');
+    await old(tenth, 'booked'); await talk('תרשמי אותי בחוב', use(D));
+    ok(results()[0].content.includes('מותר להציע') && await bk(free) === 'cancelled' && await credits() === 0, 'ten: she is offered to owe, and nothing is booked before she agrees, even if Claude says she did', results()[0].content);
+    await talk('כן, בחוב', use(D));
+    ok(await bk(free) === 'booked' && await credits() === -1 && results()[0].content.includes('חוב של כניסה אחת'), 'after her yes she is booked and the balance is -1', results()[0].content);
+    ok((await rejects(call(A, 'book', { classId: `as3${run}`, date: sd })))?.details?.needsPlan === true, 'on the site she still has to buy');
+    await talk('כמה נשאר לי?'); ok(claude.at(-1).system[1].text.includes('חוב של כניסה אחת'), 'the assistant knows what she owes');
+    await talk('תבטלי', use(['cancel_class', { session: free, accept_late: false }]));
+    ok(await credits() === 0 && results()[0].content.includes('אין חוב'), 'cancelling in time clears it', results()[0].content);
+    await db.doc(`members/${A.uid}`).update({ credits: 3, creditsExpire: addDays(today, -1) });
+    await talk('תרשמי אותי בחוב', use(D)); ok(await credits() === -1, 'entries that expired do not count: -1 as well');
+    ok(punch({ credits: -1, creditsExpire: addDays(today, -1), punches: 9 }, 10, Date.now()).credits === 0, 'a free class pays back one entry');
+    await call(admin, 'adminGrant', { uid: A.uid, productId: 'card5', method: 'מזומן' });
+    ok(await credits() === 4, 'the next card covers the debt');
+    await call(A, 'cancel', { bookingId: `${free}_${A.uid}` });
+    await db.doc(`members/${A.uid}`).update({ credits: -5 }); await talk('תרשמי אותי בחוב', use(D));
+    ok(results()[0].is_error && results()[0].content.includes('המקסימום') && await credits() === -5, 'no more than 5');
+    await db.doc(`members/${A.uid}`).update({ credits: 0 }); await talk('להמתנה בחוב', use(['book_class', { session: full, waitlist: true, on_debt: true }]));
+    ok(results()[0].is_error && await bk(full) === 'cancelled' && await credits() === 0, 'and no waitlist without an entry');
+    for (const s of [...past, tenth]) await db.doc(`bookings/${s}_${A.uid}`).delete();
+    await db.doc(`members/${A.uid}`).update({ creditsExpire: null });
     await db.doc(`members/${A.uid}`).update({ credits: 5 });
     await talk('תרשמי אותי', use(['book_class', { session: 'junk', waitlist: false }]));
     ok(results()[0].is_error, 'a class that does not exist is refused');

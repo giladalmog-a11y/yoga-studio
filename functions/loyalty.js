@@ -11,7 +11,7 @@ export const loyaltyEvery = (st) => Math.min(99, Math.max(3, Math.round(+st?.loy
 export function punch(m, every, now) {
   const p = (m.punches || 0) + 1, free = Math.floor(p / every), today = T.studioToday(now);
   if (free < 1) return { punches: p };
-  const expired = !!m.creditsExpire && m.creditsExpire < today, credits = expired ? 0 : m.credits || 0, until = T.addDays(today, FREE_DAYS);
+  const expired = (m.credits || 0) > 0 && !!m.creditsExpire && m.creditsExpire < today, credits = expired ? 0 : m.credits || 0, until = T.addDays(today, FREE_DAYS);
   return {
     punches: p - free * every, freeAt: now, credits: credits + free,
     creditsExpire: credits > 0 && !m.creditsExpire ? null : m.creditsExpire > until ? m.creditsExpire : until,

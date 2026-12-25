@@ -136,18 +136,20 @@ function watchWeek() {
 function balance(m) {
   const t = today();
   const mon = m.unlimitedUntil && m.unlimitedUntil >= t;
-  const credits = m.creditsExpire && m.creditsExpire < t ? 0 : (m.credits || 0);
+  const credits = m.credits > 0 && m.creditsExpire && m.creditsExpire < t ? 0 : (m.credits || 0);
   return { mon, credits };
 }
+const debtText = (n) => `חוב של ${n === -1 ? 'כניסה אחת' : `${-n} כניסות`}`;
 function needs(m) {
   const t = today(), { mon, credits } = balance(m);
+  if (credits < 0) return debtText(credits); // booked through the WhatsApp assistant without an entry
   if (mon) return m.unlimitedUntil <= addDays(t, 7) ? `המנוי מסתיים ב-${fmt(m.unlimitedUntil)}` : '';
   if (credits === 0) return m.creditsExpire && m.creditsExpire < t && m.credits > 0 ? 'הכרטיסייה פגה' : 'אין כניסות';
   if (credits === 1) return 'נשארה כניסה אחת';
   if (m.creditsExpire && m.creditsExpire <= addDays(t, 10)) return `הכרטיסייה פגה ב-${fmt(m.creditsExpire)}`;
   return '';
 }
-const balText = (m) => { const { mon, credits } = balance(m); return mon ? `מנוי${credits ? ` + ${credits} כניסות` : ''}` : `${credits} כניסות`; };
+const balText = (m) => { const { mon, credits } = balance(m); if (credits < 0) return (mon ? 'מנוי, ' : '') + debtText(credits); return mon ? `מנוי${credits ? ` + ${credits} כניסות` : ''}` : `${credits} כניסות`; };
 const teacherOpts = (cur) => [...new Set([...(A.settings.teachers || []), cur].filter(Boolean))].map((t) => `<option ${t === cur ? 'selected' : ''}>${esc(t)}</option>`).join('') || `<option value="">${settingsIn ? 'אין מורות ברשימה. מוסיפים בהגדרות' : 'הרשימה עוד נטענת, נסי שוב בעוד רגע'}</option>`;
 function occ(date, c) {
   const s = A.sessions.get(`${date}_${c.id}`);
@@ -196,8 +198,8 @@ function renderMembers() {
     .filter((m) => (!q || (m.name || '').includes(q) || (q.replace(/\D/g, '').length > 2 && (m.phone || '').includes(q.replace(/\D/g, '').replace(/^0/, ''))) || toLocal(m.phone).includes(q)) && (A.filt === 'all' || needs(m)))
     .sort((a, b) => (a.name || '').localeCompare(b.name || '', 'he'));
   $('memBody').innerHTML = rows.map((m) => {
-    const nd = needs(m), { mon } = balance(m);
-    const until = mon ? m.unlimitedUntil : m.creditsExpire;
+    const nd = needs(m), { mon, credits } = balance(m);
+    const until = mon ? m.unlimitedUntil : credits < 0 ? null : m.creditsExpire;
     return `<tr><td class="c-main"><b>${esc(m.name || 'ללא שם')}</b>${nd ? `<br><span class="warn">${esc(nd)}</span>` : ''}<span class="mob"><bdi dir="ltr">${esc(toLocal(m.phone))}</bdi></span>${until ? `<span class="mob">בתוקף עד ${fmtFull(until)}</span>` : ''}</td><td class="c-hide" dir="ltr" style="text-align:end">${esc(toLocal(m.phone))}</td>
       <td class="c-end">${esc(balText(m))}</td><td class="c-hide">${fmtFull(until)}</td>
       <td class="c-act"><div class="row"><button data-sell="${esc(m.id)}">מכירה</button><button class="ghost" data-edit="${esc(m.id)}">עריכה</button></div></td></tr>`;
@@ -420,7 +422,7 @@ function renderSessionLists() {
   sel.value = keep;
   $('addBtn').textContent = booked.length >= o.cap ? 'לרשימת המתנה' : 'רישום';
   const refund = $('refund')?.checked !== false; // keep her choice when the list refreshes
-  const paid = (b) => b.paidWith === 'monthly' ? 'מנוי' : b.paidWith === 'free' ? 'ללא חיוב' : 'כרטיסייה';
+  const paid = (b) => b.paidWith === 'monthly' ? 'מנוי' : b.paidWith === 'free' ? 'ללא חיוב' : b.debt ? 'נרשמה בחוב' : 'כרטיסייה';
   $('dLists').innerHTML = `<h3>רשומות</h3><ul class="list" style="margin-top:8px">${booked.map((b) => `<li><span class="nm">${esc(b.memberName)}<br><small>${paid(b)}${b.bookedBy === 'admin' ? ' · נרשמה בסטודיו' : b.bookedBy === 'assistant' ? ' · נרשמה בוואטסאפ' : ''}</small></span>
       <label class="chk"><input type="checkbox" data-att="${esc(b.id)}" ${b.attended ? 'checked' : ''}>הגיעה</label><button class="danger" data-acancel="${esc(b.id)}">ביטול</button></li>`).join('') || '<li class="empty">עוד אין רשומות</li>'}</ul>
     ${booked.some((b) => b.paidWith === 'credit') ? `<label class="chk" style="margin-top:8px"><input type="checkbox" id="refund" ${refund ? 'checked' : ''}>להחזיר כניסה כשמבטלים</label>` : ''}
@@ -589,7 +591,7 @@ function editForm(uid) {
   const hist = A.orders.filter((o) => o.uid === uid && o.status === 'paid').slice(0, 5);
   openDialog(m.name, `<bdi dir="ltr">${esc(toLocal(m.phone))}</bdi>`, `<form id="edF" class="db" style="padding:0" novalidate>
     <label>שם<input id="eName" value="${esc(m.name)}"></label>
-    <div class="grid2"><label>כניסות בכרטיסייה<input id="eCred" type="number" min="0" max="200" value="${esc(m.credits || 0)}"></label><label>כרטיסייה בתוקף עד${dateSelect('eExp', m.creditsExpire || '')}</label>
+    <div class="grid2"><label>כניסות בכרטיסייה (מינוס = חוב)<input id="eCred" type="number" dir="ltr" style="text-align:right" min="-5" max="200" value="${esc(m.credits || 0)}"></label><label>כרטיסייה בתוקף עד${dateSelect('eExp', m.creditsExpire || '')}</label>
     <label>מנוי בתוקף עד${dateSelect('eUnl', m.unlimitedUntil || '')}</label><label>שיעורים שנספרו לשיעור חינם (מתוך ${every})<input id="ePunch" type="number" min="0" max="${every - 1}" value="${punches}"></label><label style="grid-column:1/-1">הערה<input id="eNote" value="${esc(m.note || '')}"></label></div>
     <button class="pri" id="eOk" type="submit">שמירה</button><p class="msg" id="eMsg2"></p>
     ${hist.length ? `<h3>רכישות אחרונות</h3><ul class="list">${hist.map((o) => `<li><span class="nm">${esc(o.product?.name)}<br><small>${fmtFull(dateOfTs(o.paidAt || o.createdAt))} · ${o.provider === 'manual' ? esc(o.method) : 'אונליין'}</small></span><b>${money(o.sum)}</b></li>`).join('')}</ul>` : ''}</form>`);
@@ -599,7 +601,7 @@ function editForm(uid) {
       const name = $('eName').value.trim();
       if (name.split(/\s+/).length < 2) throw new Error('צריך שם פרטי ושם משפחה');
       const was = { name: m.name, credits: m.credits || 0, creditsExpire: m.creditsExpire || null, unlimitedUntil: m.unlimitedUntil || null, punches, note: m.note || '' };
-      const upd = changes(was, { name, credits: numOf('eCred', 'כניסות בכרטיסייה'), creditsExpire: readDate('eExp', 'כרטיסייה בתוקף עד') || null, unlimitedUntil: readDate('eUnl', 'מנוי בתוקף עד') || null, punches: numOf('ePunch', 'שיעורים שנספרו'), note: $('eNote').value.trim() });
+      const upd = changes(was, { name, credits: numOf('eCred', 'כניסות בכרטיסייה', -5), creditsExpire: readDate('eExp', 'כרטיסייה בתוקף עד') || null, unlimitedUntil: readDate('eUnl', 'מנוי בתוקף עד') || null, punches: numOf('ePunch', 'שיעורים שנספרו'), note: $('eNote').value.trim() });
       if (upd.punches >= every) throw new Error(`אפשר לכתוב עד ${every - 1} שיעורים. כדי לתת שיעור חינם, מוסיפים כניסה לכרטיסייה.`);
       const ref = doc(db, `members/${uid}`);
       // Balance and counted classes move by what was added or removed here, so what happened meanwhile stays counted.
@@ -607,7 +609,7 @@ function editForm(uid) {
       if (moved.length) {
         await runTransaction(db, async (tx) => {
           const cur = (await tx.get(ref)).data() || {};
-          tx.update(ref, { ...upd, ...Object.fromEntries(moved.map((k) => [k, Math.max(0, (cur[k] || 0) + upd[k] - was[k])])) });
+          tx.update(ref, { ...upd, ...Object.fromEntries(moved.map((k) => [k, Math.max(Math.min(0, upd[k]), (cur[k] || 0) + upd[k] - was[k])])) });
         });
       } else if (Object.keys(upd).length) await updateDoc(ref, upd);
       closeDialog(); toast('הפרטים נשמרו');
