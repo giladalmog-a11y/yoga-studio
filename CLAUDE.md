@@ -52,7 +52,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (131 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (134 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -144,7 +144,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 131 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 134 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -241,6 +241,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   (Claude's reading of his "ניקובים"; he was told). At N the free entry joins the card by itself and the card is valid for at least 30 more days. An entry given back after the class takes the punch back.
   Counting started on 2026-12-24, no history. Admins can correct the count in the member's edit dialog (up to N-1; a free class is given by adding an entry). WhatsApp message `free_class` (Gilad asked, 2026-12-24), queued by `countPunches` with the grant, so up to 15 minutes after the class ends.
   **Submitted on 2026-12-24; once approved** add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `web/src/reminders.js`, deploy functions and hosting.
+- **"ההתמדה שלי" (Gilad asked for a graph of how consistent he is, 2026-12-25)**: `web/src/steady.js`, under the free-class bar: classes per week, last 12 weeks, and weeks in a row with at least one.
+  Computed in the browser from her bookings (nothing new is stored; `myBookingsQuery` now loads 12 weeks back). Monthly plans count too. No-shows count, because "הגיעה" is optional. Oldest week on the right, like the day strip.
 - Payments: Grow API plan with the in-site Growin Wallet SDK (best customer experience over cost).
 - Rooms ("אולם"), add-to-calendar and the "השיעורים הבאים" filler were removed at Gilad's request. Don't bring them back unasked.
 - Cancelling a **one-time** class: nobody registered → it leaves the timetable (`active: false`); someone registered → it

@@ -60,7 +60,7 @@ export function openDialog(title, sub, body, onClose) {
   return d;
 }
 export const closeDialog = () => $('dlg').open && $('dlg').close();
-document.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeDialog(); });
+globalThis.document?.addEventListener('click', (e) => { if (e.target.closest('[data-close]')) closeDialog(); });
 
 /** Runs an async action with its button disabled; shows the error in msgEl or a toast. */
 export async function busy(btn, fn, msgEl) {

@@ -132,6 +132,16 @@ svg{flex-shrink:0}
 .punch small{display:block;line-height:1.35}
 .punch-bar{height:12px;margin:8px 0;border-radius:99px;background:var(--line);overflow:hidden}
 .punch-bar i{display:block;height:100%;border-radius:99px;background:var(--ink);transition:width .4s}
+.punch:has(+.steady){margin-bottom:7px}
+/* classes per week: a tap or the mouse on a week writes it in the line above the bars */
+.steady-bars{position:relative;display:flex;height:112px;margin-top:4px;padding-top:28px;border-bottom:1px solid var(--line)}
+.steady-bars button{flex:1;min-width:0;display:flex;align-items:flex-end;justify-content:center;border-radius:4px 4px 0 0}
+.steady-bars i{width:min(68%,22px);min-height:3px;border-radius:4px 4px 0 0;background:var(--ink)}
+.steady-bars i[style="height:0%"]{border-radius:0;background:var(--line)}
+.steady-bars button span{position:absolute;top:0;inset-inline:0;display:none;color:var(--ink);line-height:24px}
+.steady-bars button:hover span,.steady-bars:not(:hover) button:focus span{display:block} /* not in a hover query: a tap on an iPhone is a hover, and should stay */
+.steady-bars button:hover,.steady-bars:not(:hover) button:focus{background:var(--soft)}
+.steady-x{display:flex;justify-content:space-between;margin-bottom:6px}
 .account-card h4{font-weight:600;margin-bottom:10px}
 .my-list{display:grid;gap:8px;margin-bottom:14px;list-style:none}
 .my-list li{background:#fff;border-radius:var(--radius);padding:12px 14px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}

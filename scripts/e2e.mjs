@@ -10,6 +10,7 @@ import { redact } from '../functions/assistant.js';
 import { readFileSync } from 'node:fs';
 import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
+import { steady, steadyFrom } from '../web/src/steady.js';
 import { queueReminders, reminderTimes, templateFor } from '../functions/messages.js';
 
 process.env.FIRESTORE_EMULATOR_HOST ||= '127.0.0.1:8080';
@@ -452,6 +453,15 @@ console.log('Notification switches');
   ok(tried(await last('class_booked', 5)) && await last('booking_cancelled', 4) === 'off', 'her choice survives every later change by the studio; a message she never touched follows it');
   await db.doc(`members/${A.uid}`).update({ notifs: {} });
   await db.doc('settings/messages').delete();
+}
+
+console.log('Classes per week (the graph in the personal area)');
+{
+  const day = '2026-12-25', now = studioEpoch(day, '12:00'), b = (date, time = '09:00', status = 'booked') => ({ date, time, status }); // a Friday
+  const s = (...list) => steady(list, now, day), ns = (x) => x.weeks.map((w) => w.n).join('');
+  ok(steadyFrom(day) === '2026-10-04' && ns(s(b('2026-10-03'), b('2026-10-04'), b('2026-12-19'), b('2026-12-20'), b('2026-12-25'))) === '100000000012', 'weeks run Sunday to Saturday, twelve of them');
+  ok(s(b('2026-12-24', '09:00', 'cancelled'), b('2026-12-24', '10:00', 'wait'), b('2026-12-25', '11:30'), b('2026-12-26')).total === 0, 'only classes that ended, not cancelled ones or a waitlist');
+  ok(s(b('2026-12-14'), b('2026-12-07')).streak === 2 && s(b('2026-12-21'), b('2026-12-14')).streak === 2 && s(b('2026-12-07')).streak === 0, "the current week doesn't break a streak before it is over, a skipped one does");
 }
 
 console.log('Firestore rules');

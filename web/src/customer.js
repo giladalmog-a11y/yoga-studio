@@ -7,6 +7,7 @@ import { $, esc, DAYS, today, addDays, dow, fmt, money, studioEpoch, toast, busy
 import { icon } from './icons.js';
 import { AT_META, reminderPicker } from './reminders.js';
 import { openWallet, warmUpWallet } from './grow.js';
+import { steadyCard, steadyFrom } from './steady.js';
 
 const S = {
   authReady: false, user: null, member: undefined, loadErr: false, isAdmin: false,
@@ -137,7 +138,7 @@ document.addEventListener('visibilitychange', async () => {
 /* ------------------------------------------------------------------ auth -- */
 onAuthStateChanged(auth, (user) => {
   stop();
-  S.authReady = true; S.loadErr = false; S.user = user; S.member = undefined; S.mine = new Map(); S.overrides = new Map(); S.memberOv = null; S.isAdmin = false;
+  S.authReady = true; S.loadErr = false; S.user = user; S.member = undefined; S.mine = new Map(); S.mineIn = false; S.overrides = new Map(); S.memberOv = null; S.isAdmin = false;
   if (user?.phoneNumber) {
     // A listener, not a one-time read: on a weak connection the read failed once and the admin button never came.
     subs.push(onSnapshot(doc(db, `admins/${user.phoneNumber}`), { includeMetadataChanges: true }, (s) => {
@@ -161,7 +162,7 @@ onAuthStateChanged(auth, (user) => {
   handlePaymentReturn();
 });
 
-const myBookingsQuery = (uid) => query(collection(db, 'bookings'), where('uid', '==', uid), where('date', '>=', addDays(today(), -1)));
+const myBookingsQuery = (uid) => query(collection(db, 'bookings'), where('uid', '==', uid), where('date', '>=', steadyFrom())); // the past weeks are for "ההתמדה שלי"
 
 /** Her bookings, from the listener or a server read, with what she just did laid on top.
  *  The server writes through a Cloud Function, and a read can come back a moment before that write
@@ -176,7 +177,7 @@ function applyMine(docs) {
     // can still arrive after a fresh one ("cancelled"), and the card flashed green each time.
     m.set(id, { ...(cur || o.doc), status: o.status });
   }
-  S.mine = m;
+  S.mine = m; S.mineIn = true;
 }
 if (import.meta.env.DEV) Object.assign(window, { __S: S, __applyMine: (docs) => { applyMine(docs); render(); }, __remember: (...a) => { remember(...a); render(); }, __applyMember: (d) => { applyMember(d); render(); } }); // tests only
 
@@ -427,7 +428,7 @@ function renderAccount() {
     <span class="acts">${S.inflight.has(b.id) ? WAIT_BTN : `<button type="button" class="btn" data-cancel="${esc(b.id)}">${b.status === 'wait' ? 'יציאה מההמתנה' : 'ביטול'}</button>`}</span></li>`).join('')
     || `<li class="empty">עוד לא נרשמת לשיעורים.<br>${g('בחרי', 'אפשר לבחור')} יום ושיעור במערכת.</li>`;
   box.innerHTML = `<div class="account-card" id="accountCard"><div class="eyebrow">האזור שלי</div><h3>שלום, ${esc(firstName(m.name))}</h3>
-    <div class="account-figs">${f1}${f2}<div><b>${upcoming}</b><span>שיעורים קרובים</span></div></div>${mon ? '' : punchBar(m)}
+    <div class="account-figs">${f1}${f2}<div><b>${upcoming}</b><span>שיעורים קרובים</span></div></div>${mon ? '' : punchBar(m)}${S.mineIn ? steadyCard(S.mine.values()) : ''}
     <h4>השיעורים הקרובים שלי</h4><ul class="my-list">${items}</ul>
     <h4 id="gdLabel">איך לפנות אליך</h4><div class="gender" role="group" aria-labelledby="gdLabel">${[['f', 'בלשון נקבה'], ['m', 'בלשון זכר']].map(([v, label]) => `<button type="button" data-gender="${v}" aria-pressed="${v === gender()}">${label}</button>`).join('')}</div>
     ${WHATSAPP ? `<button type="button" class="btn notifs-btn" id="notifsBtn">${icon('bell')}התראות וואטסאפ</button>` : ''}
