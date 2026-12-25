@@ -373,7 +373,7 @@ function renderClasses() {
   if (!S.loaded) {
     $('classCount').textContent = '';
     $('clist').innerHTML = S.loadFailed
-      ? `<div class="empty-state">${icon('leaf', 22)}<h4>לא הצלחנו לטעון את המערכת</h4><p>${g('בדקי את החיבור לאינטרנט ונסי', 'בדוק את החיבור לאינטרנט ונסה')} שוב.</p><button type="button" class="btn" id="reload">רענון</button></div>`
+      ? `<div class="empty-state">${icon('wifiOff', 24)}<h4>לא הצלחנו לטעון את המערכת</h4><p>${g('בדקי את החיבור לאינטרנט ונסי', 'בדוק את החיבור לאינטרנט ונסה')} שוב.</p><button type="button" class="btn" id="reload">רענון</button></div>`
       : `<div class="empty-state"><span class="spin" aria-hidden="true"></span><p style="margin:10px 0 0">טוען את מערכת השעות…</p></div>`;
     return;
   }
@@ -384,8 +384,8 @@ function renderClasses() {
   if (!list.length) {
     const next = nextClassDay(addDays(d, 1));
     $('clist').innerHTML = day.length
-      ? `<div class="empty-state">${icon('leaf', 22)}<h4>אין שיעורים שמתאימים לסינון</h4><p>אפשר לנסות סגנון או מורה אחרים.</p><button type="button" class="btn" data-clear>כל השיעורים</button></div>`
-      : `<div class="empty-state">${icon('leaf', 22)}<h4>אין שיעורים ביום הזה</h4><p>${next ? 'אפשר לקפוץ ליום הבא שיש בו שיעורים.' : 'השיעורים הבאים עוד לא פורסמו.'}</p>${next ? `<button type="button" class="btn" data-day="${next}">ליום ${DAYS[dow(next)]} ${esc(dayMonth(next))} ${icon('arrowLeft')}</button>` : ''}</div>`;
+      ? `<div class="empty-state">${icon('logo', 34)}<h4>אין שיעורים שמתאימים לסינון</h4><p>אפשר לנסות סגנון או מורה אחרים.</p><button type="button" class="btn" data-clear>כל השיעורים</button></div>`
+      : `<div class="empty-state">${icon('logo', 34)}<h4>אין שיעורים ביום הזה</h4><p>${next ? 'אפשר לקפוץ ליום הבא שיש בו שיעורים.' : 'השיעורים הבאים עוד לא פורסמו.'}</p>${next ? `<button type="button" class="btn" data-day="${next}">ליום ${DAYS[dow(next)]} ${esc(dayMonth(next))} ${icon('arrowLeft')}</button>` : ''}</div>`;
     return;
   }
   $('clist').innerHTML = list.map((c) => {
@@ -445,7 +445,7 @@ function punchBar(m) {
 
 function renderShop() {
   const online = canBuyOnline();
-  $('payNote').innerHTML = `${icon('leaf', 14)}<span>${online ? 'התשלום מאובטח: אשראי, Apple Pay או Google Pay. פרטי האשראי לא נשמרים אצלנו.' : 'רכישה באתר תיפתח בקרוב. בינתיים אפשר לרכוש בסטודיו, והכניסות ייטענו לחשבון שלך.'}</span>`;
+  $('payNote').innerHTML = `${icon('lock', 14)}<span>${online ? 'התשלום מאובטח: אשראי, Apple Pay או Google Pay. פרטי האשראי לא נשמרים אצלנו.' : 'רכישה באתר תיפתח בקרוב. בינתיים אפשר לרכוש בסטודיו, והכניסות ייטענו לחשבון שלך.'}</span>`;
   $('shop').innerHTML = S.products.map((p) => {
     const detail = p.type === 'monthly' ? `ללא הגבלת שיעורים · ${p.validDays} יום` : `${p.credits} ${p.credits === 1 ? 'כניסה' : 'כניסות'} · בתוקף ${p.validDays} יום`;
     const per = p.type !== 'monthly' && p.credits > 1 ? `<small>${money(Math.round(p.price / p.credits))} לשיעור</small>` : '';
@@ -488,7 +488,7 @@ function openClass(classId, d = S.day) {
     <div class="dialog-details">
       <span>${icon('clock')}יום ${DAYS[dow(d)]}, ${esc(dayMonth(d))} · ${esc(o.time)}–${endOf(o.time, o.dur)}</span>
       <span>${icon('users')}${esc(o.teacher)} · ${esc(o.dur)} דקות</span>
-      <span>${icon('leaf')}${esc(levelOf(c))}</span>
+      <span>${icon('level')}${esc(levelOf(c))}</span>
     </div>
     <div class="dialog-notice"><strong>${esc(f.title)}</strong><p>${esc(f.text)}</p></div>
     <div class="dialog-actions">${f.btn.replace('class="btn"', 'class="btn btn-pri"').replace('btn btn-cancel', 'btn')}<button type="button" class="btn" data-dismiss>חזרה למערכת</button></div>`);
@@ -500,7 +500,7 @@ const INFO = {
 };
 function openInfo(key) {
   const i = INFO[key];
-  openModal('info', `<div class="welcome-icon" style="margin-bottom:0">${icon('leaf', 20)}</div><h2 class="dialog-title">${esc(i.title)}</h2>
+  openModal('info', `<div class="welcome-icon" style="margin-bottom:0">${icon('logo', 28)}</div><h2 class="dialog-title">${esc(i.title)}</h2>
     <p class="muted">${esc(i.text())}</p><p class="info-text">${esc(i.more())}</p>
     <div class="dialog-actions"><button type="button" class="btn btn-pri" data-goto="schedule">לשיעורים ${icon('arrowLeft')}</button></div>`);
 }

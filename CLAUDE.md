@@ -63,7 +63,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - **Illustration since 2026-12-25: Warrior II on a mat** (Gilad's idea), inline in `web/index.html`, instead of the seated figure.
 - **Logo since 2026-12-25: an 8 that is also a person sitting cross-legged** (Gilad chose number 2 of `/logo8r`; an earlier one looked like a clothes hanger to him). Files in `docs/brand/`
   (teal, peach, peach on teal as SVG; `whatsapp-logo.png` for the WhatsApp Business profile, which Gilad uploads himself). On the site it is inline SVG, class `mark`, in both headers,
-  the footer and `/terms`. The favicons use a thicker line. The leaf remains only as a small icon next to texts.
+  the footer and `/terms`. The favicons use a thicker line. No leaf icons any more (Gilad, 2026-12-25): info windows and "no classes" show the logo (`icon('logo')`), small texts an icon of their subject.
 
 - **Gilad chose direction 5** and had it put on lili8yoga.com on 2026-12-24, on his explicit request, before Grow's site review ended. Dusty rose wall
   with a seated figure, plum buttons, the dates in a dark panel; M PLUS Rounded 1c for headings, Assistant for text. `web/src/site.css` was rewritten
