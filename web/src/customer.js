@@ -5,6 +5,7 @@ import { mountLogin } from './login.js';
 import { g, gender, setGender } from './gender.js';
 import { $, esc, DAYS, today, addDays, dow, fmt, money, studioEpoch, toast, busy } from './util.js';
 import { icon } from './icons.js';
+import { AT_META, reminderPicker } from './reminders.js';
 import { openWallet, warmUpWallet } from './grow.js';
 
 const S = {
@@ -260,7 +261,10 @@ function nextClassDay(from) {
 
 // The site promises WhatsApp messages only once they are really sent (VITE_WHATSAPP in .env.production).
 // Each message can also be switched off in the admin settings, and then it isn't promised either.
-const WA = (name) => import.meta.env.VITE_WHATSAPP === 'on' && S.messages?.[name] !== false;
+const WHATSAPP = import.meta.env.VITE_WHATSAPP === 'on';
+/** Her own switch, else the studio's (`wants` in functions/messages.js). */
+const getsMsg = (name) => S.member?.notifs?.[name] ?? S.messages?.[name] !== false;
+const WA = (name) => WHATSAPP && getsMsg(name);
 const ifSeat = () => WA('waitlist_promoted') ? 'אם יתפנה מקום ' + g('תירשמי אוטומטית ותקבלי', 'תירשם אוטומטית ותקבל') + ' הודעת וואטסאפ. כדאי לבדוק גם באזור האישי' : `אם יתפנה מקום ${g('תירשמי', 'תירשם')} אוטומטית. כדאי לבדוק באזור האישי`;
 const WAIT_BTN = '<button type="button" class="btn is-wait" disabled>רגע…</button>';
 
@@ -426,6 +430,7 @@ function renderAccount() {
     <div class="account-figs">${f1}${f2}<div><b>${upcoming}</b><span>שיעורים קרובים</span></div></div>${mon ? '' : punchBar(m)}
     <h4>השיעורים הקרובים שלי</h4><ul class="my-list">${items}</ul>
     <h4 id="gdLabel">באיזו לשון האפליקציה פונה</h4><div class="gender" role="group" aria-labelledby="gdLabel">${[['f', 'בלשון נקבה'], ['m', 'בלשון זכר']].map(([v, label]) => `<button type="button" data-gender="${v}" aria-pressed="${v === gender()}">${label}</button>`).join('')}</div>
+    ${WHATSAPP ? `<button type="button" class="btn notifs-btn" id="notifsBtn">${icon('bell')}נוטיפיקציות</button>` : ''}
     <div class="account-links">${admin}<button type="button" id="editDetails">עדכון פרטים</button><button type="button" id="logout">יציאה</button></div></div>`;
 }
 
@@ -610,6 +615,39 @@ function openProfile() {
 
 /** "עדכון פרטים" from the personal area: her name and, if she wants receipts by email, an email.
  *  Also opened when a purchase needs a first and last name (Grow's invoice). */
+/** Which WhatsApp messages she gets, and when to remind her. Saved in members.notifs, only what she changed: the rest follows the studio's
+ *  defaults (NOTIFS in admin.js). The welcome isn't here, it was already sent. */
+let picker = null;
+function openNotifs() {
+  const list = [
+    ['class_booked', 'אישור הרשמה לשיעור', 'מיד אחרי ההרשמה'],
+    ['class_reminder', 'תזכורת לשיעור', 'בזמנים שבוחרים כאן'],
+    ['booking_cancelled', 'אישור ביטול הרשמה', 'אחרי שההרשמה לשיעור בוטלה'],
+    ['waitlist_joined', 'כניסה לרשימת המתנה', 'כשהשיעור מלא'],
+    ['waitlist_promoted', 'התפנה מקום', 'כשנרשמת אוטומטית מרשימת ההמתנה', g('כשזה כבוי, תדעי שנרשמת רק אם תבדקי באתר.', 'כשזה כבוי, תדע שנרשמת רק אם תבדוק באתר.')],
+    ['class_called_off', 'השיעור בוטל', 'כשהסטודיו מבטל שיעור שנרשמת אליו', g('כשזה כבוי, תדעי על הביטול רק אם תבדקי באתר.', 'כשזה כבוי, תדע על הביטול רק אם תבדוק באתר.')],
+    ['class_time_changed', 'השעה השתנתה', 'כשמשתנה השעה של שיעור שנרשמת אליו', g('כשזה כבוי, תדעי על השינוי רק אם תבדקי באתר.', 'כשזה כבוי, תדע על השינוי רק אם תבדוק באתר.')],
+    ['free_class', 'שיעור חינם', 'כשמגיעים לסוף הבר'],
+    ['purchase_received', 'אישור רכישה', 'אחרי קנייה של כרטיסייה או מנוי'],
+  ].filter(([key]) => !AT_META.includes(key));
+  openModal('notifs', `<h2 class="dialog-title" id="ntTitle">נוטיפיקציות</h2><p class="muted">אילו הודעות וואטסאפ לשלוח לך. כל שינוי נשמר מיד.</p>
+    <ul class="notifs">${list.map(([key, name, when, off]) => `<li><label><span><b>${name}</b><small>${when}</small>${off ? `<small class="off">${off}</small>` : ''}</span><input type="checkbox" role="switch" data-notif="${key}"${getsMsg(key) ? ' checked' : ''}></label>${key === 'class_reminder' ? '<div id="remTimes"></div>' : ''}</li>`).join('')}</ul>
+    <p class="msg" id="ntMsg" role="alert"></p>`);
+  picker = reminderPicker($('remTimes'), {
+    onlyReady: true, save: (times) => saveNotif('reminders', times),
+    fail: (msg) => { if ($('ntMsg')) $('ntMsg').textContent = msg && notSaved(); },
+  });
+  picker.show(S.member?.notifs?.reminders || S.messages?.reminders);
+}
+const notSaved = () => `השינוי לא נשמר. ${g('נסי', 'נסה')} שוב.`;
+const saveNotif = (key, v) => updateDoc(doc(db, `members/${S.user.uid}`), { [`notifs.${key}`]: v });
+async function switchNotif(el) {
+  const on = el.checked;
+  el.disabled = true; $('ntMsg').textContent = '';
+  try { await saveNotif(el.dataset.notif, on); } catch (e) { console.error(e); el.checked = !on; if ($('ntMsg')) $('ntMsg').textContent = notSaved(); }
+  el.disabled = false;
+}
+
 function openDetails(why = '') {
   const m = S.member || {};
   openModal('details', `<form class="login" id="dtF" novalidate><h2>עדכון פרטים</h2>${why ? `<p>${esc(why)}</p>` : ''}
@@ -662,6 +700,11 @@ $('days').addEventListener('pointerdown', () => { goingTo = null; });
 // Turning the phone changes the width of a day but not the scroll position, so other dates would slide into view.
 addEventListener('resize', () => { if (shownDay && $('days').clientWidth !== stripWidth) scrollDays(shownDay, false); renderWeekLabel(); });
 
+document.addEventListener('change', (e) => {
+  if (S.modal !== 'notifs') return;
+  if (e.target.dataset?.notif) switchNotif(e.target); else picker?.onChange(e.target);
+});
+
 document.addEventListener('click', (e) => {
   if (e.target.matches('[data-back]')) { closeModal(); render(); return; }
   const t = e.target.closest('button, [data-card]');
@@ -681,6 +724,8 @@ document.addEventListener('click', (e) => {
   }
   if (t.id === 'loginBtn') { needLogin(null); return; }
   if (t.id === 'profileBtn') { openProfile(); return; }
+  if (t.id === 'notifsBtn') { openNotifs(); return; }
+  if (S.modal === 'notifs' && picker?.onClick(t)) return;
   if (t.id === 'editDetails') { openDetails(); return; }
   if (t.id === 'logout') { S.pending = null; S.profileDismissed = false; closeModal(); signOut(auth); return; }
   if (t.id === 'reload') { location.reload(); return; }

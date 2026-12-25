@@ -3,6 +3,7 @@ import { collection, doc, getDocFromServer, getDocsFromServer, disableNetwork, e
 import { auth, db, call } from './fb.js';
 import { mountLogin } from './login.js';
 import { phoneField, bindPhone, readPhone, formatPhone as toLocal } from './phone.js';
+import { AT_META, reminderPicker } from './reminders.js';
 import TEMPLATES from '../../docs/whatsapp-templates.json';
 import { $, esc, DAYS, today, addDays, dow, fmt, fmtFull, endT, rng, money, studioEpoch, dateOfTs, timeOfTs, toast, openDialog, closeDialog, busy } from './util.js';
 
@@ -312,9 +313,9 @@ $('botF').addEventListener('submit', (e) => {
     toast('נשמר');
   }, $('botMsg')).catch(() => {});
 });
-/** The automatic WhatsApp messages, each with a switch: settings/messages {template: false}. Missing = on. sendNotification obeys it.
- *  A new template must be added here too. AT_META: sent only once Meta approves it (and WHATSAPP_TEMPLATES has it). */
-const AT_META = ['welcome', 'class_reminder_soon', 'free_class'];
+/** The automatic WhatsApp messages, each with a switch: settings/messages {template: false}. Missing = on. The default for everyone:
+ *  a customer can choose for herself in the personal area (members.notifs, openNotifs in customer.js). sendNotification obeys both.
+ *  A new template must be added here, there and in firestore.rules. */
 const NOTIFS = [
   ['ללקוחות', [
     ['welcome', 'ברוכה הבאה', 'אחרי ההרשמה הראשונה לאתר'],
@@ -338,29 +339,12 @@ $('notifList').innerHTML = NOTIFS.map(([who, list]) => `<h3>${who}</h3><ul class
 }).join('')}</ul>`).join('');
 function renderNotifs(on) {
   $('notifList').querySelectorAll('[data-notif]').forEach((el) => { if (!el.dataset.saving) { el.checked = on[el.dataset.notif] !== false; el.disabled = false; } });
-  if (!remSaving) { rems = Array.isArray(on.reminders) && on.reminders.length ? on.reminders : ['evening']; drawRems(); }
+  reminders.show(on.reminders);
 }
-/** The reminder's times: settings/messages.reminders (reminderTimes in functions/messages.js reads it). An added row is saved once a time is chosen. */
-const REM_OPTS = [['evening', 'בערב שלפני'], [1, 'שעה לפני השיעור'], [2, 'שעתיים לפני השיעור'], ...[3, 4, 6, 8, 12, 24].map((n) => [n, `${n} שעות לפני השיעור`]), [48, 'יומיים לפני השיעור']];
-const REM_MAX = 4;
-const EVENINGS = Array.from({ length: 12 }, (_, i) => `${16 + (i >> 1)}:${i % 2 ? '30' : '00'}`);
-const remKind = (r) => (typeof r === 'string' ? 'evening' : r), eveningOf = (r) => r.split(' ')[1] || '19:00'; // 'evening 20:30'; plain 'evening' = 19:00
-let rems = [], remNew = false, remSaving = false;
-function drawRems() {
-  const kinds = rems.map(remKind);
-  const row = (r, i) => { const v = remKind(r); return `<div class="rem"><select data-rem="${i}" aria-label="מתי לשלוח תזכורת ${i + 1}"${remSaving ? ' disabled' : ''}>${v === null ? '<option value="" selected>בחירת זמן…</option>' : ''}${REM_OPTS.map(([o, label]) => `<option value="${o}"${o === v ? ' selected' : ''}${o !== v && kinds.includes(o) ? ' disabled' : ''}>${label}</option>`).join('')}</select>${v === 'evening' ? `<select class="at" data-remat="${i}" aria-label="באיזו שעה בערב"${remSaving ? ' disabled' : ''}>${EVENINGS.map((t) => `<option${t === eveningOf(r) ? ' selected' : ''}>${t}</option>`).join('')}</select>` : ''}${rems.length > 1 || v === null ? `<button type="button" class="ghost" data-remdel="${i}" aria-label="הסרת התזכורת"${remSaving ? ' disabled' : ''}>✕</button>` : ''}</div>`; };
-  const html = `${rems.map(row).join('')}${remNew ? row(null, rems.length) : rems.length < REM_MAX ? `<button type="button" class="ghost" id="remAdd"${remSaving ? ' disabled' : ''}>+ תזכורת נוספת</button>` : ''}
-    ${AT_META.includes('class_reminder_soon') && kinds.some((k) => k !== 'evening' && k !== 24) ? '<small class="wait">תזכורת שיוצאת ביום השיעור עצמו, או יומיים לפניו, מחכה לאישור של וואטסאפ ועוד לא נשלחת.</small>' : ''}
-    <small>בין 22:00 ל-7:00 לא שולחים: תזכורת שיוצאת בלילה תישלח ב-21:00 בערב שלפני.</small>`;
-  if ($('remTimes').innerHTML !== html) $('remTimes').innerHTML = html;
-}
-async function saveRems(list) {
-  const was = rems;
-  rems = list; remNew = false; remSaving = true; $('notifMsg').textContent = ''; drawRems();
-  try { await setDoc(doc(db, 'settings/messages'), { reminders: list }, { merge: true }); toast('זמני התזכורת נשמרו'); }
-  catch (e) { rems = was; $('notifMsg').textContent = `לא נשמר: ${e.message}`; }
-  remSaving = false; drawRems();
-}
+const reminders = reminderPicker($('remTimes'), {
+  save: async (list) => { await setDoc(doc(db, 'settings/messages'), { reminders: list }, { merge: true }); toast('זמני התזכורת נשמרו'); },
+  fail: (msg) => { $('notifMsg').textContent = msg; },
+});
 async function saveNotif(el) {
   const on = el.checked, name = el.closest('label').querySelector('b').textContent;
   el.dataset.saving = '1'; el.disabled = true; $('notifMsg').textContent = '';
@@ -677,8 +661,7 @@ $('ordMonth').addEventListener('change', (e) => { A.ordMonth = e.target.value; r
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (t.dataset?.notif) { saveNotif(t); return; }
-  if (t.dataset?.rem) { const v = t.value === 'evening' ? 'evening 19:00' : +t.value, i = +t.dataset.rem; saveRems(i < rems.length ? rems.map((r, k) => (k === i ? v : r)) : [...rems, v]); return; }
-  if (t.dataset?.remat) { saveRems(rems.map((r, k) => (k === +t.dataset.remat ? `evening ${t.value}` : r))); return; }
+  if (reminders.onChange(t)) return;
   if (t.dataset?.att) updateDoc(doc(db, `bookings/${t.dataset.att}`), { attended: t.checked }).catch((err) => { toast(err.message); t.checked = !t.checked; });
 });
 
@@ -686,8 +669,7 @@ document.addEventListener('click', (e) => {
   const t = e.target.closest('button');
   if (!t) return;
   if (t.id === 'logout' || t.id === 'logout2') { signOut(auth); return; }
-  if (t.id === 'remAdd') { remNew = true; drawRems(); $('remTimes').querySelector('.rem:last-of-type select')?.focus(); return; }
-  if (t.dataset.remdel) { const i = +t.dataset.remdel; if (i < rems.length) saveRems(rems.filter((_, k) => k !== i)); else { remNew = false; drawRems(); } return; }
+  if (reminders.onClick(t)) return;
   if (t.id === 'addAdmin') { addAdminForm(); return; }
   if (t.dataset.rmadmin) { removeAdmin(t); return; }
   if (t.dataset.botdone) { busy(t, () => updateDoc(doc(db, `chats/${t.dataset.botdone}`), { needsReply: false }), $('botMsg')).catch(() => {}); return; }

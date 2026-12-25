@@ -282,6 +282,17 @@ console.log('Evening reminder');
   await db.doc('settings/messages').set({ reminders: [2], class_reminder: false });
   await queueReminders(db, at(rd, '16:00'));
   ok(await sent(A) === 4, 'switched off: none');
+  const mine = (notifs) => db.doc(`members/${A.uid}`).update({ notifs });
+  await mine({ class_reminder: true, reminders: [5] });
+  await queueReminders(db, at(rd, '13:00'));
+  ok(await sent(A) === 5, 'off for the studio, on for her: reminded at the time she chose');
+  await db.doc('settings/messages').set({ reminders: [6] });
+  await queueReminders(db, at(rd, '12:00'));
+  ok(await sent(A) === 5, "her times replace the studio's");
+  await mine({ class_reminder: false }); await queueReminders(db, at(rd, '12:05'));
+  ok(await sent(A) === 5, 'on for the studio, off for her: none');
+  await mine({}); await queueReminders(db, at(rd, '12:10'));
+  ok(await sent(A) === 6, "no choice of her own: the studio's times");
   await db.doc('settings/messages').delete();
   const early = { date: rd, time: '07:00' }, is = (list, ...want) => JSON.stringify(reminderTimes(early, list)) === JSON.stringify(want);
   ok(is([3], at(today, '21:00')) && is([3, 'evening'], at(today, '19:00')) && is([3, 2], at(today, '21:00')) && is(undefined, at(today, '19:00')), 'no reminders at night: moved to 21:00, and not twice in one evening');
@@ -432,6 +443,11 @@ console.log('Notification switches');
   await db.doc('settings/messages').set({ class_booked: true });
   await call(A, 'book', { classId: nid, date: nd });
   ok(tried(await last('class_booked', 2)), 'and it is sent again once switched on');
+  const pick = async (v, n) => { await db.doc(`members/${A.uid}`).update({ notifs: { class_booked: v } }); await call(A, 'cancel', { bookingId: bid }); await call(A, 'book', { classId: nid, date: nd }); return last('class_booked', n); };
+  ok(await pick(false, 3) === 'off', 'she switched it off for herself: not sent');
+  await db.doc('settings/messages').set({ class_booked: false });
+  ok(tried(await pick(true, 4)), 'off for the studio, on for her: sent');
+  await db.doc(`members/${A.uid}`).update({ notifs: {} });
   await db.doc('settings/messages').delete();
 }
 
@@ -446,6 +462,9 @@ ok((await rest(A, 'PATCH', `members/${A.uid}?updateMask.fieldPaths=credits`, { f
 ok((await rest(A, 'GET', `orders/${order}`)).status === 200, 'member can read own order');
 ok((await rest(B, 'GET', `orders/${order}`)).status === 403, "member cannot read another member's order");
 ok((await rest(admin, 'PATCH', `members/${A.uid}?updateMask.fieldPaths=credits`, { fields: { credits: { integerValue: '7' } } })).status === 200, 'admin can correct a balance');
+const setNotifs = (u, fields) => rest(u, 'PATCH', `members/${A.uid}?updateMask.fieldPaths=notifs`, { fields: { notifs: { mapValue: { fields } } } });
+ok((await setNotifs(A, { class_booked: { booleanValue: true }, reminders: { arrayValue: { values: [{ integerValue: '3' }] } } })).status === 200 && (await setNotifs(B, {})).status === 403
+  && (await setNotifs(A, { customer_waiting: { booleanValue: false } })).status === 403 && (await setNotifs(A, { reminders: { stringValue: 'x' } })).status === 403, 'member chooses her own messages, only hers and only the known ones');
 const setPunches = (u) => rest(u, 'PATCH', `members/${A.uid}?updateMask.fieldPaths=punches`, { fields: { punches: { integerValue: '4' } } });
 ok((await setPunches(A)).status === 403 && (await setPunches(admin)).status === 200, 'admin can correct the classes counted towards a free one, a member cannot');
 

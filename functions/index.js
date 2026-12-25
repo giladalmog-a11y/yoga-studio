@@ -13,7 +13,7 @@ import { send as sendSms } from './sms.js';
 import { sendTemplate, sendText } from './whatsapp.js';
 import { genderOf } from './gender.js';
 import { countPunches } from './loyalty.js';
-import { message, templateFor, queueReminders, whenOf, dayOf } from './messages.js';
+import { message, templateFor, queueReminders, wants, whenOf, dayOf } from './messages.js';
 import { saveIncoming, answer } from './assistant.js';
 import * as T from './time.js';
 
@@ -208,9 +208,9 @@ export const countClasses = onSchedule({ schedule: '*/15 * * * *', timeZone: T.T
 export const sendNotification = onDocumentCreated({ document: 'notifications/{id}', secrets: [D360_API_KEY], timeoutSeconds: 180 }, async (event) => {
   const n = event.data?.data();
   if (!n || n.status !== 'pending') return;
-  // The switches in the admin settings ("נוטיפיקציות"). Only an explicit false is off; if they can't be read, the message goes out.
-  const on = (await db.doc('settings/messages').get().catch(() => null))?.data() || {};
-  if (on[n.type] === false) { await event.data.ref.update({ status: 'off' }); return; }
+  // Her own switches, else the studio's ("נוטיפיקציות" in both sites). Only an explicit false is off; if they can't be read, the message goes out.
+  const [studio, member] = await Promise.all([db.doc('settings/messages'), n.uid && db.doc(`members/${n.uid}`)].map(async (r) => (r ? (await r.get().catch(() => null))?.data() : null)));
+  if (!wants(member, studio, n.type)) { await event.data.ref.update({ status: 'off' }); return; }
   const r = n.whatsappText ? await sendText(n.phone, n.whatsappText, D360_API_KEY.value()) : n.template ? await sendTemplate(n.phone, templateFor(n), n.params || [], D360_API_KEY.value()) : await sendSms(n.phone, n.text);
   await event.data.ref.update(r.ok ? { status: 'sent', sentAt: Date.now(), providerId: r.id || null }
     : r.skipped ? { status: 'skipped' } : { status: 'failed', error: r.error || 'unknown' });

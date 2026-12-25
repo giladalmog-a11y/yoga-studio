@@ -235,7 +235,7 @@ header.band{border-bottom:1px solid var(--line);padding-block:28px}
 .notifs summary{cursor:pointer;font-size:14px;color:var(--muted);width:max-content;padding:6px 0}
 .notifs details p{margin:2px 0 4px;padding:12px 14px;border-radius:12px;background:var(--soft);white-space:pre-line;font-size:15px}
 #notifBox{margin-top:0}
-#remTimes{display:grid;gap:8px;justify-items:start;padding:10px 0 4px}
+#remTimes{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;justify-items:start;padding:10px 0 4px}
 .notifs li:has(input[role=switch]:not(:checked)) #remTimes{display:none}
 .rem{display:flex;gap:8px;width:100%;max-width:340px}
 .rem select{flex:1;min-width:0}

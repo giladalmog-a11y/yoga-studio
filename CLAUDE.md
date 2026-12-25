@@ -52,7 +52,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (123 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (130 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -107,7 +107,8 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   checks `c.day === dow(d) && (!c.date || c.date === d)` (customer `classesOn`, admin `onDate`, server `bookFor`).
 - `sessions/{date}_{classId}`: one occurrence: counts, cap, teacher, startAt, cancelled. Created lazily.
 - `bookings/{sessionId}_{uid}`: `status` booked | wait | cancelled, `paidWith` credit | monthly | free.
-- `members/{uid}`: `{name, email, phone (E.164), credits, creditsExpire, unlimitedUntil, note, trialGiven, gender, punches, freeAt}`. `gender` ('f' / 'm') = how to address her or him; the member may write only this field.
+- `members/{uid}`: `{name, email, phone (E.164), credits, creditsExpire, unlimitedUntil, note, trialGiven, gender, punches, freeAt, notifs}`. `gender` ('f' / 'm') = how to address her or him.
+  `notifs` = her own message choices, `{<template>: true|false, reminders: [...]}`, only what she changed. The member may write only these two fields.
 - `admins/{+9725…}`: admin by phone. `owner: true` = senior admin ("ראשית"): can't be removed and is set only outside the
   site (Gilad and Shira). Admins added from the settings page are regular and removable.
 - `orders/{id}`: purchases (`provider` grow | manual, `status`, `test`, `payDetails`). `products/{id}`: price list.
@@ -115,6 +116,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - `bot/config`: the assistant's `{on, info, alerts}`. `chats/{+972…}`: `{pausedUntil, needsReply, needsReplyText, …}` with `messages/{id}` (server only,
   deleted after 30 days by TTL on `expireAt`). `botUsage/{date}`: daily limits.
 - `settings/messages`: `{<template>: false}` = that automatic WhatsApp message is switched off (admin site, tab "נוטיפיקציות"). Missing = on.
+  This is the default for everyone; `members.notifs` wins over it, in both directions (`wants()` in `messages.js`, `getsMsg()` in `customer.js`).
   `reminders`: when to remind about a class, a list of `'evening 20:30'` (the day before, 16:00 to 21:30; plain `'evening'` = 19:00) and whole hours before the class. Missing = `['evening']`.
 - `notifications/{id}`: triggers a message: WhatsApp when it has `template`, else SMS.
 
@@ -127,7 +129,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 123 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 130 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -223,7 +225,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   Claude's choice). `countClasses` (every 15 minutes) counts classes that ended: one punch per booking paid with an entry (trial and free ones too), no-shows included, monthly plan not included
   (Claude's reading of his "ניקובים"; he was told). At N the free entry joins the card by itself and the card is valid for at least 30 more days. An entry given back after the class takes the punch back.
   Counting started on 2026-12-24, no history. Admins can correct the count in the member's edit dialog (up to N-1; a free class is given by adding an entry). WhatsApp message `free_class` (Gilad asked, 2026-12-24), queued by `countPunches` with the grant, so up to 15 minutes after the class ends.
-  **Submitted on 2026-12-24; once approved** add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `admin.js`, deploy functions and hosting.
+  **Submitted on 2026-12-24; once approved** add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `web/src/reminders.js`, deploy functions and hosting.
 - Payments: Grow API plan with the in-site Growin Wallet SDK (best customer experience over cost).
 - Rooms ("אולם"), add-to-calendar and the "השיעורים הבאים" filler were removed at Gilad's request. Don't bring them back unasked.
 - Cancelling a **one-time** class: nobody registered → it leaves the timetable (`active: false`); someone registered → it
@@ -327,11 +329,14 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    - **Switches for each message (Gilad asked for it on 2026-12-24)**: "נוטיפיקציות", its own tab in the admin site, nine customer messages and the alert to Shira (which also
      covers its free-text form). `sendNotification` checks `settings/messages` when sending and marks the document `off`. The customer site stops promising a
      message that is off (`WA()` in `customer.js`). The list and descriptions are `NOTIFS` in `admin.js`, the texts come from `docs/whatsapp-templates.json`; a new template
-     must be added to `NOTIFS`. **When `welcome` is approved, also remove it from `AT_META` there** and deploy hosting. The assistant's answers have only its own switch.
+     must be added to `NOTIFS`, to the list in `openNotifs` (`customer.js`) and to `firestore.rules`. **When `welcome` is approved, also remove it from `AT_META` in `web/src/reminders.js`** and deploy hosting. The assistant's answers have only its own switch.
+   - **Each customer's own choice (Gilad, 2026-12-25)**: button "נוטיפיקציות" in the personal area, same switches and reminder times without the texts. What Shira sets is the
+     default. The welcome isn't listed (already sent by then), nor messages still in `AT_META`; reminder times that need `class_reminder_soon` are offered only once it is approved.
+     The row of times is shared by both sites: `web/src/reminders.js`.
    - **Reminder times (Gilad, 2026-12-24)**: up to four, chosen in the same tab; `reminderTimes()` in `messages.js` works them out. Nothing goes out between 22:00 and 7:00:
      it moves to 21:00 the evening before, or is dropped if another reminder is due that evening (Claude's choice, Gilad was told). The approved `class_reminder` says "מחר", so a
      reminder on any other day uses the template **`class_reminder_soon`: submitted on 2026-12-24 with Gilad's OK, PENDING (UTILITY)**. Until it is approved such reminders are skipped, and
-     the tab says so. Once approved: add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `admin.js`, deploy functions and hosting.
+     the tab says so. Once approved: add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `web/src/reminders.js`, deploy functions and hosting.
    - Suggested to Gilad, not built: "your card is about to expire".
    - **360dialog refuses messages sent in the same moment** (429 "Too many requests for one number", 2026-12-24; not in their docs, the cause is inferred: the
      customer's answer and Shira's alert left in the same second). `whatsapp.js` retries a 429 up to five times; if an alert to Shira still fails, the customer's next message alerts again.

@@ -55,29 +55,37 @@ export function reminderTimes(s, list) {
   return [...new Set(all.filter((r) => !r.moved || !all.some((x) => !x.moved && Math.abs(x.at - r.at) <= 5 * HOUR)).map((r) => r.at))].sort((a, b) => a - b);
 }
 
+/** Whether she gets this automatic message: her own choice in the personal area (`members.notifs`), else the studio's default (`settings/messages`). */
+export const wants = (m, studio, type) => (typeof m?.notifs?.[type] === 'boolean' ? m.notifs[type] : studio?.[type] !== false);
+
 /** Queues the reminders that became due in the last hour (it runs every 15 minutes; the hour covers a missed run). Someone who
  *  registered in the last 3 hours just got a confirmation, so she is skipped. One doc per booking and time, so running twice
  *  sends once. Returns how many were queued. */
 export async function queueReminders(db, now = Date.now()) {
   const set = (await db.doc('settings/messages').get()).data() || {};
-  if (set.class_reminder === false) return 0;
   const today = T.studioToday(now);
   const sessions = (await db.collection('sessions').where('date', '>=', today).where('date', '<=', T.addDays(today, 4)).get()).docs;
+  // Only those who chose for themselves are read up front; everyone else follows the studio.
+  const members = db.collection('members');
+  const own = new Map((await Promise.all([members.orderBy('notifs.reminders').get(), members.where('notifs.class_reminder', 'in', [true, false]).get()]))
+    .flatMap((q) => q.docs).map((d) => [d.id, d.data()]));
+  const dueFor = (s, m) => (!wants(m, set, 'class_reminder') ? []
+    : reminderTimes(s, m?.notifs?.reminders?.length ? m.notifs.reminders : set.reminders).filter((at) => at <= now && at > now - HOUR));
   let n = 0;
   for (const ses of sessions) {
     const s = ses.data();
     if (s.cancelled || !s.time || T.studioEpoch(s.date, s.time) <= now) continue;
-    const due = reminderTimes(s, set.reminders).filter((at) => at <= now && at > now - HOUR);
-    if (!due.length) continue;
+    const usual = dueFor(s), dueOf = (uid) => (own.has(uid) ? dueFor(s, own.get(uid)) : usual);
+    if (!usual.length && ![...own.keys()].some((uid) => dueOf(uid).length)) continue;
     const list = (await db.collection('bookings').where('sessionId', '==', ses.id).where('status', '==', 'booked').get()).docs
-      .filter((d) => Math.max(d.data().createdAt || 0, d.data().promotedAt || 0) < now - 3 * HOUR);
+      .filter((d) => Math.max(d.data().createdAt || 0, d.data().promotedAt || 0) < now - 3 * HOUR && dueOf(d.data().uid).length);
     // The approved text of class_reminder says "tomorrow"; on any other day the one without it is used.
     const template = T.addDays(today, 1) === s.date ? 'class_reminder' : 'class_reminder_soon';
     n += (await Promise.all(list.map(async (d) => {
       const mem = await db.doc(`members/${d.data().uid}`).get();
       if (!mem.exists || !mem.data().phone) return 0;
       try {
-        await db.doc(`notifications/reminder_${d.id}_${due.at(-1) / 60e3}`).create(message(template, d.data().uid, mem.data(), [s.name, whenOf(s)], { type: 'class_reminder', bookingId: d.id }));
+        await db.doc(`notifications/reminder_${d.id}_${dueOf(d.data().uid).at(-1) / 60e3}`).create(message(template, d.data().uid, mem.data(), [s.name, whenOf(s)], { type: 'class_reminder', bookingId: d.id }));
         return 1;
       } catch (e) {
         if (e.code === 6) return 0; // already queued
