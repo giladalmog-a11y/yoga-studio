@@ -3,7 +3,7 @@
 import { esc } from './util.js';
 
 /** Messages that go out only once Meta approves them (and WHATSAPP_TEMPLATES has them). */
-export const AT_META = ['welcome', 'class_reminder_soon', 'free_class'];
+export const AT_META = ['class_reminder_soon', 'free_class'];
 
 const OPTS = [['evening', 'בערב שלפני'], [1, 'שעה לפני השיעור'], [2, 'שעתיים לפני השיעור'], ...[3, 4, 6, 8, 12, 24].map((n) => [n, `${n} שעות לפני השיעור`]), [48, 'יומיים לפני השיעור']];
 const MAX = 4;

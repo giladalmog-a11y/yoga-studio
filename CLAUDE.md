@@ -43,7 +43,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `functions/index.js` | All server functions (booking, cancel, admin actions, payments, notifications) |
 | `functions/payments.js` | Grow (Meshulam) integration: createPaymentProcess, notify parsing, approveTransaction |
 | `functions/sms.js` | Waitlist SMS (InforU supported; `SMS_PROVIDER=none` now) |
-| `functions/whatsapp.js` | WhatsApp templates through 360dialog (`WHATSAPP_TEMPLATES` empty now) |
+| `functions/whatsapp.js` | WhatsApp templates through 360dialog (`WHATSAPP_TEMPLATES` = the ones switched on) |
 | `functions/assistant.js` | The WhatsApp assistant (Claude): incoming messages, what it knows, its rules, the answer |
 | `functions/messages.js` | Message building, class reminders and their times |
 | `functions/gender.js`, `web/src/gender.js` | Form of address: name list and guess (server), `g(feminine, masculine)` for texts (site) |
@@ -331,11 +331,11 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      `notify()` in `functions/index.js` queues each one in the same transaction as the action; nothing is sent about a class that
      already started, or when she leaves a waitlist herself.
    - **All 12 templates were approved on 2026-12-24.** A template is sent only if its name is in `WHATSAPP_TEMPLATES` (`functions/.env.yoga-d9bd8`; deploy
-     `sendNotification` and `answerWhatsApp` after a change). **On since 2026-12-24: all but `welcome`.** Gilad confirmed on his phone that messages arrive after booking/cancelling (2026-12-24).
+     `sendNotification` and `answerWhatsApp` after a change). **On since 2026-12-24, `welcome` since 2026-12-25.** Gilad confirmed on his phone that messages arrive after booking/cancelling (2026-12-24).
      **Gilad's decision (2026-12-24): keep as MARKETING** the four Meta moved there (`welcome`, `booking_cancelled`, `waitlist_promoted`, `class_called_off`); don't
      reword them. He was told that Meta limits marketing per person (error 131049) and may not deliver, so the site also says to check the personal area, and for a
      class called off it is safest to tell the registered women directly too. `VITE_WHATSAPP=on` since then.
-     `welcome`: the spelling was corrected and sent for review on 2026-12-24, PENDING. **Once approved add it to `WHATSAPP_TEMPLATES`** and deploy `sendNotification`.
+     `welcome`: approved and switched on 2026-12-25, for new sign-ups only (nobody who joined earlier gets it). Men get none until `welcome_m` is approved (PENDING on 2026-12-25).
      Editing: change the file, then `wa-templates.mjs edit <name>` (once a day, 10 times in 30 days; it is reviewed again). A deleted name is blocked for 30 days.
      **Lesson (2026-12-24)**: only `sendNotification` had been deployed, so bookings queued no message (the other functions were from before the messages,
      and `eveningReminders` didn't exist live). All functions were deployed that day. After changing shared code (`notify()`, `messages.js`) deploy `--only functions`, all of them.
@@ -347,7 +347,7 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    - **Switches for each message (Gilad asked for it on 2026-12-24)**: "התראות וואטסאפ", its own tab in the admin site, nine customer messages and the alert to Shira (which also
      covers its free-text form). `sendNotification` checks `settings/messages` when sending and marks the document `off`. The customer site stops promising a
      message that is off (`WA()` in `customer.js`). The list and descriptions are `NOTIFS` in `admin.js`, the texts come from `docs/whatsapp-templates.json`; a new template
-     must be added to `NOTIFS`, to the list in `openNotifs` (`customer.js`) and to `firestore.rules`. **When `welcome` is approved, also remove it from `AT_META` in `web/src/reminders.js`** and deploy hosting. The assistant's answers have only its own switch.
+     must be added to `NOTIFS`, to the list in `openNotifs` (`customer.js`) and to `firestore.rules`.  The assistant's answers have only its own switch.
    - **Each customer's own choice (Gilad, 2026-12-25)**: button "התראות וואטסאפ" (his wording, 2026-12-25, in both sites) in the personal area, same switches and reminder times without the texts. What Shira sets is the
      default. **His rule (2026-12-25): once a customer changed a specific message (or the reminder times), nothing the admin does later affects it for her; whatever she never touched follows
      the admin.** The "changed by her" flag is the key's presence in `members.notifs`, so never write defaults into it. An open window follows live changes (`showNotifs`). The welcome isn't listed (already sent by then), nor messages still in `AT_META`; reminder times that need `class_reminder_soon` are offered only once it is approved.
