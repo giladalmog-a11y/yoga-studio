@@ -89,6 +89,8 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   colourful studio corner, `/3` = black on white, large serif type). Code: `design/looks/`, static, no build, no Firebase.
 - `/6` (2026-12-25): Gilad sent two colours, peach `#f6bfa3` and dark teal `#134040`, and asked for a sample. A static snapshot of the current site, personal area included,
   with the palette and the illustration recoloured. **Chosen and live on both sites since 2026-12-25.**
+- `/logos` (2026-12-25): eight logo sketches Gilad asked for to replace the leaf (lily, seated 8, one-line 8, 8 petals, doorway, the site's figure, ל with a raised arm, rolled
+  blankets), as inline SVG. Waiting for his choice; then: favicon files, `?v=` in the links, and a picture for WhatsApp Business.
 - Publish: `npx firebase hosting:channel:deploy looks --config firebase.looks.json --project prod --expires 30d --no-authorized-domains`.
 
 ## Dropped: diary app preview (`design/`)
