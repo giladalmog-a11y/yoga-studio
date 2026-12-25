@@ -573,7 +573,26 @@ const entries = (n) => (n === 1 ? 'כניסה אחת' : `${n} כניסות`);
 function debtNote(p) {
   const n = S.member?.credits || 0;
   if (n >= 0) return '';
-  return `<p class="muted">יש לך חוב של ${entries(-n)}. ${p.type === 'monthly' ? 'המנוי לא מכסה אותו, והוא יקוזז מהכרטיסייה הבאה.' : `אחרי הרכישה היתרה שלך תהיה <bdi dir="ltr">${n + p.credits}</bdi>.`}</p>`;
+  return `<p class="muted">יש לך חוב של ${entries(-n)}. ${p.type === 'monthly' ? 'המנוי לא מכסה אותו, והוא יקוזז מהכרטיסייה הבאה.' : `אחרי הרכישה היתרה שלך תהיה <bdi dir="ltr">${n + p.credits}</bdi>.${n + p.credits < 1 ? ' זה עדיין לא יספיק להרשמה לשיעור.' : ''}`}</p>`;
+}
+
+/** Cards that cover what she owes and leave at least one entry. Same rule in createCheckout on the server. */
+const coversDebt = (p, owed) => p.type !== 'monthly' && p.credits > owed;
+/** Buying this card would leave her with nothing to book with. If no card on sale is big enough she may still buy, to pay some of it back. */
+const tooSmall = (p, owed) => owed > 0 && p.type !== 'monthly' && !coversDebt(p, owed) && S.products.some((x) => coversDebt(x, owed));
+
+/** She owes entries and picked a card that would only pay them back: say so, and offer the ones that are enough (Gilad, 2026-12-25). */
+function openTooSmall(p, owed) {
+  let after = null;
+  try { after = JSON.parse(sessionStorage.getItem('afterPay')); } catch { /* nothing to go on to */ }
+  const c = after && S.classes.get(after.classId);
+  const list = S.products.filter((x) => x.type === 'monthly' || coversDebt(x, owed)).map((x) => `<div class="buy-item"><div><b>${esc(x.name)}</b><small>${esc(productDetail(x))}</small></div><span class="price">${money(x.price)}</span>
+      <button type="button" class="btn btn-pri" data-buy="${esc(x.id)}"${c ? ` data-for-class="${esc(c.id)}" data-for-date="${esc(after.date)}"` : ''}>לרכישה</button></div>`).join('');
+  openModal('small', `<h2 class="dialog-title">הכרטיסייה הזו לא מספיקה</h2>
+    <p class="muted">יש לך חוב של ${entries(owed)}, וב${esc(p.name)} יש ${p.credits === 1 ? 'רק כניסה אחת' : `רק ${p.credits} כניסות`}. אחרי הקנייה עדיין לא תהיה לך כניסה כדי להירשם ${c ? `ל${esc(c.name)}` : 'לשיעור'}.</p>
+    <p class="muted">כדי לכסות את החוב ולהירשם צריך כרטיסייה של ${owed + 1} כניסות לפחות:</p>
+    <div class="buy-list">${list}</div>
+    <div class="dialog-actions"><button type="button" class="btn" data-dismiss>חזרה</button></div>`);
 }
 
 /** The step before the payment form: what she is buying, and her approval of the terms (Grow and the law ask for it).
@@ -581,6 +600,8 @@ function debtNote(p) {
 function openCheckout(productId) {
   const p = S.products.find((x) => x.id === productId);
   if (!p) { toast('המוצר לא זמין כרגע'); return; }
+  const owed = Math.max(0, -(S.member?.credits || 0));
+  if (tooSmall(p, owed)) { openTooSmall(p, owed); return; }
   warmUp();
   openModal('checkout', `<h2 class="dialog-title">סיכום הרכישה</h2>
     <div class="buy-item"><div><b>${esc(p.name)}</b><small>${esc(productDetail(p))}</small></div><span class="price">${money(p.price)}</span></div>${debtNote(p)}

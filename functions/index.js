@@ -557,6 +557,11 @@ export const createCheckout = onCall(async (req) => {
   if (!mSnap.exists || !mSnap.data().name) fail('failed-precondition', 'צריך להשלים שם לפני רכישה');
   const p = pSnap.data(), m = mSnap.data();
   if (!(p.price > 0)) fail('failed-precondition', 'למוצר אין מחיר');
+  // She owes entries: a card that only pays them back would leave her unable to book. Refused when a bigger one is on sale (same rule on the site).
+  const owed = Math.max(0, -(m.credits || 0)), covers = (x) => x.type !== 'monthly' && x.credits > owed;
+  if (owed > 0 && p.type !== 'monthly' && !covers(p) && (await db.collection('products').get()).docs.some((d) => d.data().active !== false && covers(d.data()))) {
+    fail('failed-precondition', `יש חוב של ${owed === 1 ? 'כניסה אחת' : `${owed} כניסות`}. כדי לכסות אותו ולהירשם לשיעור צריך כרטיסייה של ${owed + 1} כניסות לפחות.`, { owed });
+  }
   const st = await settings();
   // Until online payments are switched on for everyone, admins can buy, to test the payment flow on the live site.
   const phone = req.auth.token.phone_number;

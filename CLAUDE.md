@@ -52,7 +52,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (165 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (168 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -144,7 +144,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 165 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 168 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -327,6 +327,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    - **Debt for regulars (Gilad, 2026-12-25)**: 0 entries, at least 10 past classes she was registered to (cancelled ones don't count, no-shows do), and she books through the assistant: she is told to buy
      a card on the site, and offered to book on debt instead. The two numbers are in the admin settings since the same day, at his request (`settings/studio.debtAfter` = 10, `debtMax` = 5, 0 = off; `debtRules()` in `functions/index.js`), never on the site, never for the waitlist. The server refuses until the offer was made (`chats.debtOffered`).
      `members.credits` is simply negative (shown as such in both sites; `debt: true` on the booking), so the next card, a free class or a cancellation in time covers it. A monthly plan doesn't.
+     **Buying while in debt (Gilad, 2026-12-25)**: a card that doesn't cover the debt plus one entry isn't sold; a dialog says so and offers those that are enough (`openTooSmall` in `customer.js`, and `createCheckout` refuses).
+     A monthly plan is offered too, since it lets her book. If no card on sale is big enough she may still buy. Desk sales in the admin site aren't limited.
      Any check of an expired card must look at `credits > 0` first, or a debt disappears.
    - **Shira in the loop (Gilad, 2026-12-23)**: when the assistant hands a chat over, `passToShira` alerts the numbers in `bot/config.alerts` (Shira's private
      one; editable in the admin site), once per wait and again after 2 hours. **She can answer by replying to the alert**: `relay()` finds the customer by the
