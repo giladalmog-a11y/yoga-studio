@@ -274,6 +274,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    **PayBox can't be completed in the sandbox** (Grow's docs: production only); on a phone its button opens a `test-app.link`
    address (PayBox's test app). Not a bug of ours. Test it after go-live, on a phone and on a computer (QR code).
    A Bit payment also went through (2026-12-22, order `paid`, 70 ₪).
+   **2026-12-26: Gilad reports Apple Pay now opens** (he didn't approve the payment, so a completed one is still unseen: no order has
+   `payMethod` Apple Pay). Likely since Grow approved the domain on 2026-12-23. Still the sandbox; no production identifiers yet.
 2. **Grow production: waiting for Grow** (as of 2026-12-22). They issue the production identifiers only after a review of the
    integration and the site, "several business days" (https://developers.grow.business/reference/live-environment.md). Gilad has
    the request text for support@grow.business; check with him that it was sent. What the review needs from the site is live:
