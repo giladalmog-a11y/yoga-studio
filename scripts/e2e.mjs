@@ -468,8 +468,9 @@ console.log('WhatsApp assistant');
     await talk('תרשמי אותי', use(['book_class', { session: 'junk', waitlist: false }]));
     ok(results()[0].is_error, 'a class that does not exist is refused');
 
-    const strangers = claude.length; claudeDoes.push(use(...B0)); await say(Q, 'תרשמי אותי').send();
+    const strangers = claude.length, texts = waText.length; claudeDoes.push(use(...B0)); await say(Q, 'תרשמי אותי').send();
     ok(await until(() => claude.length >= strangers + 2) && results()[0].content.includes('לא רשום באתר'), 'a number without an account cannot book');
+    await until(() => waText.length > texts); // her answer is out, so the next check doesn't take it for its own
 
     // It booked, and then Claude failed: she still hears about it.
     const n = waText.length; claudeSays = { reply: '', needs_shira: false }; claudeDoes.push(use(...B0)); await say(P, 'תרשמי אותי לשיעור עוזרת').send();

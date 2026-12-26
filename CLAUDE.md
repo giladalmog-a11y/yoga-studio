@@ -237,13 +237,12 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   list of about 2,900 names in `functions/gender.js`, no AI at runtime; names common to both, like טל and גל, and unknown ones are feminine because most customers are women). Members from before
   get the guess at their next visit (`fillGender`). **Every new text to a customer needs both forms**: `g('…', '…')` on the site (inside a function, not a constant), neutral wording in server errors.
   The assistant gets "לשון פנייה" with the balance, and `askRelay` gets it too. Before anyone signed in on a device the site is feminine. The admin site isn't affected.
-  WhatsApp: only texts that differ have a second template `<name>_m` (`MALE` in `messages.js`): `welcome_m`, `waitlist_promoted_m`, `class_reminder_m`, `class_reminder_soon_m`. **Submitted on
-  2026-12-24; once approved add them to `WHATSAPP_TEMPLATES`** and deploy functions. Until then men get the usual text ("מישהי אחרת"), and no welcome.
+  WhatsApp: only texts that differ have a second template `<name>_m` (`MALE` in `messages.js`): `welcome_m`, `waitlist_promoted_m`, `class_reminder_m`, `class_reminder_soon_m`. **Approved, and on since 2026-12-26.**
 - **Free class after N classes (Gilad, 2026-12-24)**: progress bar in the personal area under the balance figures; N in the admin settings (`loyaltyEvery`, 3 to 99, his limits; default 10 was
   Claude's choice). `countClasses` (every 15 minutes) counts classes that ended: one punch per booking paid with an entry (trial and free ones too), no-shows included, monthly plan not included
   (Claude's reading of his "ניקובים"; he was told). At N the free entry joins the card by itself and the card is valid for at least 30 more days. An entry given back after the class takes the punch back.
   Counting started on 2026-12-24, no history. Admins can correct the count in the member's edit dialog (up to N-1; a free class is given by adding an entry). WhatsApp message `free_class` (Gilad asked, 2026-12-24), queued by `countPunches` with the grant, so up to 15 minutes after the class ends.
-  **Submitted on 2026-12-24; once approved** add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `web/src/reminders.js`, deploy functions and hosting.
+  **On since 2026-12-26**; Meta moved it to MARKETING, so it may not reach everyone.
 - **Editable texts (Gilad, 2026-12-25)**: "טקסטים באתר" in the admin settings: title and body of the windows "הסטודיו" and "פעם ראשונה ביוגה?", the box "לפני שמגיעים" (title, clock line, shirt line), the body of "מדיניות ביטולים".
   `{שם}`, `{כתובת}`, `{שעות}` are filled in from the settings. Only text: the rules themselves, `/terms` and what the assistant says don't follow it. An edited policy is the same for women and men.
 - **Class styles are a list in the admin settings** (Gilad, 2026-12-25; under the teachers, separated by commas; missing = the four original ones). `web/src/style.js` serves both sites. A class stores the label;
@@ -351,12 +350,12 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      (`eveningReminders`, every 15 minutes, at the times chosen in the admin site; skips anyone registered in the last 3 hours).
      `notify()` in `functions/index.js` queues each one in the same transaction as the action; nothing is sent about a class that
      already started, or when she leaves a waitlist herself.
-   - **All 12 templates were approved on 2026-12-24.** A template is sent only if its name is in `WHATSAPP_TEMPLATES` (`functions/.env.yoga-d9bd8`; deploy
+   - **All 18 templates are approved and on** (12 on 2026-12-24, the other six on 2026-12-26). A template is sent only if its name is in `WHATSAPP_TEMPLATES` (`functions/.env.yoga-d9bd8`; deploy
      `sendNotification` and `answerWhatsApp` after a change). **On since 2026-12-24, `welcome` since 2026-12-25.** Gilad confirmed on his phone that messages arrive after booking/cancelling (2026-12-24).
      **Gilad's decision (2026-12-24): keep as MARKETING** the four Meta moved there (`welcome`, `booking_cancelled`, `waitlist_promoted`, `class_called_off`); don't
      reword them. He was told that Meta limits marketing per person (error 131049) and may not deliver, so the site also says to check the personal area, and for a
      class called off it is safest to tell the registered women directly too. `VITE_WHATSAPP=on` since then.
-     `welcome`: approved and switched on 2026-12-25, for new sign-ups only (nobody who joined earlier gets it). Men get none until `welcome_m` is approved (PENDING on 2026-12-25).
+     `welcome`: approved and switched on 2026-12-25, for new sign-ups only (nobody who joined earlier gets it). Men get `welcome_m` since 2026-12-26.
      Editing: change the file, then `wa-templates.mjs edit <name>` (once a day, 10 times in 30 days; it is reviewed again). A deleted name is blocked for 30 days.
      **Lesson (2026-12-24)**: only `sendNotification` had been deployed, so bookings queued no message (the other functions were from before the messages,
      and `eveningReminders` didn't exist live). All functions were deployed that day. After changing shared code (`notify()`, `messages.js`) deploy `--only functions`, all of them.
@@ -375,8 +374,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      The row of times is shared by both sites: `web/src/reminders.js`.
    - **Reminder times (Gilad, 2026-12-24)**: up to four, chosen in the same tab; `reminderTimes()` in `messages.js` works them out. Nothing goes out between 22:00 and 7:00:
      it moves to 21:00 the evening before, or is dropped if another reminder is due that evening (Claude's choice, Gilad was told). The approved `class_reminder` says "מחר", so a
-     reminder on any other day uses the template **`class_reminder_soon`: submitted on 2026-12-24 with Gilad's OK, PENDING (UTILITY)**. Until it is approved such reminders are skipped, and
-     the tab says so. Once approved: add it to `WHATSAPP_TEMPLATES`, remove it from `AT_META` in `web/src/reminders.js`, deploy functions and hosting.
+     reminder on any other day uses the template `class_reminder_soon` (on since 2026-12-26). A new template that waits for Meta goes in `AT_META` in `web/src/reminders.js`, so the sites say so or hide it; once approved: add it to
+     `WHATSAPP_TEMPLATES`, remove it from `AT_META`, deploy functions and hosting.
    - Suggested to Gilad, not built: "your card is about to expire".
    - **360dialog refuses messages sent in the same moment** (429 "Too many requests for one number", 2026-12-24; not in their docs, the cause is inferred: the
      customer's answer and Shira's alert left in the same second). `whatsapp.js` retries a 429 up to five times; if an alert to Shira still fails, the customer's next message alerts again.
