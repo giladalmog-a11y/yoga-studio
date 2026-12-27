@@ -520,13 +520,13 @@ function paintPaying() {
 
 /** Opens the payment for a product: Grow's wallet over the page, or (non-wallet setups) a redirect.
  *  The dialog she bought from stays, "thinking", until Grow's form is on the screen. Closing it gives up. */
-async function startPayment(productId) {
+async function startPayment(productId, debtOnly = false) {
   if (S.paying) return;
   const kind = S.modal, wanted = () => !kind || S.modal === kind;
   S.paying = productId; paintPaying();
   try {
     warmUp();
-    const r = await call('createCheckout', { productId, terms: true });
+    const r = await call('createCheckout', { productId, terms: true, debtOnly });
     if (!wanted()) return;
     if (!r.authCode) { location.href = r.url; return; }
     const opened = await openWallet({ authCode: r.authCode, orderId: r.orderId, environment: r.env || 'DEV', wanted, on: { success: watchOrder, fail: toast } });
@@ -568,33 +568,36 @@ const coversDebt = (p, owed) => p.type !== 'monthly' && p.credits > owed;
 /** Buying this card would leave her with nothing to book with. If no card on sale is big enough she may still buy, to pay some of it back. */
 const tooSmall = (p, owed) => owed > 0 && p.type !== 'monthly' && !coversDebt(p, owed) && S.products.some((x) => coversDebt(x, owed));
 
-/** She owes entries and picked a card that would only pay them back: say so, and offer the ones that are enough (Gilad, 2026-12-25). */
+/** She owes entries and picked a card that would only pay them back: say so, and offer the ones that are enough (Gilad, 2026-12-25),
+ *  or to buy it anyway when paying back is all she wants (Gilad, 2026-12-27). */
 function openTooSmall(p, owed) {
   let after = null;
   try { after = JSON.parse(sessionStorage.getItem('afterPay')); } catch { /* nothing to go on to */ }
   const c = after && S.classes.get(after.classId);
   const list = S.products.filter((x) => x.type === 'monthly' || coversDebt(x, owed)).map((x) => `<div class="buy-item"><div><b>${esc(x.name)}</b><small>${esc(productDetail(x))}</small></div><span class="price">${money(x.price)}</span>
       <button type="button" class="btn btn-pri" data-buy="${esc(x.id)}"${c ? ` data-for-class="${esc(c.id)}" data-for-date="${esc(after.date)}"` : ''}>לרכישה</button></div>`).join('');
-  openModal('small', `<h2 class="dialog-title">הכרטיסייה הזו לא מספיקה</h2>
-    <p class="muted">יש לך חוב של ${entries(owed)}, וב${esc(p.name)} יש ${p.credits === 1 ? 'רק כניסה אחת' : `רק ${p.credits} כניסות`}. אחרי הקנייה עדיין לא תהיה לך כניסה כדי להירשם ${c ? `ל${esc(c.name)}` : 'לשיעור'}.</p>
-    <p class="muted">כדי לכסות את החוב ולהירשם צריך כרטיסייה של ${owed + 1} כניסות לפחות:</p>
+  const part = p.credits < owed;
+  openModal('small', `<h2 class="dialog-title">יש לך חוב של ${entries(owed)}</h2>
+    <p class="muted">הרכישה של ${esc(p.name)} ${part ? 'תכסה רק חלק מהחוב' : 'תכסה בדיוק את החוב'}, ולא תישאר לך כניסה כדי להירשם ${c ? `ל${esc(c.name)}` : 'לשיעור'}.</p>
+    <div class="dialog-actions"><button type="button" class="btn" data-debt="${esc(p.id)}">${part ? 'להחזיר רק חלק מהחוב' : 'רק לסגור את החוב'} · ${money(p.price)}</button></div>
+    <p class="muted">כדי לכסות את החוב וגם להירשם צריך כרטיסייה של ${owed + 1} כניסות לפחות:</p>
     <div class="buy-list">${list}</div>
     <div class="dialog-actions"><button type="button" class="btn" data-dismiss>חזרה</button></div>`);
 }
 
 /** The step before the payment form: what she is buying, and her approval of the terms (Grow and the law ask for it).
  *  Every purchase goes through here. */
-function openCheckout(productId) {
+function openCheckout(productId, debtOnly = false) {
   const p = S.products.find((x) => x.id === productId);
   if (!p) { toast('המוצר לא זמין כרגע'); return; }
   const owed = Math.max(0, -(S.member?.credits || 0));
-  if (tooSmall(p, owed)) { openTooSmall(p, owed); return; }
+  if (!debtOnly && tooSmall(p, owed)) { openTooSmall(p, owed); return; }
   warmUp();
   openModal('checkout', `<h2 class="dialog-title">סיכום הרכישה</h2>
     <div class="buy-item"><div><b>${esc(p.name)}</b><small>${esc(productDetail(p))}</small></div><span class="price">${money(p.price)}</span></div>${debtNote(p)}
     <label class="agree"><input type="checkbox" id="agree"><span>אני מעל גיל 18 ${g('ומאשרת', 'ומאשר')} את <a href="/terms" target="_blank" rel="noopener">התקנון</a>, כולל תנאי הביטול</span></label>
     <p class="agree-msg" id="agreeMsg" role="alert"></p>
-    <div class="dialog-actions"><button type="button" class="btn btn-pri" data-pay="${esc(p.id)}">לתשלום</button><button type="button" class="btn" data-dismiss>חזרה</button></div>`);
+    <div class="dialog-actions"><button type="button" class="btn btn-pri" data-pay="${esc(p.id)}"${debtOnly ? ' data-debt-only' : ''}>לתשלום</button><button type="button" class="btn" data-dismiss>חזרה</button></div>`);
 }
 
 /** Sign-in in the dialog, remembering what she was about to do. */
@@ -784,10 +787,15 @@ document.addEventListener('click', (e) => {
     openCheckout(t.dataset.buy);
     return;
   }
+  if (t.dataset.debt) {
+    sessionStorage.removeItem('afterPay'); // she will have no entry to book that class with
+    openCheckout(t.dataset.debt, true);
+    return;
+  }
   if (t.dataset.pay) {
     if (!$('agree')?.checked) { $('agreeMsg').textContent = 'צריך לאשר את התקנון כדי להמשיך לתשלום.'; $('agree')?.focus(); return; }
     $('agreeMsg').textContent = '';
-    startPayment(t.dataset.pay).catch((e) => {
+    startPayment(t.dataset.pay, t.dataset.debtOnly !== undefined).catch((e) => {
       sessionStorage.removeItem('afterPay');
       if (e?.details?.needsFullName) { closeModal(); openDetails('לחשבונית צריך שם פרטי ושם משפחה.'); }
       else toast(e.message);
@@ -864,7 +872,7 @@ function watchOrder(paid) {
     if (o?.status === 'paid') {
       clearTimeout(timer); unsub(); banner.hidden = true;
       history.replaceState(null, '', location.pathname);
-      toast(o.product?.type === 'monthly' ? `התשלום התקבל! ${o.product.name} פעיל` : `התשלום התקבל! נוספו לך ${o.product?.credits} כניסות`);
+      toast(o.product?.type === 'monthly' ? `התשלום התקבל! ${o.product.name} פעיל` : `התשלום התקבל! ${o.debtOnly ? 'החוב עודכן' : o.product?.credits === 1 ? 'נוספה לך כניסה אחת' : `נוספו לך ${o.product?.credits} כניסות`}`);
       try { const a = JSON.parse(sessionStorage.getItem('afterPay') || 'null'); sessionStorage.removeItem('afterPay'); if (a?.classId) { S.pending = a; setTimeout(runPending, 1500); } } catch { /* ignore */ }
     }
   }, () => { clearTimeout(timer); banner.hidden = true; });

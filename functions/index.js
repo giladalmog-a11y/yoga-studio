@@ -556,9 +556,10 @@ export const createCheckout = onCall(async (req) => {
   if (!mSnap.exists || !mSnap.data().name) fail('failed-precondition', 'צריך להשלים שם לפני רכישה');
   const p = pSnap.data(), m = mSnap.data();
   if (!(p.price > 0)) fail('failed-precondition', 'למוצר אין מחיר');
-  // She owes entries: a card that only pays them back would leave her unable to book. Refused when a bigger one is on sale (same rule on the site).
-  const owed = Math.max(0, -(m.credits || 0)), covers = (x) => x.type !== 'monthly' && x.credits > owed;
-  if (owed > 0 && p.type !== 'monthly' && !covers(p) && (await db.collection('products').get()).docs.some((d) => d.data().active !== false && covers(d.data()))) {
+  // She owes entries: a card that only pays them back would leave her unable to book. Refused when a bigger one is on sale (same rule on the site),
+  // unless she said that paying back is all she wants (debtOnly).
+  const owed = Math.max(0, -(m.credits || 0)), debtOnly = owed > 0 && req.data?.debtOnly === true, covers = (x) => x.type !== 'monthly' && x.credits > owed;
+  if (!debtOnly && owed > 0 && p.type !== 'monthly' && !covers(p) && (await db.collection('products').get()).docs.some((d) => d.data().active !== false && covers(d.data()))) {
     fail('failed-precondition', `יש חוב של ${owed === 1 ? 'כניסה אחת' : `${owed} כניסות`}. כדי לכסות אותו ולהירשם לשיעור צריך כרטיסייה של ${owed + 1} כניסות לפחות.`, { owed });
   }
   const st = await settings();
@@ -574,7 +575,7 @@ export const createCheckout = onCall(async (req) => {
   const orderRef = db.collection('orders').doc();
   const order = {
     uid, memberName: m.name, productId, product: productSnapshot(p), sum: p.price, status: 'pending', termsAt: Date.now(),
-    provider: provider().name, keyHash: sha(key), createdAt: Date.now(),
+    provider: provider().name, keyHash: sha(key), createdAt: Date.now(), ...(debtOnly && { debtOnly }),
     // Sandbox / local mock: shown as "בדיקה" in the admin and left out of the income figures.
     test: provider().name === 'mock' || String(process.env.GROW_BASE_URL || '').includes('sandbox'),
   };

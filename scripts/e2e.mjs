@@ -443,6 +443,7 @@ console.log('WhatsApp assistant');
     ok((await rejects(buy('single')))?.details?.owed === 1 && !!(await buy('card5')).url && !!(await buy('monthly')).url, 'a card that only covers the debt is not sold; a bigger one or a monthly plan is');
     await db.doc(`members/${A.uid}`).update({ credits: -5 }); const five = await rejects(buy('card5'));
     ok(five?.details?.owed === 5 && !!(await buy('card10')).url, 'exactly the debt is not enough either: one more entry is needed');
+    ok(!!(await call(A, 'createCheckout', { productId: 'single', terms: true, debtOnly: true })).url, 'she can buy a small card when paying the debt back is all she wants');
     await db.doc(`members/${A.uid}`).update({ credits: -10 });
     ok(!!(await buy('card10')).url, 'when no card is big enough she can still buy');
     await db.doc(`members/${A.uid}`).update({ credits: -1 });
