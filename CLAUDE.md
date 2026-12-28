@@ -63,12 +63,12 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 - **Illustration since 2026-12-25: Warrior II on a mat** (Gilad's idea), inline in `web/index.html`, instead of the seated figure.
 - **Logo since 2026-12-25: an 8 that is also a person sitting cross-legged** (Gilad chose number 2 of `/logo8r`; an earlier one looked like a clothes hanger to him). Files in `docs/brand/`
   (teal, peach, peach on teal as SVG; `whatsapp-logo.png` for the WhatsApp Business profile, which Gilad uploads himself). On the site it is inline SVG, class `mark`, in both headers,
-  the footer and `/terms`. The favicons use a thicker line. No leaf icons any more (Gilad, 2026-12-25): info windows and "no classes" show the logo (`icon('logo')`), small texts an icon of their subject.
+  the footer and `/terms`. The favicons use a thicker line. **Redrawn 2026-12-28** after feedback that it looked thick and squarish: same figure, a curve that bends gradually, line 3.8 instead of 4.6 (Gilad chose 2 of 3; the older drawing is still in `design/looks/`). No leaf icons any more (Gilad, 2026-12-25): info windows and "no classes" show the logo (`icon('logo')`), small texts an icon of their subject.
 
 - **Gilad chose direction 5** and had it put on lili8yoga.com on 2026-12-24, on his explicit request, before Grow's site review ended. Dusty rose wall
   with a seated figure, plum buttons, the dates in a dark panel; M PLUS Rounded 1c for headings, Assistant for text. `web/src/site.css` was rewritten
   (no override layers; its variables are at the top) and also serves `/terms`. The browser icon is the logo in peach on teal
-  (`?v=4` in its links makes browsers fetch it again; raise it when the icon changes). "שעון ישראל" and "תרגול לכל קצב…" were removed at his request.
+  (`?v=5` in its links makes browsers fetch it again; raise it when the icon changes). "שעון ישראל" and "תרגול לכל קצב…" were removed at his request.
 - **Admin site in the same look** (Gilad asked on 2026-12-24): `web/src/styles.css` and `web/admin.html` only, no logic changed; same layout, tables and phone
   cards. Rose top bar without the illustration. Live since 2026-12-24, after he approved the screenshots.
 - Undo: tag `before-redesign` is the last version with the old look (build it and deploy hosting), or roll back in Firebase Hosting's release history.
