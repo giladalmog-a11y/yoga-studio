@@ -365,7 +365,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
      Status, and submitting what is missing: `npx firebase functions:secrets:access D360_API_KEY@2 --project prod | node scripts/wa-templates.mjs [submit]`.
      **Spelling (Gilad, 2026-12-23): לילינבלום**, two yods before the nun, everywhere.
      `class_booked` tells her to bring a water bottle, while Gilad's notes say there is nothing to bring: ask him.
-     The business is still "Not Verified" at Meta (checked 2026-12-23).
+     The business is still "Not Verified" at Meta (checked 2026-12-23). **2026-12-28: 360dialog (partner-led verification, PLBV) asked for three things**: a current VAT
+     certificate (the one sent was temporary, from 2021), the legal name and full address on the site (done: footer and `/terms`; keep them there), and a full screenshot of
+     Meta's Business info page. Gilad uploads the documents at https://app.360dialog.com/plbv. Their docs allow three attempts, so send everything together.
      360dialog's own screen may show fewer templates than exist (2026-12-23: 4 of 12, only those Meta had recategorized); trust the script, which asks Meta.
    - **Switches for each message (Gilad asked for it on 2026-12-24)**: "התראות וואטסאפ", its own tab in the admin site, nine customer messages and the alert to Shira (which also
      covers its free-text form). `sendNotification` checks `settings/messages` when sending and marks the document `off`. The customer site stops promising a
