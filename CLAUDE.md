@@ -98,6 +98,8 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
   looked like a clothes hanger to him, so `/logo8r` has five rounder ones. **He chose number 2 there; live.**
 - `/hero` (2026-12-25): seven other illustrations for the top of the site, which Gilad asked for, each inside the real header: lilies, downward dog, triangle with a block, savasana,
   the logo as one line, Iyengar props, sea at sunset; the current one last. Same viewBox as in `web/index.html` (phones show only x 226 to 974; wide screens cut y above about 118). **He chose to keep the current one (2026-12-25).** Then he asked for Warrior II (`/warrior`) and **put it on the site the same day**; the seated figure is in git history and at the end of `/hero`.
+- `/7` (2026-12-28): Gilad asked for an idea for a palette of browns. The current site as a static snapshot: sand `#d9b795`, coffee `#4a2d1e`, cream `#f8f1e8`, rust `#96451f`, olive for the graph.
+  A sample only; the live site stays peach and teal until he decides.
 - Publish: `npx firebase hosting:channel:deploy looks --config firebase.looks.json --project prod --expires 30d --no-authorized-domains`.
 
 ## Dropped: diary app preview (`design/`)
