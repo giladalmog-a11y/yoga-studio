@@ -271,12 +271,14 @@ export const answerWhatsApp = onDocumentCreated({ document: 'chats/{phone}/messa
 
 /* ------------------------------------------------------- member callables -- */
 
+const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+
 export const saveProfile = onCall(async (req) => {
   const uid = requireUser(req);
   const name = str(req.data?.name, 60);
   const email = str(req.data?.email, 120);
   if (name.split(/\s+/).length < 2) fail('invalid-argument', 'צריך שם פרטי ושם משפחה');
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('invalid-argument', 'כתובת המייל לא תקינה');
+  if (email && !isEmail(email)) fail('invalid-argument', 'כתובת המייל לא תקינה');
   const phone = req.auth.token.phone_number || '';
   const ref = db.doc(`members/${uid}`);
   const st = await settings();
@@ -554,7 +556,17 @@ export const createCheckout = onCall(async (req) => {
   const [pSnap, mSnap] = await Promise.all([db.doc(`products/${productId}`).get(), db.doc(`members/${uid}`).get()]);
   if (!pSnap.exists || pSnap.data().active === false) fail('not-found', 'המוצר לא זמין');
   if (!mSnap.exists || !mSnap.data().name) fail('failed-precondition', 'צריך להשלים שם לפני רכישה');
-  const p = pSnap.data(), m = mSnap.data();
+  // Her details from the purchase summary (Grow's review asks for name, phone, country and email before the payment). Saved for next time, below.
+  const payer = req.data?.payer && {
+    name: [str(req.data.payer.first, 30), str(req.data.payer.last, 30)].filter(Boolean).join(' '),
+    email: str(req.data.payer.email, 120), country: str(req.data.payer.country, 2),
+  };
+  if (payer) {
+    if (payer.name.split(/\s+/).length < 2) fail('invalid-argument', 'צריך שם פרטי ושם משפחה');
+    if (!isEmail(payer.email)) fail('invalid-argument', 'כתובת המייל לא תקינה');
+    if (!/^[A-Z]{2}$/.test(payer.country)) fail('invalid-argument', 'צריך לבחור מדינה');
+  }
+  const p = pSnap.data(), m = { ...mSnap.data(), ...payer };
   if (!(p.price > 0)) fail('failed-precondition', 'למוצר אין מחיר');
   // She owes entries: a card that only pays them back would leave her unable to book. Refused when a bigger one is on sale (same rule on the site),
   // unless she said that paying back is all she wants (debtOnly).
@@ -570,6 +582,8 @@ export const createCheckout = onCall(async (req) => {
   // Grow requires a first and last name, and an Israeli mobile number.
   if (String(m.name).trim().split(/\s+/).length < 2) fail('failed-precondition', 'לחשבונית צריך שם מלא: שם פרטי ושם משפחה. אפשר לעדכן באזור האישי.', { needsFullName: true });
   if (provider().name === 'grow' && !/^05\d{8}$/.test(toLocal(m.phone))) fail('failed-precondition', 'רכישה באתר אפשרית רק עם מספר נייד ישראלי. אפשר לרכוש בסטודיו.');
+
+  if (payer) await mSnap.ref.update(payer);
 
   const key = randomBytes(24).toString('hex');
   const orderRef = db.collection('orders').doc();

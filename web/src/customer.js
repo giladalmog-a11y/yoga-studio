@@ -10,6 +10,7 @@ import { openWallet, warmUpWallet } from './grow.js';
 import { steadyCard, steadyFrom } from './steady.js';
 import { styleFor } from './style.js';
 import { DEFAULT_TEXTS, policyText, fillText } from './texts.js';
+import { countryName, countryOptions, homeNumber } from './phone.js';
 
 const S = {
   authReady: false, user: null, member: undefined, loadErr: false, isAdmin: false,
@@ -520,13 +521,13 @@ function paintPaying() {
 
 /** Opens the payment for a product: Grow's wallet over the page, or (non-wallet setups) a redirect.
  *  The dialog she bought from stays, "thinking", until Grow's form is on the screen. Closing it gives up. */
-async function startPayment(productId, debtOnly = false) {
+async function startPayment(productId, debtOnly = false, payer = undefined) {
   if (S.paying) return;
   const kind = S.modal, wanted = () => !kind || S.modal === kind;
   S.paying = productId; paintPaying();
   try {
     warmUp();
-    const r = await call('createCheckout', { productId, terms: true, debtOnly });
+    const r = await call('createCheckout', { productId, terms: true, debtOnly, payer });
     if (!wanted()) return;
     if (!r.authCode) { location.href = r.url; return; }
     const opened = await openWallet({ authCode: r.authCode, orderId: r.orderId, environment: r.env || 'DEV', wanted, on: { success: watchOrder, fail: toast } });
@@ -585,6 +586,32 @@ function openTooSmall(p, owed) {
     <div class="dialog-actions"><button type="button" class="btn" data-dismiss>חזרה</button></div>`);
 }
 
+/** Her details in the summary: Grow's review (2026-12-30) asks for first and last name, phone, country and email before the payment.
+ *  Filled in once; later purchases show one line with "שינוי". */
+function payerBlock(edit = false) {
+  const m = S.member || {}, home = homeNumber(m.phone || S.user?.phoneNumber);
+  const [first = '', ...rest] = (m.name || '').trim().split(/\s+/), last = rest.join(' ');
+  if (!edit && first && last && m.email && m.country) {
+    return `<div class="payer-line" id="payer"><div><b>${esc(m.name)}</b><small><bdi dir="ltr">${esc(home.number)}</bdi> · ${esc(countryName(m.country))}</small><small><bdi dir="ltr">${esc(m.email)}</bdi></small></div><button type="button" class="link" data-payer-edit>שינוי</button></div>`;
+  }
+  return `<fieldset class="payer" id="payer"><legend>הפרטים שלך</legend>
+    <label>שם פרטי<input id="pyFirst" autocomplete="given-name" maxlength="30" required value="${esc(first)}"></label>
+    <label>שם משפחה<input id="pyLast" autocomplete="family-name" maxlength="30" required value="${esc(last)}"></label>
+    <label>טלפון<input id="pyPhone" dir="ltr" readonly value="${esc(home.number)}"></label>
+    <label>מדינה<select id="pyCountry" autocomplete="country">${countryOptions(m.country || home.country)}</select></label>
+    <label class="wide">מייל<input id="pyMail" type="email" inputmode="email" autocomplete="email" dir="ltr" maxlength="120" required value="${esc(m.email || '')}"></label></fieldset>`;
+}
+
+/** What to send with the purchase: undefined when the saved details are used as they are, null when something is missing (and says what). */
+function readPayer() {
+  if (!$('pyMail')) return undefined;
+  const v = (id) => $(id).value.trim();
+  const bad = !v('pyFirst') ? ['pyFirst', 'צריך למלא שם פרטי.'] : !v('pyLast') ? ['pyLast', 'צריך למלא שם משפחה.']
+    : !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v('pyMail')) ? ['pyMail', v('pyMail') ? 'כתובת המייל לא תקינה.' : 'צריך למלא מייל.'] : null;
+  if (bad) { $('agreeMsg').textContent = bad[1]; $(bad[0]).focus(); return null; }
+  return { first: v('pyFirst'), last: v('pyLast'), email: v('pyMail'), country: v('pyCountry') };
+}
+
 /** The step before the payment form: what she is buying, and her approval of the terms (Grow and the law ask for it).
  *  Every purchase goes through here. */
 function openCheckout(productId, debtOnly = false) {
@@ -595,6 +622,7 @@ function openCheckout(productId, debtOnly = false) {
   warmUp();
   openModal('checkout', `<h2 class="dialog-title">סיכום הרכישה</h2>
     <div class="buy-item"><div><b>${esc(p.name)}</b><small>${esc(productDetail(p))}</small></div><span class="price">${money(p.price)}</span></div>${debtNote(p)}
+    ${payerBlock()}
     <label class="agree"><input type="checkbox" id="agree"><span>אני מעל גיל 18 ${g('ומאשרת', 'ומאשר')} את <a href="/terms" target="_blank" rel="noopener">התקנון</a>, כולל תנאי הביטול</span></label>
     <p class="agree-msg" id="agreeMsg" role="alert"></p>
     <div class="dialog-actions"><button type="button" class="btn btn-pri" data-pay="${esc(p.id)}"${debtOnly ? ' data-debt-only' : ''}>לתשלום</button><button type="button" class="btn" data-dismiss>חזרה</button></div>`);
@@ -755,6 +783,7 @@ document.addEventListener('click', (e) => {
   if (t.id === 'profileBtn') { openProfile(); return; }
   if (t.id === 'notifsBtn') { openNotifs(); return; }
   if (S.modal === 'notifs' && picker?.onClick(t)) return;
+  if (t.dataset.payerEdit !== undefined) { $('payer').outerHTML = payerBlock(true); $('pyFirst').focus(); return; }
   if (t.id === 'editDetails') { openDetails(); return; }
   if (t.id === 'logout') { S.pending = null; S.profileDismissed = false; closeModal(); signOut(auth); return; }
   if (t.id === 'reload') { location.reload(); return; }
@@ -793,9 +822,11 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (t.dataset.pay) {
+    const payer = readPayer();
+    if (payer === null) return;
     if (!$('agree')?.checked) { $('agreeMsg').textContent = 'צריך לאשר את התקנון כדי להמשיך לתשלום.'; $('agree')?.focus(); return; }
     $('agreeMsg').textContent = '';
-    startPayment(t.dataset.pay, t.dataset.debtOnly !== undefined).catch((e) => {
+    startPayment(t.dataset.pay, t.dataset.debtOnly !== undefined, payer).catch((e) => {
       sessionStorage.removeItem('afterPay');
       if (e?.details?.needsFullName) { closeModal(); openDetails('לחשבונית צריך שם פרטי ושם משפחה.'); }
       else toast(e.message);

@@ -236,7 +236,11 @@ ok(cs.removed === false && (await active(cid2)) === true, 'cancelling one date o
 
 console.log('Payment notification security');
 ok((await rejects(call(A, 'createCheckout', { productId: 'card5' })))?.status === 'FAILED_PRECONDITION', 'no purchase without approving the terms');
-const co = await call(A, 'createCheckout', { productId: 'card5', terms: true });
+const payer = { first: 'אביב', last: 'אלף בית', email: 'aviv@example.com', country: 'IL' };
+ok((await rejects(call(A, 'createCheckout', { productId: 'card5', terms: true, payer: { ...payer, email: 'aviv' } })))?.status === 'INVALID_ARGUMENT', 'a purchase with a bad email is rejected');
+ok((await rejects(call(A, 'createCheckout', { productId: 'card5', terms: true, payer: { ...payer, last: '' } })))?.status === 'INVALID_ARGUMENT', 'a purchase without a last name is rejected');
+const co = await call(A, 'createCheckout', { productId: 'card5', terms: true, payer });
+{ const m = await member(A.uid); ok(m.name === 'אביב אלף בית' && m.email === payer.email && m.country === 'IL', 'the details from the purchase summary are saved'); }
 const u = new URL(co.url), order = u.searchParams.get('order'), key = u.searchParams.get('key'), pid = u.searchParams.get('pid');
 const notify = (k, body) => fetch(`${FN}/paymentNotify?order=${order}&key=${k}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 const credits0 = (await member(A.uid)).credits;

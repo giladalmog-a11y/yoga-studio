@@ -52,7 +52,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (173 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (176 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -147,7 +147,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 173 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 176 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -229,12 +229,15 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
   Written from an unofficial copy of the law; a lawyer should review it. If the policy changes, update the page and its date.
 - Every online purchase goes through `openCheckout` (summary and terms checkbox). The server refuses without `terms: true` and
   saves `termsAt` on the order.
+- **The purchase summary also asks for first name, last name, country and email** (phone shown, read only), since 2026-12-30: Grow's site review demands them before the payment. Gilad agreed to add country and email.
+  `payerBlock()` / `readPayer()` in `customer.js`; `createCheckout` checks and saves them on the member (`email`, `country`), so later purchases show one line with "שינוי". Country isn't sent to Grow (no such field).
+  **Gilad doesn't want a payment page that opens without signing in** (2026-12-30).
 - The teacher's initials on class cards were removed. A class with no teacher shows only its length.
 - SMS sign-in is **open to foreign numbers** (Gilad, 2026-12-23: tourists come with foreign phones). It replaces "Israel only". Google's
   region policy now allows every country except IQ, IR, AF; it was changed in the console, not by Claude. The guard against SMS fraud is
   now SMS defense, so if that is ever turned off, limit the countries again first. A foreign sign-in hasn't been confirmed yet. Grow gets
   no phone for foreign numbers (`toLocal`), untested there.
-- First sign-in asks for the **full name only** (no email). Email is optional in "עדכון פרטים" in the personal area.
+- First sign-in asks for the **full name only** (no email; the first online purchase asks for it). Email is optional in "עדכון פרטים" in the personal area.
 - **Form of address (Gilad, 2026-12-24)**: "איך לפנות אליך" in the personal area (his wording, 2026-12-25). Default: guessed from the first name when she or he registers (`guessGender`, a fixed
   list of about 2,900 names in `functions/gender.js`, no AI at runtime; names common to both, like טל and גל, and unknown ones are feminine because most customers are women). Members from before
   get the guess at their next visit (`fillGender`). **Every new text to a customer needs both forms**: `g('…', '…')` on the site (inside a function, not a constant), neutral wording in server errors.
@@ -290,6 +293,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
    until it's set, each resend from Grow retries it (without crediting again).
    **2026-12-24: Grow confirmed the wallet transactions work**; the site is in review (up to two business days). After that they set up the account and send
    the production identifiers.
+   **2026-12-30: the review came back with three failures**: no payment page, no terms approval in it, no link to the terms in it; everything else passed. The approval and link existed, but only after
+   signing in, so the reviewer probably never got there (inferred). Name, phone, country and email fields were added the same day. Gilad asks for the re-check himself from the report's link, and should tell
+   Grow that the page appears only after signing in with an SMS code; the report's form has no room for a note.
    **When the identifiers arrive:**
    1. `functions/.env.yoga-d9bd8`: production `GROW_USER_ID` and `GROW_PAGE_CODE`, `GROW_BASE_URL=https://secure.meshulam.co.il`.
       If they also give an apiKey: the code doesn't send one yet; it goes in Secret Manager, never in chat or git.

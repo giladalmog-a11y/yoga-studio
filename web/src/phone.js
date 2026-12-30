@@ -40,6 +40,15 @@ export function guessCountry() {
   return 'IL';
 }
 
+/** <option>s of all countries, for a plain country field. */
+export const countryOptions = (cc) => OPTIONS.map((c) => `<option value="${c}"${c === cc ? ' selected' : ''}>${esc(regionName(c))}</option>`).join('');
+export const countryName = regionName;
+/** A saved number as it is dialled at home, without the country code, and its country. */
+export function homeNumber(e164) {
+  const p = parsePhoneNumberFromString(e164 || '');
+  return p ? { number: p.formatNational(), country: p.country || 'IL' } : { number: e164 || '', country: 'IL' };
+}
+
 const label = (cc) => `${flag(cc)} +${getCountryCallingCode(cc)}`;
 
 /** HTML for a phone field. Call bindPhone(id) after it is in the page. */
