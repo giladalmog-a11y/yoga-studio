@@ -261,8 +261,9 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - Rooms ("אולם"), add-to-calendar and the "השיעורים הבאים" filler were removed at Gilad's request. Don't bring them back unasked.
 - Cancelling a **one-time** class: nobody registered → it leaves the timetable (`active: false`); someone registered → it
   stays, marked "בוטל", and entries are refunded. Members get no message when a class is cancelled, so the mark matters.
-- **Removing a weekly class** ("הסרה ממערכת השעות", `adminRemoveClass`) also cancels its coming dates: bookings cancelled, entries back, `class_called_off` sent if that message is on. Since 2026-12-30:
-  before that the bookings stayed, and Gilad was reminded of a class that was gone (`גדדגגד`). Bookings left from earlier removals were not cleaned up; only Gilad's own had any.
+- **Removing a weekly class** ("הסרה ממערכת השעות", `adminRemoveClass`) also cancels its coming dates: bookings cancelled, entries back, `class_called_off` sent if that message is on.
+  **Gilad keeps `class_called_off` switched off** (asked 2026-12-30), so the studio tells registered people itself; don't ask again.
+  Before 2026-12-30 the bookings stayed, and Gilad was reminded of a class that was gone (`גדדגגד`). Bookings left from earlier removals were not cleaned up; only Gilad's own had any.
 - The top banner (photo, slogan, "לשיעור הבא שלך", address link) was removed on 2026-12-22 at Gilad's request; the page opens with the
   timetable.
 - Class cards on phones are compact (three lines, about 105px; four when a status or style doesn't fit after the name), without smaller
