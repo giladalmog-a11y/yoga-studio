@@ -224,6 +224,11 @@ function refreshMine({ member = false } = {}) {
 }
 
 /* --------------------------------------------------------------- helpers -- */
+/** A booking keeps the class's name and time from when she registered. Show those of the class as it is now (the studio may have changed them). */
+function asNow(b) {
+  const s = b && S.sessions.get(b.sessionId);
+  return s ? { ...b, className: s.name || b.className, time: s.time || b.time } : b;
+}
 function entitlement(m, date) {
   if (!m) return null;
   if (m.unlimitedUntil && m.unlimitedUntil >= date) return 'monthly';
@@ -409,7 +414,7 @@ function renderAccount() {
   const m = S.member, t = today(), mon = m.unlimitedUntil && m.unlimitedUntil >= t;
   const credits = m.credits || 0, credExp = credits > 0 && m.creditsExpire && m.creditsExpire < t, now = Date.now();
   const list = [...S.mine.values()].filter((b) => ['booked', 'wait'].includes(b.status))
-    .map((b) => ({ ...b, at: S.sessions.get(b.sessionId)?.startAt ?? studioEpoch(b.date, b.time) }))
+    .map(asNow).map((b) => ({ ...b, at: studioEpoch(b.date, b.time) }))
     .filter((b) => b.at > now).sort((a, b) => a.at - b.at);
   const upcoming = list.filter((b) => b.status === 'booked').length;
   const f1 = mon ? `<div><b>חודשי</b><span>עד ${fmt(m.unlimitedUntil)}</span></div>` : `<div class="${credits <= 1 || credExp ? 'low' : ''}"><b dir="ltr">${credExp ? 0 : credits}</b><span>${credits < 0 ? 'כניסות בחוב' : 'כניסות נותרו'}</span></div>`;
@@ -858,7 +863,7 @@ async function doBook(c, d) {
 }
 
 function doCancel(btn, bookingId, acceptLate = false) {
-  const b = S.mine.get(bookingId);
+  const b = asNow(S.mine.get(bookingId));
   if (S.inflight.has(bookingId)) return;
   S.inflight.add(bookingId);
   if (S.modal === 'class') closeModal();
