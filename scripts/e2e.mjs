@@ -222,6 +222,20 @@ ok(cs.refunded === 1 && (await member(B.uid)).credits === bBefore + 1, 'cancelle
 ok((await waTo(phones.b, 'class_called_off'))?.[1] === 'יבוטל', 'WhatsApp: studio cancelled the class');
 ok((await rejects(call(A, 'book', { classId: cid2, date: d2 })))?.status === 'FAILED_PRECONDITION', 'cannot book a cancelled occurrence');
 
+console.log('Admin removes a weekly class');
+{
+  const wid = 'rw' + run, later = addDays(d2, 7), before = (await member(B.uid)).credits;
+  await db.doc(`classes/${wid}`).set({ day: dow(d2), time: '12:00', dur: 60, name: 'יוסר', teacher: 'יעל', cap: 5, active: true });
+  await call(B, 'book', { classId: wid, date: d2 });
+  await call(B, 'book', { classId: wid, date: later });
+  ok((await rejects(call(B, 'adminRemoveClass', { classId: wid })))?.status === 'PERMISSION_DENIED', 'members cannot remove a class');
+  const r = await call(admin, 'adminRemoveClass', { classId: wid });
+  const st = await Promise.all([d2, later].map(async (d) => [(await db.doc(`sessions/${d}_${wid}`).get()).data().cancelled, (await db.doc(`bookings/${d}_${wid}_${B.uid}`).get()).data().status]));
+  ok((await db.doc(`classes/${wid}`).get()).data().active === false && st.every(([c, s]) => c === true && s === 'cancelled'), 'removing a weekly class cancels the coming bookings');
+  ok(r.affected === 2 && r.refunded === 2 && (await member(B.uid)).credits === before, 'and gives the entries back');
+  ok((await call(admin, 'adminRemoveClass', { classId: wid })).affected === 0 && (await member(B.uid)).credits === before, 'removing it again gives nothing more');
+}
+
 console.log('Admin cancels a one-time class');
 const once = async (id) => { await db.doc(`classes/${id}`).set({ day: dow(d2), date: d2, time: '11:00', dur: 60, name: 'חד פעמי', teacher: 'יעל', cap: 5, active: true }); return id; };
 const active = async (id) => (await db.doc(`classes/${id}`).get()).data().active;

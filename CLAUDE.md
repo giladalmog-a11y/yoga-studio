@@ -52,7 +52,7 @@ Firestore, Cloud Functions v2 (Node 22, ESM).
 | `firestore.rules` | Security rules. Clients read; almost all writes go through functions |
 | `functions/.env.yoga-d9bd8` | Production function settings, tracked in git, **no secrets** |
 | `.env.production` | Web Firebase config (public by design) |
-| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (176 checks) |
+| `scripts/seed.mjs`, `scripts/e2e.mjs` | Emulator seed data, end-to-end tests (180 checks) |
 | `docs/SETUP.md` | Original go-live guide (Hebrew) |
 | `docs/apple-pay/` | Apple Pay domain files from Grow (dev is live in `web/public/.well-known/`; prod is for go-live) |
 
@@ -147,7 +147,7 @@ export JAVA_HOME=~/.local/jre/Contents/Home   # the emulators need Java; install
 npx firebase emulators:start --project demo-yoga --only auth,firestore,functions
 node scripts/seed.mjs --emulator --admin 0500000000   # test data; 0500000000 becomes a senior admin
 npx vite --port 5173 --strictPort                     # http://localhost:5173 and /admin.html
-node scripts/e2e.mjs                                  # must stay 176 passed (on freshly seeded data; a second run on the same data fails some)
+node scripts/e2e.mjs                                  # must stay 180 passed (on freshly seeded data; a second run on the same data fails some)
 ```
 
 The tests need two untracked files. `functions/.env.local`: `PAYMENT_PROVIDER=mock`, `PUBLIC_URL=http://localhost:5173`,
@@ -261,6 +261,8 @@ that explains why, push. Gilad doesn't want desktop layouts changed when he asks
 - Rooms ("אולם"), add-to-calendar and the "השיעורים הבאים" filler were removed at Gilad's request. Don't bring them back unasked.
 - Cancelling a **one-time** class: nobody registered → it leaves the timetable (`active: false`); someone registered → it
   stays, marked "בוטל", and entries are refunded. Members get no message when a class is cancelled, so the mark matters.
+- **Removing a weekly class** ("הסרה ממערכת השעות", `adminRemoveClass`) also cancels its coming dates: bookings cancelled, entries back, `class_called_off` sent if that message is on. Since 2026-12-30:
+  before that the bookings stayed, and Gilad was reminded of a class that was gone (`גדדגגד`). Bookings left from earlier removals were not cleaned up; only Gilad's own had any.
 - The top banner (photo, slogan, "לשיעור הבא שלך", address link) was removed on 2026-12-22 at Gilad's request; the page opens with the
   timetable.
 - Class cards on phones are compact (three lines, about 105px; four when a status or style doesn't fit after the name), without smaller

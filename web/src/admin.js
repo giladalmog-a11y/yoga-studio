@@ -817,10 +817,15 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (t.id === 'cRemove') {
-    if (!confirmClick(t, 'לחצי שוב להסרה')) return;
+    if (!confirmClick(t, 'לחצי שוב: גם ההרשמות יבוטלו')) return;
     busy(t, async () => {
-      await updateDoc(doc(db, `classes/${classId}`), { active: false });
-      closeDialog(); toast('השיעור הוסר ממערכת השעות. הרשמות קיימות לא בוטלו.');
-    }, $('eMsg')).catch(() => {});
+      t.innerHTML = '<span class="spin" aria-hidden="true"></span>מסירה…';
+      const r = await call('adminRemoveClass', { classId });
+      // Gone from the week at once; the live update can lag.
+      A.classes.set(classId, { ...A.classes.get(classId), active: false });
+      closeDialog(); renderAll();
+      const n = r.affected, back = r.refunded;
+      toast(`השיעור הוסר ממערכת השעות${n ? `. ${n === 1 ? 'הרשמה אחת בוטלה' : `${n} הרשמות בוטלו`}${back ? `, ${back === 1 ? 'כניסה אחת הוחזרה' : `${back} כניסות הוחזרו`}` : ''}` : ''}`);
+    }, $('eMsg')).catch(() => { if (t.isConnected) { delete t.dataset.armed; t.textContent = 'הסרה ממערכת השעות'; } });
   }
 });

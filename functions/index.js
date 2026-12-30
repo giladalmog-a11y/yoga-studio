@@ -326,6 +326,29 @@ export const adminCancelSession = onCall(async (req) => {
   await requireAdmin(req);
   const { classId, date } = req.data || {};
   if (!T.isDate(date) || typeof classId !== 'string') fail('invalid-argument', 'פרטי שיעור לא תקינים');
+  return cancelSession(classId, date);
+});
+
+/** Take a weekly class off the timetable, and cancel its coming dates: before 2026-12-30 those bookings stayed, so people were reminded of a
+ *  class that no longer existed and their entries were used. Off first, so nobody can register meanwhile. Safe to repeat. */
+export const adminRemoveClass = onCall(async (req) => {
+  await requireAdmin(req);
+  const { classId } = req.data || {};
+  if (typeof classId !== 'string' || !/^[\w-]{1,100}$/.test(classId)) fail('invalid-argument', 'שיעור לא תקין');
+  const clsRef = db.doc(`classes/${classId}`);
+  if (!(await clsRef.get()).exists) fail('not-found', 'השיעור לא נמצא');
+  await clsRef.update({ active: false });
+  const now = Date.now();
+  const future = await db.collection('sessions').where('classId', '==', classId).where('date', '>=', T.studioToday(now)).get();
+  let affected = 0, refunded = 0;
+  for (const s of future.docs.map((d) => d.data()).filter((x) => !x.cancelled && x.startAt > now)) {
+    const r = await cancelSession(classId, s.date);
+    affected += r.affected; refunded += r.refunded;
+  }
+  return { affected, refunded };
+});
+
+function cancelSession(classId, date) {
   const sid = sessionId(date, classId);
   const clsRef = db.doc(`classes/${classId}`);
   return db.runTransaction(async (tx) => {
@@ -351,7 +374,7 @@ export const adminCancelSession = onCall(async (req) => {
     if (removed) tx.update(clsRef, { active: false });
     return { affected: list.length, refunded, removed };
   });
-});
+}
 
 /** Seats opened up (capacity raised): move people in from the waitlist, in order, while they can pay.
  *  All reads first (transaction rule), then writes. Returns the names promoted. */
